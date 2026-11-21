@@ -8,6 +8,7 @@ import Olvex.Config
 import qs.components
 import qs.components.controls as Controls
 import qs.components.icons
+import qs.components.misc
 import qs.services
 import qs.utils
 
@@ -65,8 +66,10 @@ StyledRect {
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: iconColumn.implicitHeight + Tokens.spacing.small * 2
 
-    Component.onCompleted: NetworkUsage.refCount++
-    Component.onDestruction: NetworkUsage.refCount--
+    Ref {
+        service: NetworkUsage
+        active: root.showSpeed
+    }
 
     ColumnLayout {
         id: iconColumn

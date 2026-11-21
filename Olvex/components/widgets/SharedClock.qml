@@ -35,6 +35,7 @@ Item {
 
     property bool syncFromLockState: false
     property string lockScreenName: ""
+    property bool paused: false
     readonly property var _lockedColors: syncFromLockState ? LockState.getDesktopClockColors(lockScreenName) : null
 
     property color primaryColor: _lockedColors ? _lockedColors.primaryColor : (useLightSet ? Colours.palette.m3primaryContainer : Colours.palette.m3primary)
@@ -93,7 +94,9 @@ Item {
         active: root.blurEnabled && root.hasCardSurface && root.wallpaper !== null && root.width > 0 && root.height > 0
 
         sourceComponent: MultiEffect {
+            id: clockBlurEffect
             source: ShaderEffectSource {
+                id: clockWallSrc
                 sourceItem: root.wallpaper
                 sourceRect: Qt.rect(root.absX, root.absY, root.width * root.scale * root.parentUiScale, root.height * root.scale * root.parentUiScale)
                 live: true
@@ -109,6 +112,13 @@ Item {
             blurMax: 64
             autoPaddingEnabled: false
         }
+    }
+
+    Binding {
+        when: styleLoader.item && ("paused" in styleLoader.item)
+        target: styleLoader.item
+        property: "paused"
+        value: root.paused
     }
 
     Item {
@@ -716,6 +726,7 @@ Item {
                         readonly property real sc: root.clockScale / root.renderBase
                         readonly property point mappedPos: datePill.mapToItem(root, 0, 0)
                         source: ShaderEffectSource {
+                            id: datePillWallSrc
                             sourceItem: root.wallpaper
                             sourceRect: Qt.rect(
                                 root.absX + mappedPos.x * root.scale * root.parentUiScale,

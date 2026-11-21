@@ -141,23 +141,111 @@ Singleton {
         syncLegacyGpu();
     }
 
-    readonly property string nvidiaGpuScanSh: "for dev in /sys/bus/pci/devices/*; do [ -f \"$dev/driver/module/drivers/pci:nvidia\" ] 2>/dev/null || [ -d \"$dev/driver\" ] && grep -q 10de \"$dev/vendor\" 2>/dev/null || continue; if [ -f \"$dev/power/runtime_status\" ] && [ \"$(cat \"$dev/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then echo \"nvidia|0|NVIDIA GeForce GTX 1650|0|0\"; break; else nvidia-smi --query-gpu=index,name,utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | awk -F', ' '{print \"nvidia|\" $1 \"|\" $2 \"|\" $3 \"|\" $4}'; break; fi; done"
+    property string drmBusyPath: ""
+    property string drmTempPath: ""
+    property string drmCardName: ""
+    property int drmCardIdx: 0
+    property string nvidiaStatusPath: ""
+    property int drmBusyPerc: 0
+    property int drmTempC: 0
+    property bool nvidiaActive: false
 
-    readonly property string drmGpuScanSh: "for dev in /sys/class/drm/card*/device; do [ -f \"$dev/gpu_busy_percent\" ] || continue; card=\"${dev%/device}\"; idx=\"${card##*card}\"; perc=$(cat \"$dev/gpu_busy_percent\" 2>/dev/null || echo 0); temp=0; for h in \"$dev\"/hwmon/hwmon*/temp*_input; do [ -f \"$h\" ] || continue; t=$(cat \"$h\" 2>/dev/null); [ -n \"$t\" ] && temp=$((t/1000)) && break; done; pciid=$(basename $(readlink -f \"$dev\" 2>/dev/null) 2>/dev/null); name=$(lspci -s \"$pciid\" 2>/dev/null | sed \"s/^[^:]*:[^:]*:[[:space:]]*//\"); [ -z \"$name\" ] && name=\"GPU\"; echo \"drm|$idx|$name|$perc|$temp\"; done"
-
-    readonly property string hybridGpuScanSh: nvidiaGpuScanSh + "; " + drmGpuScanSh
-
-    function gpuQueryCommand() {
-        if (gpuType === "GENERIC")
-            return ["sh", "-c", drmGpuScanSh];
-        if (gpuType === "NVIDIA" && explicitGpuType)
-            return ["sh", "-c", nvidiaGpuScanSh];
-        return ["sh", "-c", hybridGpuScanSh];
+    function rebuildStaticDrmGpu(): void {
+        if (!drmBusyPath)
+            return;
+        const raw = drmCardName || "GPU";
+        const drmEntry = {
+            id: drmCardIdx,
+            name: cleanGpuName(raw),
+            label: gpuShortLabel(raw, drmCardIdx, "drm"),
+            perc: drmBusyPerc / 100,
+            temp: drmTempC,
+            source: "drm"
+        };
+        const others = gpus.filter(g => g.source !== "drm");
+        const next = others.concat([drmEntry]).sort((a, b) => {
+            if (a.source !== b.source)
+                return a.source === "nvidia" ? -1 : 1;
+            return a.id - b.id;
+        });
+        gpus = next;
+        syncLegacyGpu();
     }
 
-    Component.onCompleted: {
-        // Pre-warm GPU queries on shell initialization for instant reading when Dashboard opens
-        gpuUsage.running = true;
+    function updateNvidiaSuspended(): void {
+        if (!nvidiaStatusPath)
+            return;
+        const others = gpus.filter(g => g.source !== "nvidia");
+        const nvEntry = {
+            id: 0,
+            name: cleanGpuName("NVIDIA GeForce GTX 1650"),
+            label: "NVIDIA GeForce GTX 1650",
+            perc: 0,
+            temp: 0,
+            source: "nvidia"
+        };
+        const next = [nvEntry].concat(others).sort((a, b) => {
+            if (a.source !== b.source)
+                return a.source === "nvidia" ? -1 : 1;
+            return a.id - b.id;
+        });
+        gpus = next;
+        syncLegacyGpu();
+    }
+
+    Timer {
+        id: bootDetectTimer
+        interval: 800
+        running: true
+        repeat: false
+        onTriggered: {
+            storage.running = true;
+            gpuNameDetect.running = true;
+            if (!GlobalConfig.services.gpuType)
+                gpuTypeCheck.running = true;
+            gpuMetaDetect.running = true;
+        }
+    }
+
+    FileView {
+        id: drmBusyView
+        path: root.drmBusyPath
+        onLoaded: {
+            const v = parseInt(text().trim(), 10);
+            if (!isNaN(v)) {
+                root.drmBusyPerc = v;
+                root.rebuildStaticDrmGpu();
+            }
+        }
+    }
+
+    FileView {
+        id: drmTempView
+        path: root.drmTempPath
+        onLoaded: {
+            const v = parseInt(text().trim(), 10);
+            if (!isNaN(v)) {
+                root.drmTempC = Math.round(v / 1000);
+                root.rebuildStaticDrmGpu();
+            }
+        }
+    }
+
+    FileView {
+        id: nvidiaStatusView
+        path: root.nvidiaStatusPath
+        onLoaded: {
+            const active = text().trim() === "active";
+            root.nvidiaActive = active;
+            if (!active)
+                root.updateNvidiaSuspended();
+            else if (root.refCount > 0 && !gpuUsage.running)
+                gpuUsage.running = true;
+        }
+    }
+
+    function gpuQueryCommand() {
+        return ["nvidia-smi", "--query-gpu=index,name,utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"];
     }
 
     function parseGpuStdout(output) {
@@ -189,12 +277,12 @@ Singleton {
         }
 
         if (list.length > 0) {
-            list.sort((a, b) => {
+            const others = gpus.filter(g => g.source !== "nvidia");
+            gpus = list.concat(others).sort((a, b) => {
                 if (a.source !== b.source)
                     return a.source === "nvidia" ? -1 : 1;
                 return a.id - b.id;
             });
-            gpus = list;
         }
         syncLegacyGpu();
     }
@@ -228,8 +316,12 @@ Singleton {
     function refreshFast(): void {
         stat.reload();
         meminfo.reload();
-        if (!gpuUsage.running)
-            gpuUsage.running = true;
+        if (drmBusyPath)
+            drmBusyView.reload();
+        if (drmTempPath)
+            drmTempView.reload();
+        if (nvidiaStatusPath && gpuType !== "GENERIC")
+            nvidiaStatusView.reload();
     }
 
     function refreshSensors(): void {
@@ -324,7 +416,7 @@ Singleton {
     Process {
         id: storage
 
-        running: true
+        running: false
         // Mounted partitions/volumes — labels match file-manager folder names (root, efi, games, …)
         command: ["lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,FSUSED,FSSIZE,MOUNTPOINT"]
 
@@ -387,7 +479,7 @@ Singleton {
     Process {
         id: gpuNameDetect
 
-        running: true
+        running: false
         command: ["sh", "-c", "nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || glxinfo -B 2>/dev/null | grep 'Device:' | cut -d':' -f2 | cut -d'(' -f1 || lspci 2>/dev/null | grep -i 'vga\\|3d controller\\|display' | head -1"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -419,7 +511,7 @@ Singleton {
     Process {
         id: gpuTypeCheck
 
-        running: !GlobalConfig.services.gpuType
+        running: false
         command: ["sh", "-c", "if command -v nvidia-smi &>/dev/null && ls /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | grep -q .; then echo HYBRID; elif command -v nvidia-smi &>/dev/null; then echo NVIDIA; elif ls /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | grep -q .; then echo GENERIC; else echo NONE; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -432,11 +524,44 @@ Singleton {
     }
 
     Process {
+        id: gpuMetaDetect
+
+        running: false
+        command: ["sh", "-c", "for dev in /sys/bus/pci/devices/*; do [ -f \"$dev/driver/module/drivers/pci:nvidia\" ] 2>/dev/null || [ -d \"$dev/driver\" ] && grep -q 10de \"$dev/vendor\" 2>/dev/null || continue; echo \"nv|$dev/power/runtime_status\"; break; done; for dev in /sys/class/drm/card*/device; do [ -f \"$dev/gpu_busy_percent\" ] || continue; card=\"${dev%/device}\"; idx=\"${card##*card}\"; tp=\"\"; for h in \"$dev\"/hwmon/hwmon*/temp*_input; do [ -f \"$h\" ] && tp=\"$h\" && break; done; pciid=$(basename $(readlink -f \"$dev\" 2>/dev/null) 2>/dev/null); name=$(lspci -s \"$pciid\" 2>/dev/null | sed \"s/^[^:]*:[^:]*:[[:space:]]*//\"); echo \"drm|$idx|$dev/gpu_busy_percent|$tp|$name\"; break; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                for (const line of text.trim().split("\n")) {
+                    const p = line.split("|");
+                    if (p[0] === "nv" && p[1]) {
+                        root.nvidiaStatusPath = p[1];
+                    } else if (p[0] === "drm" && p[2]) {
+                        root.drmCardIdx = parseInt(p[1], 10) || 0;
+                        root.drmBusyPath = p[2];
+                        root.drmTempPath = p[3] || "";
+                        root.drmCardName = p[4] || "GPU";
+                        root.rebuildStaticDrmGpu();
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
         id: gpuUsage
 
         command: root.gpuQueryCommand()
         stdout: StdioCollector {
-            onStreamFinished: root.parseGpuStdout(text)
+            onStreamFinished: {
+                const lines = [];
+                for (const line of text.trim().split("\n")) {
+                    if (!line)
+                        continue;
+                    const parts = line.split(",").map(s => s.trim());
+                    if (parts.length >= 4)
+                        lines.push(`nvidia|${parts[0]}|${parts[1]}|${parts[2]}|${parts[3]}`);
+                }
+                root.parseGpuStdout(lines.join("\n"));
+            }
         }
     }
 

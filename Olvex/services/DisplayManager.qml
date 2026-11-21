@@ -110,15 +110,20 @@ Singleton {
         }
     }
 
+    property int refCount: 0
+
     Timer {
         id: autoRefreshTimer
         interval: 3000
         repeat: true
-        running: true
-        onTriggered: {
-            if (!root.safetyActive) {
-                root.refresh();
-            }
+        running: root.refCount > 0 && !root.safetyActive
+        onTriggered: root.refresh()
+    }
+
+    Connections {
+        target: Hypr.monitors
+        function onValuesChanged() {
+            root.refresh();
         }
     }
 

@@ -46,7 +46,7 @@ Item {
     }
 
     FrameAnimation {
-        running: root.visible && (shader.uMoonMorph < 0.99)
+        running: false
         onTriggered: shader.uTime += frameTime
     }
 }

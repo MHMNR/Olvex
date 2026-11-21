@@ -85,7 +85,7 @@ Item {
         }
 
         FrameAnimation {
-            running: root.visible && (root.connecting || root.connected)
+            running: root.visible && root.connecting
             onTriggered: shader.uTime += frameTime
         }
     }

@@ -58,9 +58,12 @@ target_precompile_headers(olvex-pch INTERFACE
     <qpointer.h>
 )
 
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/mcu_include")
+file(CREATE_LINK "${CMAKE_CURRENT_SOURCE_DIR}/mcu" "${CMAKE_CURRENT_BINARY_DIR}/mcu_include/cpp" SYMBOLIC)
+
 file(GLOB_RECURSE MCU_SOURCES mcu/*.cc)
 add_library(olvex-mcu STATIC ${MCU_SOURCES})
-target_include_directories(olvex-mcu PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(olvex-mcu PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} "${CMAKE_CURRENT_BINARY_DIR}/mcu_include")
 target_link_libraries(olvex-mcu PUBLIC PkgConfig::Abseil)
 target_compile_options(olvex-mcu PRIVATE -w)
 set_target_properties(olvex-mcu PROPERTIES POSITION_INDEPENDENT_CODE ON)

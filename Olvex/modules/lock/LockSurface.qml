@@ -100,6 +100,9 @@ WlSessionLockSurface {
         blurMax: Math.max(1, Math.min(100, GlobalConfig.lock.blurRadius || 48))
         saturation: -0.12
         contrast: 0.05
+        layer.enabled: root.cardBlurActive
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
     }
 
     // Blurred wallpaper exposed to cards: if wallpaper is already blurred, use it directly.

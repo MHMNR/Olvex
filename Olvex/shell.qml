@@ -27,19 +27,28 @@ import qs.utils
 import qs.services
 
 ShellRoot {
-    settings.watchFiles: true
-    readonly property bool _resizerInit: WindowResizer.active
-    readonly property bool _cpuProfileInit: CpuProfile.enabled
-    readonly property bool _nightLightInit: (NightLight.enabled, true)
-    readonly property bool _accountFacesInit: AccountFaces.faces.length >= 0
-    readonly property bool _hardwareButtonsInit: HardwareButtons.hasOwnProperty("objectName")
-    readonly property bool _uiSoundsInit: (UiSounds.hasOwnProperty("objectName"), true)
+    settings.watchFiles: Quickshell.env("OLVEX_DEV") === "1"
     readonly property bool _initApps: {
         Qt.application.name = "Olvex";
         Qt.application.organization = "Olvex";
         return true;
     }
     readonly property bool olvexWallpaperCyclingActive: Olvex.WallpaperCyclingServiceOlvex.cyclingActive
+
+    Timer {
+        id: deferredInitTimer
+        interval: 700
+        running: true
+        repeat: false
+        onTriggered: {
+            void WindowResizer.active;
+            void CpuProfile.enabled;
+            void NightLight.enabled;
+            void AccountFaces.faces.length;
+            void HardwareButtons.hasOwnProperty("objectName");
+            void UiSounds.hasOwnProperty("objectName");
+        }
+    }
 
     Background { id: bg }
     Shortcuts {}

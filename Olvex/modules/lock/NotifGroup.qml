@@ -109,6 +109,7 @@ StyledRect {
                     anchors.fill: parent
                     visible: root.image.length > 0 && !root.image.startsWith("image://icon/")
                     source: visible ? Qt.resolvedUrl(root.image) : ""
+                    sourceSize: Qt.size(64, 64)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false

@@ -144,7 +144,8 @@ void BlobShape::updatePolish() {
     } else {
         const float hw = static_cast<float>(width()) * 0.5f;
         const float hh = static_cast<float>(height()) * 0.5f;
-        const float totalPad = pad + deformPadding(m_deformMatrix, hw, hh);
+        const float shadowPad = m_group->shadowOpacity() > 0.001 ? 28.0f : 0.0f;
+        const float totalPad = std::max(pad, shadowPad) + deformPadding(m_deformMatrix, hw, hh);
 
         m_cachedPaddedX = static_cast<float>(scenePos.x()) - totalPad;
         m_cachedPaddedY = static_cast<float>(scenePos.y()) - totalPad;
@@ -365,6 +366,7 @@ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     material->m_color = m_group->color();
     material->m_hasInverted = m_cachedHasInverted ? 1 : 0;
     material->m_invertedRadius = m_cachedInvertedRadius;
+    material->m_shadowOpacity = static_cast<float>(m_group->shadowOpacity());
     memcpy(material->m_invertedOuter, m_cachedInvertedOuter, sizeof(m_cachedInvertedOuter));
     memcpy(material->m_invertedInner, m_cachedInvertedInner, sizeof(m_cachedInvertedInner));
 

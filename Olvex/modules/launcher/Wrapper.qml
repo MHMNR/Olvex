@@ -12,20 +12,8 @@ Item {
     required property DrawerVisibilities visibilities
     required property var panels
 
-    property bool warmedUp: false
-
-    Timer {
-        id: prewarmTimer
-        interval: 500
-        running: true
-        repeat: false
-        onTriggered: {
-            root.warmedUp = true;
-        }
-    }
-
     readonly property bool shouldBeActive: visibilities.launcher && Config.launcher.enabled
-    readonly property bool contentActive: root.shouldBeActive || root.warmedUp || teardownGrace.running
+    readonly property bool contentActive: root.shouldBeActive || teardownGrace.running
 
     readonly property real maxHeight: {
         let max = ((parent && parent.height > 0) ? parent.height : screen.height) - ((Config && ((typeof Config !== "undefined" && Config && Config.border) ? Config.border : {

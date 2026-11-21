@@ -17,6 +17,12 @@ Item {
     property Session session
     signal back
 
+    Component.onCompleted: {
+        DisplayManager.refCount++;
+        DisplayManager.refresh();
+    }
+    Component.onDestruction: DisplayManager.refCount--
+
     // Local draft copies for non-destructive live editing
     property var draftMonitors: []
     property var draftWorkspaces: []

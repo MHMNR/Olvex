@@ -6,6 +6,8 @@ QtObject {
     property bool held: false
 
     function sync(): void {
+        if (!service)
+            return;
         if (active && !held) {
             service.refCount++;
             held = true;
@@ -18,7 +20,7 @@ QtObject {
     onActiveChanged: sync()
     Component.onCompleted: sync()
     Component.onDestruction: {
-        if (held) {
+        if (held && service) {
             service.refCount--;
             held = false;
         }

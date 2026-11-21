@@ -59,7 +59,7 @@ Item {
     }
 
     FrameAnimation {
-        running: root.visible && (shader.uCharging > 0.05)
+        running: false
         onTriggered: shader.uTime += frameTime
     }
 }

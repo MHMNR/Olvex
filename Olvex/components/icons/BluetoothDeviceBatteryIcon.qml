@@ -52,7 +52,7 @@ Item {
         anchors.fill: parent
         antialiasing: true
         renderTarget: Canvas.Image
-        renderStrategy: Canvas.Immediate
+        renderStrategy: Canvas.Threaded
 
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: if (available) requestPaint()

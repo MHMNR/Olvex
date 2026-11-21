@@ -106,6 +106,7 @@ Item {
         ShaderEffectSource {
             anchors.fill: parent
             sourceItem: plate.blurActive ? root.lock.blurredWallpaper : null
+            textureSize: Qt.size(128, 64)
             sourceRect: {
                 if (!plate.blurActive || !root.lock || !root.lock.rootItem || !plate.targetItem)
                     return Qt.rect(0, 0, 0, 0);
@@ -449,7 +450,10 @@ Item {
                     PropertyChanges {
                         target: notifBody
                         opacity: 0
-                        anchors.topMargin: Tokens.spacing.small + 12
+                    }
+                    PropertyChanges {
+                        target: notifBodyTrans
+                        y: 12
                     }
                 },
                 State {
@@ -468,7 +472,10 @@ Item {
                     PropertyChanges {
                         target: notifBody
                         opacity: 1
-                        anchors.topMargin: Tokens.spacing.small
+                    }
+                    PropertyChanges {
+                        target: notifBodyTrans
+                        y: 0
                     }
                 }
             ]
@@ -498,7 +505,13 @@ Item {
                         }
                         NumberAnimation {
                             target: notifBody
-                            properties: "opacity,anchors.topMargin"
+                            property: "opacity"
+                            duration: statusPill.expandDur - 150
+                            easing: statusPill.spatialEasingDecel
+                        }
+                        NumberAnimation {
+                            target: notifBodyTrans
+                            property: "y"
                             duration: statusPill.expandDur - 150
                             easing: statusPill.spatialEasingDecel
                         }
@@ -522,7 +535,13 @@ Item {
                         }
                         NumberAnimation {
                             target: notifBody
-                            properties: "opacity,anchors.topMargin"
+                            property: "opacity"
+                            duration: Math.round(statusPill.collapseDur * 0.45)
+                            easing: statusPill.spatialEasing
+                        }
+                        NumberAnimation {
+                            target: notifBodyTrans
+                            property: "y"
                             duration: Math.round(statusPill.collapseDur * 0.45)
                             easing: statusPill.spatialEasing
                         }
@@ -717,14 +736,13 @@ Item {
             // Expanded Notification Body
             Item {
                 id: notifBody
-                anchors.top: statusHeader.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: Tokens.padding.normal
-                anchors.topMargin: Tokens.spacing.small + 12
+                x: Tokens.padding.normal
+                y: 36 + Tokens.spacing.small
+                width: statusPill.expandedW - Tokens.padding.normal * 2
+                height: statusPill.expandedH - 36 - Tokens.padding.normal - Tokens.spacing.small
                 opacity: 0
                 visible: opacity > 0.01
+                transform: Translate { id: notifBodyTrans; y: 12 }
 
                 // Empty / Locked state
                 Column {
@@ -786,6 +804,7 @@ Item {
                                     anchors.fill: parent
                                     visible: Boolean(modelData.image && modelData.image.length > 0)
                                     source: (modelData.image && modelData.image.length > 0) ? Qt.resolvedUrl(modelData.image) : ""
+                                    sourceSize: Qt.size(64, 64)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     cache: false
@@ -1704,12 +1723,9 @@ Item {
             Item {
                 id: progressWrap
                 z: 5
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                anchors.bottomMargin: 10
+                x: 14
+                y: mediaPill.expandedH - 30
+                width: mediaPill.expandedW - 28
                 height: 20
                 opacity: 0
                 visible: opacity > 0.01
@@ -1916,7 +1932,8 @@ Item {
 
             Row {
                 id: powerRow
-                anchors.centerIn: parent
+                x: 6
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
 
                 PowerActionBtn {

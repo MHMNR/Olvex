@@ -42,6 +42,25 @@ Singleton {
 
     signal configReloaded
 
+    function isMonitorOccluded(monitor: HyprlandMonitor): bool {
+        if (!monitor)
+            return false;
+        const specialName = monitor.lastIpcObject?.specialWorkspace?.name ?? "";
+        if (specialName) {
+            const specialWs = root.workspaces.values.find(ws => ws.name === specialName);
+            if (specialWs?.toplevels?.values?.some(t => {
+                const ipc = t.lastIpcObject;
+                return ipc && (ipc.fullscreen > 0 || !ipc.floating);
+            }))
+                return true;
+        }
+        const toplevels = monitor.activeWorkspace?.toplevels?.values ?? [];
+        return toplevels.some(t => {
+            const ipc = t.lastIpcObject;
+            return ipc && (ipc.fullscreen > 0 || !ipc.floating);
+        });
+    }
+
     function dispatch(request: string): void {
         const trimmed = request.trim();
         if (!trimmed)

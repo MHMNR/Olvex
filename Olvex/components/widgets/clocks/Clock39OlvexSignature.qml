@@ -9,6 +9,8 @@ import qs.utils
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Morph Dial, 1: Hero Card
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -65,7 +67,7 @@ Item {
     Component.onDestruction: Time.secondsRefCount--
 
     FrameAnimation {
-        running: root.visible
+        running: root.visible && !root.paused
         onTriggered: root.tick(frameTime)
     }
 

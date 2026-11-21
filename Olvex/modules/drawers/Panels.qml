@@ -832,7 +832,8 @@ Item {
                 // Manual positioning container for drag-and-drop with Auto-Shrink & Overflow
                 Item {
                     id: layout
-                    anchors.centerIn: parent
+                    x: Math.round((dockContainer.width - width) * 0.5)
+                    y: Math.round((dockContainer.height - height) * 0.5)
 
                     readonly property real maxAvailableWidth: Math.max(280, (root.width > 0 ? root.width : (root.screen ? root.screen.width : 1920)) - 160)
 
@@ -963,15 +964,6 @@ Item {
 
                     width: dockMetrics.totalWidth
                     height: layout.itemSize
-
-                    Behavior on width {
-                        enabled: dockContainer.dockReady
-                        SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 }
-                    }
-                    Behavior on height {
-                        enabled: dockContainer.dockReady
-                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-                    }
 
                     ListModel {
                         id: pinnedModel
@@ -2000,7 +1992,8 @@ Item {
 
                 StyledText {
                     id: dockTooltipLabel
-                    anchors.centerIn: parent
+                    x: Math.round((dockTooltip.width - implicitWidth) * 0.5)
+                    y: Math.round((dockTooltip.height - implicitHeight) * 0.5)
                     text: dockTooltip.targetTitle
                     color: Colours.palette.m3onSurface
                     font.weight: Font.Medium

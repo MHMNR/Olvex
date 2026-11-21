@@ -107,7 +107,10 @@ FocusScope {
         id: content
 
         shouldBeActive: root.hasCurrent && !root.detachedMode
-        anchors.fill: parent
+        x: Math.round((root.width - width) * 0.5)
+        y: Math.round((root.height - height) * 0.5)
+        width: root.nonAnimWidth
+        height: root.nonAnimHeight
 
         sourceComponent: Content {
             popouts: popoutState

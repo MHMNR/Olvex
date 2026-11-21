@@ -16,15 +16,6 @@ Item {
         reloadableId: "dashboardState"
     }
 
-    property bool warmedUp: false
-    Timer {
-        id: prewarmTimer
-        interval: 1200 // Wait until shell is fully booted before pre-warming
-        running: true
-        repeat: false
-        onTriggered: root.warmedUp = true
-    }
-
     readonly property FileDialog facePicker: FileDialog {
         title: qsTr("Select a profile picture")
         filterLabel: qsTr("Image files")
@@ -46,7 +37,7 @@ Item {
 
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 480
     readonly property bool shouldBeActive: visibilities.dashboard && Config.dashboard.enabled
-    readonly property bool dashboardActive: root.shouldBeActive || closeGrace.running || root.visible || root.warmedUp
+    readonly property bool dashboardActive: root.shouldBeActive || closeGrace.running || root.visible
     property real offsetScale: shouldBeActive ? 0 : 1
     property bool hovered: false
 
@@ -104,7 +95,7 @@ Item {
         anchors.bottom: parent.bottom
 
         asynchronous: true
-        active: root.dashboardActive
+        active: root.dashboardActive || root.hovered
 
         sourceComponent: Content {
             dashboardActive: root.dashboardActive

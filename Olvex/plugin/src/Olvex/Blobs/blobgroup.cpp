@@ -2,6 +2,8 @@
 #include "blobinvertedrect.hpp"
 #include "blobshape.hpp"
 
+#include <algorithm>
+
 BlobGroup::BlobGroup(QObject* parent)
     : QObject(parent) {}
 
@@ -25,6 +27,15 @@ void BlobGroup::setColor(const QColor& c) {
         return;
     m_color = c;
     emit colorChanged();
+    markDirty();
+}
+
+void BlobGroup::setShadowOpacity(qreal opacity) {
+    const qreal clamped = std::clamp(opacity, 0.0, 1.0);
+    if (qFuzzyCompare(m_shadowOpacity, clamped))
+        return;
+    m_shadowOpacity = clamped;
+    emit shadowOpacityChanged();
     markDirty();
 }
 

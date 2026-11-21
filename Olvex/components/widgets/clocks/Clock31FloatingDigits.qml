@@ -7,6 +7,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Vertical Bar, 1: Dot Divider
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -30,7 +32,7 @@ Item {
     Component.onDestruction: Time.secondsRefCount--
 
     FrameAnimation {
-        running: root.visible && root.variant === 0
+        running: root.visible && root.variant === 0 && !root.paused
         onTriggered: root.syncSeconds()
     }
 

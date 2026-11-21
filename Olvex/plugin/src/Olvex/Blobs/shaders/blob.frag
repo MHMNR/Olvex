@@ -16,6 +16,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 color;
     int hasInverted;
     float invertedRadius;
+    float shadowOpacity;
     vec4 invertedOuter;
     vec4 invertedInner;
     vec4 rectData[80];
@@ -216,16 +217,21 @@ void main() {
     float fw = max(length(grad), 0.001);
     float distInPixels = mergedSdf / fw;
     float alpha = (mergedSdf > 2.0) ? 0.0 : clamp(0.5 - distInPixels, 0.0, 1.0);
+    // Analytical SDF soft outer shadow (eliminates fullscreen MultiEffect shadow FBO)
+    float shadowT = clamp(max(distInPixels, 0.0) / 28.0, 0.0, 1.0);
+    float shadowFalloff = exp(-shadowT * 4.2) * (1.0 - shadowT * shadowT);
+    float shadowAlpha = (shadowOpacity <= 0.001 || distInPixels > 28.0) ? 0.0 : shadowFalloff * (shadowOpacity * 0.42) * (1.0 - alpha);
+    float outAlpha = alpha + shadowAlpha;
 
     // Each renderer only outputs pixels it owns, but allow rendering
     // blend zones to prevent gaps (mergedSdf < smoothFactor means in blend)
     // myIndex == -1: inverted rect renders border-owned pixels
     // myIndex >= 0: individual rect renders its owned pixels
-    if (mergedSdf > 2.0 || (owner != myIndex && mergedSdf > smoothFactor))
+    if ((shadowOpacity <= 0.001 ? (mergedSdf > 2.0) : (distInPixels > 28.0)) || (owner != myIndex && mergedSdf > smoothFactor))
         discard;
 
-    if (alpha <= 0.0)
+    if (outAlpha <= 0.002)
         discard;
 
-    fragColor = vec4(color.rgb * alpha, alpha) * qt_Opacity;
+    fragColor = vec4(color.rgb * alpha, outAlpha) * qt_Opacity;
 }

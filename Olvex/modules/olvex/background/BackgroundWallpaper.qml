@@ -674,7 +674,13 @@ Item {
                 return "";
             }
             property bool wallpaperMuted: GlobalConfig.background?.liveWallpaper?.muted ?? Config.background.liveWallpaper.muted
-            property bool playbackActive: liveRoot.visible && opacity > 0 && !!wallpaperSource && (root.immediateVideo || !(LockState.locked && LockState.lockClockVisible))
+            readonly property bool desktopOccluded: {
+                if (root.immediateVideo)
+                    return false;
+                const _dep = Hypr.toplevelUpdateCounter + Hypr.activeWsId;
+                return Hypr.isMonitorOccluded(Hypr.monitorFor(root.screen));
+            }
+            property bool playbackActive: liveRoot.visible && opacity > 0 && !!wallpaperSource && (root.immediateVideo || (!desktopOccluded && !GameMode.enabled && !(LockState.locked && LockState.lockClockVisible)))
 
             opacity: wallpaperSource ? 1 : 0
 

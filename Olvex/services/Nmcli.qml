@@ -1227,6 +1227,8 @@ Singleton {
         }
     }
 
+    Component.onDestruction: setMonitorEnabled(false)
+
     Component.onCompleted: {
         getWirelessInterfaces(() => {});
         getEthernetInterfaces(() => {});

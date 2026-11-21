@@ -281,13 +281,6 @@ StyledWindow {
         transformOrigin: Item.TopLeft
         scale: root.uiScale
         opacity: Colours.transparencyEnabled ? Colours.transparencyBase : 1
-        layer.enabled: true
-        layer.smooth: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            blurMax: 15
-            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
-        }
 
         Item {
             id: blobContainer
@@ -306,6 +299,7 @@ StyledWindow {
                 id: blobGroup
                 color: Colours.shellTint
                 smoothing: safeBorder.smoothing
+                shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
                     CAnim {}
                 }
@@ -315,6 +309,7 @@ StyledWindow {
                 id: drawerGroup
                 color: Colours.shellTintDrawer
                 smoothing: safeBorder.smoothing
+                shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
                     CAnim {}
                 }

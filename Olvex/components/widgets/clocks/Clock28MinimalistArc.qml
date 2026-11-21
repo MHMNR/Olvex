@@ -7,6 +7,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Horizon Card, 1: Tonal Split
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -28,7 +30,7 @@ Item {
     Component.onCompleted: syncSeconds()
 
     FrameAnimation {
-        running: root.visible
+        running: root.visible && !root.paused
         onTriggered: root.syncSeconds()
     }
 

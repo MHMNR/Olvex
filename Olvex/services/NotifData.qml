@@ -17,11 +17,12 @@ QtObject {
     property date time: new Date()
     property string timeStr: qsTr("now")
 
-    readonly property Timer timeStrTimer: Timer {
-        running: !notif.closed
-        repeat: true
-        interval: 5000
-        onTriggered: notif.updateTimeStr()
+    readonly property Connections timeConn: Connections {
+        target: Time
+        function onMinutesChanged(): void {
+            if (!notif.closed)
+                notif.updateTimeStr();
+        }
     }
 
     property Notification notification
@@ -162,20 +163,16 @@ QtObject {
 
         if (m < 1) {
             timeStr = qsTr("now");
-            timeStrTimer.interval = 5000;
         } else {
             const h = Math.floor(m / 60);
             const d = Math.floor(h / 24);
 
             if (d > 0) {
                 timeStr = `${d}d`;
-                timeStrTimer.interval = 3600000;
             } else if (h > 0) {
                 timeStr = `${h}h`;
-                timeStrTimer.interval = 300000;
             } else {
                 timeStr = `${m}m`;
-                timeStrTimer.interval = m < 10 ? 30000 : 60000;
             }
         }
     }

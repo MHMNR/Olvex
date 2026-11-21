@@ -16,6 +16,12 @@ Item {
 
     opacity: (LockState.locked && LockState.lockClockVisible) ? 0 : 1
 
+    readonly property bool desktopOccluded: {
+        const _dep = Hypr.toplevelUpdateCounter + Hypr.activeWsId;
+        const mon = Hypr.monitors.values.find(m => m.name === root.screenName);
+        return Hypr.isMonitorOccluded(mon);
+    }
+
     function reportRect() {
         if (LockState.locked || !screenName)
             return;
@@ -48,10 +54,11 @@ Item {
         id: clockContainer
         anchors.fill: parent
 
-        SharedClock {
+            SharedClock {
             id: layout
 
             anchors.centerIn: parent
+            paused: root.desktopOccluded || (LockState.locked && LockState.lockClockVisible)
             clockScale: root.clockScale
             wallpaper: root.wallpaper
             absX: root.absX + x

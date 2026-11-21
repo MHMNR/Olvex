@@ -3,6 +3,8 @@ import QtQuick
 Item {
     id: root
 
+    property bool paused: false
+
     property color handColor: "white"
     property real handLength: 60
     property real handWidth: 2
@@ -22,7 +24,7 @@ Item {
     }
 
     FrameAnimation {
-        running: root.active && root.visible
+        running: root.active && root.visible && !root.paused
         onTriggered: root.syncAngle()
     }
 

@@ -60,7 +60,7 @@ Item {
     }
 
     FrameAnimation {
-        running: root.visible && (shader.uVolume > 0.01 || shader.uMuted > 0.01 || bounceAnim.running)
+        running: root.visible && bounceAnim.running
         onTriggered: shader.uTime += frameTime
     }
 }

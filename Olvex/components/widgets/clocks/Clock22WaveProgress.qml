@@ -7,6 +7,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Wavy Ring, 1: Progress Wave
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -30,7 +32,7 @@ Item {
     Component.onCompleted: tick(0)
 
     FrameAnimation {
-        running: root.visible
+        running: root.visible && !root.paused
         onTriggered: root.tick(frameTime)
     }
 

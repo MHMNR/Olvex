@@ -115,11 +115,11 @@ GridView {
                 }
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: true
+                cache: false
                 smooth: true
                 antialiasing: true
-                mipmap: true
-                sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2)))
+                mipmap: false
+                sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
                 opacity: status === Image.Ready ? 1 : 0
 
                 Behavior on opacity {

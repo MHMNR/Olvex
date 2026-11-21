@@ -12,16 +12,6 @@ Item {
     readonly property bool shouldBeActive: visibilities.powermenu && Config.powermenu.enabled
     property real offsetScale: shouldBeActive ? 0 : 1
 
-    property bool contentPrewarmed: false
-
-    Timer {
-        id: prewarmTimer
-        interval: 2400
-        running: true
-        repeat: false
-        onTriggered: root.contentPrewarmed = true
-    }
-
     readonly property var m3EmphasizedDecel: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
     readonly property var m3EmphasizedAccel: [0.35, 0.0, 0.85, 0.15, 1.0, 1.0]
 
@@ -42,7 +32,7 @@ Item {
         id: content
         anchors.fill: parent
         asynchronous: true
-        active: root.contentPrewarmed || root.shouldBeActive || root.visible
+        active: root.shouldBeActive || root.visible
 
         sourceComponent: Content {
             visibilities: root.visibilities

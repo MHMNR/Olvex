@@ -106,7 +106,7 @@ Singleton {
         id: pollTimer
         interval: (props.running || root.selecting) ? 1000 : 10000
         repeat: true
-        running: true
+        running: props.running || root.selecting
         onTriggered: {
             if (props.running && !props.paused) {
                 props.elapsed++;
