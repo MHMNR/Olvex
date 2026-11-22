@@ -21,6 +21,9 @@ StyledRect {
     required property BarPopouts.Wrapper popouts
     property Item contentRoot
 
+    property bool _layoutReady: false
+    Component.onCompleted: Qt.callLater(() => _layoutReady = true)
+
     property bool warpConnected: false
     readonly property bool warpToggleEnabled: root.quickToggles.some(item => item.id === "warp")
     readonly property bool warpStatusActive: root.visibilities.qspanel && warpToggleEnabled
@@ -398,6 +401,7 @@ StyledRect {
                         }
 
                         Behavior on x {
+                            enabled: root._layoutReady
                             Anim { type: Anim.DefaultSpatial }
                         }
                     }

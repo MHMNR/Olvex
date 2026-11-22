@@ -24,6 +24,14 @@ Item {
 
     Component.onCompleted: Notifs.list.forEach(n => { if (n) n.popup = false; })
 
+    Connections {
+        target: root.visibilities
+        function onQspanelChanged() {
+            if (root.visibilities.qspanel)
+                Notifs.list.forEach(n => { if (n) n.popup = false; });
+        }
+    }
+
     Item {
         id: title
 

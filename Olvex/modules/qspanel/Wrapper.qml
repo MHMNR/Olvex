@@ -33,18 +33,22 @@ Item {
         reloadableId: "utilities"
     }
 
-    readonly property bool shouldBeActive: visibilities.qspanel && Config.qspanel.enabled && !(visibilities.powermenu && Config.powermenu.enabled)
+    readonly property bool qspanelEnabled: Config.qspanel.enabled
+    readonly property bool shouldBeActive: visibilities.qspanel && qspanelEnabled && !(visibilities.powermenu && Config.powermenu.enabled)
     readonly property bool contentReady: content.status === Loader.Ready
-    property real offsetScale: shouldBeActive ? 0 : 1
+    property bool _warmedUp: false
+    property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
     property real sidebarLerp
     readonly property bool needsKeyboard: (content.item as Content)?.needsKeyboard ?? false
 
     Timer {
-        id: closeGrace
-        interval: Math.max(Tokens.anim.durations.large, Tokens.anim.durations.expressiveDefaultSpatial) + 120
+        id: warmupTimer
+        interval: 1200
+        running: root.qspanelEnabled && !root._warmedUp
+        onTriggered: root._warmedUp = true
     }
 
-    readonly property bool contentActive: root.shouldBeActive || closeGrace.running || root.visible
+    readonly property bool contentActive: qspanelEnabled && (root._warmedUp || root.shouldBeActive || root.hovered || root.visible)
 
     // Peek: when hovered while closed and secondary panel is off, slide a strip in from the right
     property bool hovered: false
@@ -58,9 +62,6 @@ Item {
     }
 
     visible: offsetScale < 1 || (peekOffset > 0 && Config.qspanel.enabled)
-    // Render to offscreen layer during peek & transition so animations are butter-smooth
-    layer.enabled: (peekOffset > 0 && !shouldBeActive) || (offsetScale > 0 && offsetScale < 1)
-    layer.smooth: true
     // Slide from right → left: offsetScale 1 = fully off-screen right, 0 = docked
     // peekOffset pulls a thin strip into view while closed
     anchors.rightMargin: (-implicitWidth - 6) * offsetScale + peekOffset * offsetScale
@@ -113,7 +114,7 @@ Item {
         anchors.margins: Tokens.padding.large
 
         asynchronous: true
-        active: root.contentActive || root.hovered
+        active: root.contentActive
 
         sourceComponent: Content {
             // Fill the loader so ColumnLayout can expand the notification tile
@@ -130,9 +131,8 @@ Item {
         target: root.visibilities
         function onQspanelChanged() {
             if (root.visibilities.qspanel) {
-                closeGrace.stop();
+                root._warmedUp = true;
             } else {
-                closeGrace.restart();
                 root.props.expansionActive = "";
                 root.props.recordingListExpanded = false;
             }

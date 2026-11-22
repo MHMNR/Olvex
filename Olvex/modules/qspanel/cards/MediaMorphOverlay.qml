@@ -70,7 +70,7 @@ Item {
     signal requestDockSync()
     // ── M3 Expressive Tokens (Identical to NotificationMorphOverlay) ──────────
     readonly property int expandDur: 420
-    readonly property int collapseDur: 260
+    readonly property int collapseDur: 380
     readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
     readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
     readonly property int contentRevealDelay: 130
@@ -1184,11 +1184,24 @@ Item {
                     }
                 }
                 ParallelAnimation {
-                    // Container bounds travel back
+                    // Container bounds travel back with soft HyperOS Folme overshoot settle
                     NumberAnimation {
                         targets: [musicPill, musicIcon, prevBtnContainer, playBtn, nextBtnContainer]
-                        properties: "x,y,width,height,radius,iconSize"
+                        properties: "x,y,width,height"
                         duration: root.collapseDur
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 0.55
+                    }
+                    NumberAnimation {
+                        targets: [prevBtnContainer, playBtn, nextBtnContainer]
+                        property: "iconSize"
+                        duration: Math.round(root.collapseDur * 0.65)
+                        easing: root.spatialEasing
+                    }
+                    NumberAnimation {
+                        targets: [musicPill, musicIcon]
+                        property: "radius"
+                        duration: Math.round(root.collapseDur * 0.78)
                         easing: root.spatialEasing
                     }
                     NumberAnimation {
@@ -1201,26 +1214,26 @@ Item {
                     NumberAnimation {
                         targets: [titleChip, trackInfo, controlsSurface, expandedContent, prevBtnContainer, playBtn, nextBtnContainer]
                         property: "opacity"
-                        duration: Math.round(root.collapseDur * 0.4)
+                        duration: Math.round(root.collapseDur * 0.32)
                         easing: root.spatialEasing
                     }
                     NumberAnimation {
                         targets: [trackInfo]
                         property: "y"
                         to: 24
-                        duration: Math.round(root.collapseDur * 0.4)
+                        duration: Math.round(root.collapseDur * 0.32)
                         easing: root.spatialEasing
                     }
                     // Compact pill layer fades back in as it nears docked slot
                     SequentialAnimation {
                         PauseAnimation {
-                            duration: Math.round(root.collapseDur * 0.3)
+                            duration: Math.round(root.collapseDur * 0.28)
                         }
                         NumberAnimation {
                             target: musicPill
                             property: "compactFade"
                             to: 1.0
-                            duration: Math.round(root.collapseDur * 0.7)
+                            duration: Math.round(root.collapseDur * 0.55)
                             easing: Tokens.anim.expressiveDefaultSpatial
                         }
                     }

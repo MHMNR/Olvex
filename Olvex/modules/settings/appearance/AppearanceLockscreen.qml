@@ -19,6 +19,15 @@ ColumnLayout {
     opacity: 0.0
     transform: Translate { y: 20; id: yTrans }
 
+    readonly property var lockStyles: [
+        { id: "card", label: qsTr("Card"), icon: "dashboard" },
+        { id: "minimal", label: qsTr("Minimal"), icon: "crop_free" },
+        { id: "command-bar", label: qsTr("Command Bar"), icon: "terminal" },
+        { id: "diagonal-cascade", label: qsTr("Diagonal Cascade"), icon: "grid_view" },
+        { id: "split-curtain", label: qsTr("Split Curtain"), icon: "vertical_split" },
+        { id: "unified-dock", label: qsTr("Unified Dock"), icon: "dock_to_bottom" }
+    ]
+
     Component.onCompleted: {
         revealAnim.start();
     }
@@ -37,20 +46,21 @@ ColumnLayout {
 
         SettingRow {
             title: qsTr("Style")
-            description: qsTr("Card shows a full panel; minimal is bare")
+            description: qsTr("Choose the visual layout of your lock screen")
             divider: false
-            Segmented {
-                minSegmentWidth: 104
-                implicitHeight: 42
-                model: [{
-                        label: qsTr("Card")
-                    }, {
-                        label: qsTr("Minimal")
-                    }]
-                currentIndex: (GlobalConfig.lock.style || "card") === "minimal" ? 1 : 0
+            OptionPicker {
+                id: stylePicker
+                model: root.lockStyles
+                currentIndex: {
+                    const cur = GlobalConfig.lock.style || "card";
+                    const idx = root.lockStyles.findIndex(s => s.id === cur);
+                    return idx >= 0 ? idx : 0;
+                }
                 onSelected: i => {
-                    GlobalConfig.lock.style = i === 0 ? "card" : "minimal";
-                    GlobalConfig.save();
+                    if (i >= 0 && i < root.lockStyles.length) {
+                        GlobalConfig.lock.style = root.lockStyles[i].id;
+                        GlobalConfig.save();
+                    }
                 }
             }
         }

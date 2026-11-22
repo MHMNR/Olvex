@@ -17,7 +17,8 @@ WlSessionLockSurface {
 
     readonly property real uiScale: UiScale.forScreen(root.screen)
     readonly property alias unlocking: unlockAnim.running
-    readonly property string configuredStyle: GlobalConfig.lock.style === "minimal" ? "minimal" : "card"
+    readonly property var validStyles: ["card", "minimal", "command-bar", "diagonal-cascade", "split-curtain", "unified-dock"]
+    readonly property string configuredStyle: validStyles.includes(GlobalConfig.lock.style) ? GlobalConfig.lock.style : "card"
     property string effectiveStyle: configuredStyle
     // Triggers directional slides in Content.qml and Center.qml
     property bool contentReady: false
@@ -226,7 +227,16 @@ WlSessionLockSurface {
             id: content
             anchors.fill: parent
             asynchronous: false
-            sourceComponent: root.effectiveStyle === "minimal" ? minimalContentComponent : cardContentComponent
+            sourceComponent: {
+                switch (root.effectiveStyle) {
+                case "minimal": return minimalContentComponent;
+                case "command-bar": return commandBarContentComponent;
+                case "diagonal-cascade": return diagonalCascadeContentComponent;
+                case "split-curtain": return splitCurtainContentComponent;
+                case "unified-dock": return unifiedDockContentComponent;
+                default: return cardContentComponent;
+                }
+            }
 
             onStatusChanged: {
                 if (status === Loader.Error) root.useCardFallback()
@@ -313,6 +323,42 @@ WlSessionLockSurface {
     Component {
         id: minimalContentComponent
         MinimalLockContent {
+            lock: root
+            pam: root.pam
+            screen: root.screen
+        }
+    }
+
+    Component {
+        id: commandBarContentComponent
+        CommandBarLockContent {
+            lock: root
+            pam: root.pam
+            screen: root.screen
+        }
+    }
+
+    Component {
+        id: diagonalCascadeContentComponent
+        DiagonalCascadeLockContent {
+            lock: root
+            pam: root.pam
+            screen: root.screen
+        }
+    }
+
+    Component {
+        id: splitCurtainContentComponent
+        SplitCurtainLockContent {
+            lock: root
+            pam: root.pam
+            screen: root.screen
+        }
+    }
+
+    Component {
+        id: unifiedDockContentComponent
+        UnifiedDockLockContent {
             lock: root
             pam: root.pam
             screen: root.screen

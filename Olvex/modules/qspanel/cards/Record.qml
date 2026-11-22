@@ -13,6 +13,8 @@ StyledRect {
     required property DrawerVisibilities visibilities
 
     readonly property bool isRecordingActive: Recorder.running || Recorder.selecting
+    property bool _layoutReady: false
+    Component.onCompleted: Qt.callLater(() => _layoutReady = true)
 
     property list<MenuItem> menuItems: [
             MenuItem {
@@ -64,7 +66,8 @@ StyledRect {
     }
     clip: true
 
-    Behavior on implicitHeight { 
+    Behavior on implicitHeight {
+        enabled: root._layoutReady
         Anim { type: Anim.DefaultSpatial }
     }
 
@@ -118,11 +121,13 @@ StyledRect {
                             : (Recorder.selecting ? Colours.palette.m3tertiary : Colours.palette.m3primary)
 
                         Behavior on implicitWidth {
+                            enabled: root._layoutReady
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
                         }
                         Behavior on implicitHeight {
+                            enabled: root._layoutReady
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
@@ -243,11 +248,13 @@ StyledRect {
                         color: root.isRecordingActive ? Colours.palette.m3error : Colours.palette.m3primary
 
                         Behavior on implicitWidth {
+                            enabled: root._layoutReady
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
                         }
                         Behavior on implicitHeight {
+                            enabled: root._layoutReady
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
@@ -369,7 +376,10 @@ StyledRect {
                             radius: 14
                             color: Colours.palette.m3primary
                             
-                            Behavior on x { Anim { type: Anim.FastSpatial } }
+                            Behavior on x {
+                                enabled: root._layoutReady
+                                Anim { type: Anim.FastSpatial }
+                            }
                         }
 
                         RowLayout {
@@ -411,6 +421,7 @@ StyledRect {
         Loader {
             id: listLoader
             property bool expanded: root.props.recordingListExpanded
+            active: expanded
             asynchronous: false
             clip: true
             Layout.fillWidth: true

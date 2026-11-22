@@ -21,6 +21,8 @@ StyledRect {
     property bool isPanelVisible: true
     property int staggerIndex: 0
     readonly property bool isLowPower: PowerProfiles.profile === PowerProfile.PowerSaver
+    property bool _layoutReady: false
+    Component.onCompleted: Qt.callLater(() => _layoutReady = true)
 
     opacity: isExpanding ? 0 : 1
 
@@ -69,12 +71,14 @@ StyledRect {
         border.color: "transparent"
 
         Behavior on width {
+            enabled: root._layoutReady
             NumberAnimation {
                 duration: 250
                 easing.type: Easing.OutCubic
             }
         }
         Behavior on radius {
+            enabled: root._layoutReady
             NumberAnimation {
                 duration: 250
                 easing.type: Easing.OutCubic

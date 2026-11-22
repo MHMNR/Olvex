@@ -423,7 +423,7 @@ Item {
             readonly property int compactH: 36
             readonly property int expandedW: 340
             readonly property int expandedH: canShowNotifs
-                ? Math.min(340, Math.max(150, Notifs.notClosed.length * 64 + 62))
+                ? Math.min(360, Math.max(150, Notifs.notClosed.length * 64 + 62))
                 : 132
 
             width: compactW
@@ -767,7 +767,7 @@ Item {
                     }
                 }
 
-                // Notification List
+                // Grouped Notification List
                 ListView {
                     anchors.fill: parent
                     visible: statusPill.canShowNotifs
@@ -775,91 +775,16 @@ Item {
                     clip: true
                     interactive: true
                     boundsBehavior: Flickable.DragAndOvershootBounds
-                    model: statusPill.canShowNotifs ? Notifs.notClosed : []
+                    model: ScriptModel {
+                        values: {
+                            if (!statusPill.canShowNotifs) return [];
+                            const list = Notifs.notClosed.map(n => [n.appName, null]);
+                            return [...new Map(list).keys()];
+                        }
+                    }
 
-                    delegate: Item {
-                        required property var modelData
+                    delegate: NotifGroup {
                         width: ListView.view.width
-                        height: 56
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Tokens.rounding.normal
-                            color: Qt.alpha(Colours.palette.m3onSurface, 0.07)
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 10
-
-                            StyledClippingRect {
-                                Layout.preferredWidth: 32
-                                Layout.preferredHeight: 32
-                                radius: 16
-                                color: Qt.alpha(Colours.palette.m3onSurface, 0.10)
-
-                                Image {
-                                    id: notifItemImg
-                                    anchors.fill: parent
-                                    visible: Boolean(modelData.image && modelData.image.length > 0)
-                                    source: (modelData.image && modelData.image.length > 0) ? Qt.resolvedUrl(modelData.image) : ""
-                                    sourceSize: Qt.size(64, 64)
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    cache: false
-                                }
-
-                                ColouredIcon {
-                                    id: notifItemAppIcon
-                                    anchors.fill: parent
-                                    readonly property string resolvedSource: {
-                                        let icon = modelData.appIcon || "";
-                                        let s = icon ? Icons.resolveIcon(icon, "") : "";
-                                        if (!s && modelData.desktopEntry)
-                                            s = Icons.getAppIcon(modelData.desktopEntry, "") || Icons.resolveIcon(modelData.desktopEntry, "");
-                                        if (!s && modelData.appName)
-                                            s = Icons.getAppIcon(modelData.appName, "") || Icons.resolveIcon(modelData.appName, "");
-                                        return s;
-                                    }
-                                    visible: !notifItemImg.visible && resolvedSource.length > 0
-                                    source: resolvedSource
-                                    colour: Colours.palette.m3onSurface
-                                    layer.enabled: (modelData.appIcon && modelData.appIcon.endsWith("symbolic")) || String(source).indexOf("symbolic") >= 0
-                                }
-
-                                MaterialIcon {
-                                    anchors.centerIn: parent
-                                    visible: !notifItemImg.visible && !notifItemAppIcon.visible
-                                    text: "notifications"
-                                    color: Colours.palette.m3onSurfaceVariant
-                                    iconPointSize: 15
-                                }
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: modelData.summary || qsTr("Notification")
-                                    color: Colours.palette.m3onSurface
-                                    textPointSize: Tokens.font.size.small
-                                    font.weight: Font.Medium
-                                    elide: Text.ElideRight
-                                }
-
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: modelData.body || ""
-                                    color: Colours.palette.m3onSurfaceVariant
-                                    textPointSize: Math.max(10, Tokens.font.size.small - 1)
-                                    elide: Text.ElideRight
-                                    visible: text !== ""
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -1241,7 +1166,7 @@ Item {
 
             // MediaMorphOverlay exact timing & easing tokens
             readonly property int expandDur: 420
-            readonly property int collapseDur: 260
+            readonly property int collapseDur: 380
             readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
             readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
             readonly property int contentRevealDelay: 130
@@ -1493,32 +1418,45 @@ Item {
                     ParallelAnimation {
                         NumberAnimation {
                             targets: [mediaPill, sharedArt, prevBtn, playBtn, nextBtn]
-                            properties: "x,y,width,height,radius,iconSize"
+                            properties: "x,y,width,height"
                             duration: mediaPill.collapseDur
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 0.55
+                        }
+                        NumberAnimation {
+                            targets: [prevBtn, playBtn, nextBtn]
+                            property: "iconSize"
+                            duration: Math.round(mediaPill.collapseDur * 0.65)
+                            easing: mediaPill.spatialEasing
+                        }
+                        NumberAnimation {
+                            targets: [mediaPill, sharedArt]
+                            property: "radius"
+                            duration: Math.round(mediaPill.collapseDur * 0.78)
                             easing: mediaPill.spatialEasing
                         }
                         NumberAnimation {
                             targets: [trackInfoCol, progressWrap, prevBtn]
                             property: "opacity"
-                            duration: Math.round(mediaPill.collapseDur * 0.4)
+                            duration: Math.round(mediaPill.collapseDur * 0.32)
                             easing: mediaPill.spatialEasing
                         }
                         NumberAnimation {
                             target: trackInfoCol
                             property: "y"
                             to: 24
-                            duration: Math.round(mediaPill.collapseDur * 0.4)
+                            duration: Math.round(mediaPill.collapseDur * 0.32)
                             easing: mediaPill.spatialEasing
                         }
                         SequentialAnimation {
                             PauseAnimation {
-                                duration: Math.round(mediaPill.collapseDur * 0.3)
+                                duration: Math.round(mediaPill.collapseDur * 0.28)
                             }
                             NumberAnimation {
                                 target: mediaPill
                                 property: "compactFade"
                                 to: 1.0
-                                duration: Math.round(mediaPill.collapseDur * 0.7)
+                                duration: Math.round(mediaPill.collapseDur * 0.55)
                                 easing: Tokens.anim.expressiveDefaultSpatial
                             }
                         }

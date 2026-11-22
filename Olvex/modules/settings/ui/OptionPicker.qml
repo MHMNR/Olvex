@@ -105,7 +105,10 @@ Item {
             "disc": "Disc", "stripes": "Stripes", "iris": "Iris",
             "iris bloom": "Iris Bloom", "pixelate": "Pixelate",
             "portal": "Portal", "random": "Random", "none": "None",
-            "card": "Card", "minimal": "Minimal", "light": "Light", "dark": "Dark"
+            "card": "Card", "minimal": "Minimal",
+            "command-bar": "Command Bar", "diagonal-cascade": "Diagonal Cascade",
+            "split-curtain": "Split Curtain", "unified-dock": "Unified Dock",
+            "light": "Light", "dark": "Dark"
         };
         const low = s.toLowerCase();
         if (known[low] !== undefined) return known[low];
