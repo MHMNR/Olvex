@@ -51,4 +51,13 @@ private:
     qreal m_borderRight = 0;
     qreal m_borderTop = 0;
     qreal m_borderBottom = 0;
+
+    float m_prevX0 = 0.0f;
+    float m_prevY0 = 0.0f;
+    float m_prevX1 = 0.0f;
+    float m_prevY1 = 0.0f;
+    float m_prevHoleLeft = 0.0f;
+    float m_prevHoleTop = 0.0f;
+    float m_prevHoleRight = 0.0f;
+    float m_prevHoleBot = 0.0f;
 };

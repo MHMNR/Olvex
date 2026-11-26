@@ -26,6 +26,7 @@ void BlobRect::updatePolish() {
             m_dm01 = 0.0f;
             m_dm11 = 1.0f;
             m_dmVel00 = m_dmVel01 = m_dmVel11 = 0.0f;
+            m_smoothVelX = m_smoothVelY = 0.0f;
             m_deformMatrix = QMatrix4x4();
             emit rawDeformMatrixChanged();
             updateCenteredDeformMatrix();
@@ -35,7 +36,7 @@ void BlobRect::updatePolish() {
                 this,
                 [this]() {
                     if (m_physicsActive && m_group)
-                        m_group->markDirty();
+                        m_group->markShapeDirty(this);
                 },
                 Qt::QueuedConnection);
         }
@@ -43,6 +44,13 @@ void BlobRect::updatePolish() {
 }
 
 void BlobRect::updatePhysics() {
+    if (width() <= 0 || height() <= 0) {
+        if (m_physicsActive)
+            checkAtRest(0.0f);
+        m_hasPrevPos = false;
+        return;
+    }
+
     const QPointF p0 = mapToScene(QPointF(0, 0));
     const QPointF px = mapToScene(QPointF(1, 0)) - p0;
     const QPointF py = mapToScene(QPointF(0, 1)) - p0;
@@ -54,23 +62,37 @@ void BlobRect::updatePhysics() {
 
     if (!m_hasPrevPos) {
         m_prevScenePos = scenePos;
+        m_smoothVelX = m_smoothVelY = 0.0f;
         m_elapsed.start();
         m_hasPrevPos = true;
         return;
     }
 
-    const float dt = static_cast<float>(m_elapsed.restart()) / 1000.0f;
-    if (dt > 0.1f || dt < 0.001f) {
+    const float rawDt = static_cast<float>(m_elapsed.nsecsElapsed()) * 1e-9f;
+    if (rawDt < 0.0015f) {
+        // Sub-frame duplicate polish: keep m_elapsed and m_prevScenePos intact so delta is not lost
+        return;
+    }
+    m_elapsed.restart();
+    if (rawDt > 0.1f) {
         m_prevScenePos = scenePos;
-        // Still check atRest on skipped frames to avoid getting stuck
+        m_smoothVelX = m_smoothVelY = 0.0f;
         if (m_physicsActive)
             checkAtRest(0.0f);
         return;
     }
 
-    const float velX = static_cast<float>(scenePos.x() - m_prevScenePos.x()) / dt;
-    const float velY = static_cast<float>(scenePos.y() - m_prevScenePos.y()) / dt;
+    const float dt = std::clamp(rawDt, 0.004f, 0.033f);
+    const float rawVelX = static_cast<float>(scenePos.x() - m_prevScenePos.x()) / std::max(dt, 0.0055f);
+    const float rawVelY = static_cast<float>(scenePos.y() - m_prevScenePos.y()) / std::max(dt, 0.0055f);
     m_prevScenePos = scenePos;
+
+    // Smooth velocity against render-thread scheduling variance to prevent deformMatrix jitter
+    constexpr float kVelAlpha = 0.55f;
+    m_smoothVelX += (rawVelX - m_smoothVelX) * kVelAlpha;
+    m_smoothVelY += (rawVelY - m_smoothVelY) * kVelAlpha;
+    const float velX = m_smoothVelX;
+    const float velY = m_smoothVelY;
 
     const float speed = std::sqrt(velX * velX + velY * velY);
 
@@ -108,6 +130,10 @@ void BlobRect::updatePhysics() {
     const float kStiffness = static_cast<float>(m_stiffness);
     const float kDamping = static_cast<float>(m_damping);
 
+    const float prev00 = m_deformMatrix(0, 0);
+    const float prev01 = m_deformMatrix(0, 1);
+    const float prev11 = m_deformMatrix(1, 1);
+
     const float accel00 = -kStiffness * (m_dm00 - target00) - kDamping * m_dmVel00;
     m_dmVel00 += accel00 * dt;
     m_dm00 += m_dmVel00 * dt;
@@ -120,9 +146,11 @@ void BlobRect::updatePhysics() {
     m_dmVel11 += accel11 * dt;
     m_dm11 += m_dmVel11 * dt;
 
-    m_deformMatrix = QMatrix4x4(m_dm00, m_dm01, 0, 0, m_dm01, m_dm11, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-    emit rawDeformMatrixChanged();
-    updateCenteredDeformMatrix();
+    if (std::abs(m_dm00 - prev00) > 1e-4f || std::abs(m_dm01 - prev01) > 1e-4f || std::abs(m_dm11 - prev11) > 1e-4f) {
+        m_deformMatrix = QMatrix4x4(m_dm00, m_dm01, 0, 0, m_dm01, m_dm11, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        emit rawDeformMatrixChanged();
+        updateCenteredDeformMatrix();
+    }
 
     checkAtRest(speed);
 }

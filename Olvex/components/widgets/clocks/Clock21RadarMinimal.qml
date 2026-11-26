@@ -140,6 +140,7 @@ Item {
             handWidth: Math.max(1.5, 2 * root.clockScale)
             handColor: root.tertiaryColor
             active: root.visible
+            paused: root.paused
         }
 
         Rectangle {

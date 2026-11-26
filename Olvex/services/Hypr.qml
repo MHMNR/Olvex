@@ -50,14 +50,14 @@ Singleton {
             const specialWs = root.workspaces.values.find(ws => ws.name === specialName);
             if (specialWs?.toplevels?.values?.some(t => {
                 const ipc = t.lastIpcObject;
-                return ipc && (ipc.fullscreen > 0 || !ipc.floating);
+                return !ipc || ipc.floating === undefined || ipc.fullscreen > 0 || !ipc.floating;
             }))
                 return true;
         }
         const toplevels = monitor.activeWorkspace?.toplevels?.values ?? [];
         return toplevels.some(t => {
             const ipc = t.lastIpcObject;
-            return ipc && (ipc.fullscreen > 0 || !ipc.floating);
+            return !ipc || ipc.floating === undefined || ipc.fullscreen > 0 || !ipc.floating;
         });
     }
 
@@ -198,10 +198,41 @@ Singleton {
         Hyprland.refreshToplevels();
         Hyprland.refreshWorkspaces();
         Hyprland.refreshMonitors();
+        startupOcclusionSync.start();
+    }
+
+    Timer {
+        id: startupOcclusionSync
+        interval: 300
+        repeat: true
+        property int attempts: 0
+        onTriggered: {
+            attempts++;
+            Hyprland.refreshToplevels();
+            Hyprland.refreshWorkspaces();
+            Hyprland.refreshMonitors();
+            root.toplevelUpdateCounter++;
+            if (attempts >= 4)
+                stop();
+        }
     }
 
     Connections {
         target: Hyprland.toplevels
+        function onValuesChanged(): void {
+            root.toplevelUpdateCounter++;
+        }
+    }
+
+    Connections {
+        target: Hyprland.workspaces
+        function onValuesChanged(): void {
+            root.toplevelUpdateCounter++;
+        }
+    }
+
+    Connections {
+        target: Hyprland.monitors
         function onValuesChanged(): void {
             root.toplevelUpdateCounter++;
         }

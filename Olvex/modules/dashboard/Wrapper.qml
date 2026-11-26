@@ -36,7 +36,8 @@ Item {
     }
 
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 480
-    readonly property bool shouldBeActive: visibilities.dashboard && Config.dashboard.enabled
+    readonly property bool dashboardEnabled: Config.dashboard.enabled
+    readonly property bool shouldBeActive: visibilities.dashboard && dashboardEnabled
     readonly property bool dashboardActive: root.shouldBeActive || closeGrace.running || root.visible
     readonly property bool contentReady: content.status === Loader.Ready
     property bool _warmedUp: false
@@ -46,7 +47,7 @@ Item {
     Timer {
         id: warmupTimer
         interval: 1800
-        running: Config.dashboard.enabled && !root._warmedUp
+        running: root.dashboardEnabled && !root._warmedUp
         onTriggered: root._warmedUp = true
     }
 

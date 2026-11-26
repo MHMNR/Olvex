@@ -167,6 +167,22 @@ Popup {
     margins: 0
     background: Item {}
 
+    onVisibleChanged: {
+        const win = root.target ? root.target.Window.window : root.Window.window;
+        if (win && ("activeTooltipPopup" in win)) {
+            if (root.visible)
+                win.activeTooltipPopup = root;
+            else if (win.activeTooltipPopup === root)
+                win.activeTooltipPopup = null;
+        }
+    }
+
+    Component.onDestruction: {
+        const win = root.target ? root.target.Window.window : root.Window.window;
+        if (win && ("activeTooltipPopup" in win) && win.activeTooltipPopup === root)
+            win.activeTooltipPopup = null;
+    }
+
     // Update position when target moves or tooltip becomes visible
     onTooltipVisibleChanged: {
         if (tooltipVisible) {

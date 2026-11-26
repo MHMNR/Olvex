@@ -5,6 +5,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Solid Giant Numerals, 1: Wireframe Outlined Numerals
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -85,6 +87,7 @@ Item {
             handWidth: Math.max(1.5, 2 * root.s)
             handColor: root.variant === 0 ? root.tertiaryColor : root.primaryColor
             active: root.visible
+            paused: root.paused
         }
 
         Rectangle {

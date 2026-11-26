@@ -325,7 +325,8 @@ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     }
 
     auto* node = static_cast<QSGGeometryNode*>(oldNode);
-    if (!node) {
+    const bool isNewNode = !node;
+    if (isNewNode) {
         node = new QSGGeometryNode;
 
         auto* geometry = new QSGGeometry(QSGGeometry::defaultAttributes_TexturedPoint2D(), 4);
@@ -339,21 +340,24 @@ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
         node->setFlag(QSGNode::OwnsMaterial);
     }
 
-    // Update geometry
-    auto* geometry = node->geometry();
-    auto* v = geometry->vertexDataAsTexturedPoint2D();
+    // Update geometry only when local padded bounds actually change
+    if (isNewNode || m_localPaddedRect != m_prevLocalPaddedRect) {
+        auto* geometry = node->geometry();
+        auto* v = geometry->vertexDataAsTexturedPoint2D();
 
-    const float x0 = static_cast<float>(m_localPaddedRect.x());
-    const float y0 = static_cast<float>(m_localPaddedRect.y());
-    const float x1 = x0 + static_cast<float>(m_localPaddedRect.width());
-    const float y1 = y0 + static_cast<float>(m_localPaddedRect.height());
+        const float x0 = static_cast<float>(m_localPaddedRect.x());
+        const float y0 = static_cast<float>(m_localPaddedRect.y());
+        const float x1 = x0 + static_cast<float>(m_localPaddedRect.width());
+        const float y1 = y0 + static_cast<float>(m_localPaddedRect.height());
 
-    v[0].set(x0, y0, 0.0f, 0.0f);
-    v[1].set(x1, y0, 1.0f, 0.0f);
-    v[2].set(x0, y1, 0.0f, 1.0f);
-    v[3].set(x1, y1, 1.0f, 1.0f);
+        v[0].set(x0, y0, 0.0f, 0.0f);
+        v[1].set(x1, y0, 1.0f, 0.0f);
+        v[2].set(x0, y1, 0.0f, 1.0f);
+        v[3].set(x1, y1, 1.0f, 1.0f);
 
-    node->markDirty(QSGNode::DirtyGeometry);
+        m_prevLocalPaddedRect = m_localPaddedRect;
+        node->markDirty(QSGNode::DirtyGeometry);
+    }
 
     // Update material
     auto* material = static_cast<BlobMaterial*>(node->material());

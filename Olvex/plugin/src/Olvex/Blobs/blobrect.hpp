@@ -105,6 +105,8 @@ private:
     float m_dmVel00 = 0.0f;
     float m_dmVel01 = 0.0f;
     float m_dmVel11 = 0.0f;
+    float m_smoothVelX = 0.0f;
+    float m_smoothVelY = 0.0f;
 
     qreal m_stiffness = 200.0;
     qreal m_damping = 16.0;

@@ -48,6 +48,7 @@ StyledWindow {
 
     // OSK registers itself here so its clicks don't close panels
     property var oskWindow: null
+    property var activeTooltipPopup: null
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool hasSpecialWorkspace: (monitor && monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace && monitor.lastIpcObject.specialWorkspace.name) ? monitor.lastIpcObject.specialWorkspace.name.length > 0 : false
@@ -174,7 +175,14 @@ StyledWindow {
         id: emptyRegion
     }
 
+    readonly property bool fullscreenOverlayActive: (visibilities.powermenu && (Config.powermenu.enabled ?? true))
+                                                 || panels.powermenu.visible
+                                                 || chargingRippleOverlay.active
+                                                 || appLaunchMorphId.visible
+                                                 || root.borderThickness > 0
+
     mask: anyPanelActive ? null : (hasFullscreen ? emptyRegion : regions)
+    HyprlandWindow.visibleMask: hasFullscreen ? emptyRegion : (fullscreenOverlayActive ? null : visibleRegions)
 
     Regions {
         id: regions
@@ -182,6 +190,16 @@ StyledWindow {
         panels: panels
         win: root
         morph: morph
+    }
+
+    VisibleRegions {
+        id: visibleRegions
+        bar: bar
+        panels: panels
+        win: root
+        morph: morph
+        notifMorph: notifMorph
+        audioBrightnessMorph: audioBrightnessMorph
     }
 
     anchors.top: true
@@ -272,6 +290,8 @@ StyledWindow {
         }
     }
 
+    readonly property real shellBlobAlpha: Colours.transparencyEnabled ? Colours.transparencyBase : 1.0
+
     Item {
         id: blobShadowLayer
         x: 0
@@ -280,7 +300,6 @@ StyledWindow {
         height: root.virtualHeight
         transformOrigin: Item.TopLeft
         scale: root.uiScale
-        opacity: Colours.transparencyEnabled ? Colours.transparencyBase : 1
 
         Item {
             id: blobContainer
@@ -297,7 +316,7 @@ StyledWindow {
 
             BlobGroup {
                 id: blobGroup
-                color: Colours.shellTint
+                color: Qt.alpha(Colours.shellTint, root.shellBlobAlpha)
                 smoothing: safeBorder.smoothing
                 shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
@@ -307,7 +326,7 @@ StyledWindow {
 
             BlobGroup {
                 id: drawerGroup
-                color: Colours.shellTintDrawer
+                color: Qt.alpha(Colours.shellTintDrawer, root.shellBlobAlpha)
                 smoothing: safeBorder.smoothing
                 shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {

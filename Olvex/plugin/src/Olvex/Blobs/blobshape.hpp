@@ -68,6 +68,7 @@ protected:
     float m_cachedPaddedW = 0;
     float m_cachedPaddedH = 0;
     QRectF m_localPaddedRect;
+    QRectF m_prevLocalPaddedRect;
     QVector<BlobRectData> m_cachedRects;
     int m_cachedMyIndex = -2;
     float m_pendingDx = 0;

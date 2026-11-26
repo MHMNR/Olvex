@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Olvex.Config
 import Olvex.Internal
+import qs.services
 
 Singleton {
     id: root
@@ -159,7 +160,7 @@ Singleton {
         readonly property int netSpeedInterval: GlobalConfig.bar?.netSpeed?.refreshInterval ?? 1000
 
         interval: Math.max(500, Math.min(updateInterval, netSpeedInterval))
-        running: root.refCount > 0
+        running: root.refCount > 0 && !Visibilities.shellMotionActive
         repeat: true
         triggeredOnStart: true
 
@@ -198,15 +199,19 @@ Singleton {
                     txDelta += Math.pow(2, 64);
                 }
 
-                // Calculate speeds
-                root._downloadSpeed = rxDelta / timeDelta;
-                root._uploadSpeed = txDelta / timeDelta;
+                // Calculate speeds (avoid redundant QML signal emissions when idle)
+                const nextDown = rxDelta / timeDelta;
+                const nextUp = txDelta / timeDelta;
+                if (Math.abs(nextDown - root._downloadSpeed) > 0.5 || (nextDown === 0 && root._downloadSpeed !== 0))
+                    root._downloadSpeed = nextDown;
+                if (Math.abs(nextUp - root._uploadSpeed) > 0.5 || (nextUp === 0 && root._uploadSpeed !== 0))
+                    root._uploadSpeed = nextUp;
 
-                if (root._downloadSpeed >= 0 && isFinite(root._downloadSpeed))
-                    _downloadBuffer.push(root._downloadSpeed);
+                if (nextDown >= 0 && isFinite(nextDown))
+                    _downloadBuffer.push(nextDown);
 
-                if (root._uploadSpeed >= 0 && isFinite(root._uploadSpeed))
-                    _uploadBuffer.push(root._uploadSpeed);
+                if (nextUp >= 0 && isFinite(nextUp))
+                    _uploadBuffer.push(nextUp);
             }
 
             // Calculate totals with overflow handling
@@ -221,8 +226,10 @@ Singleton {
                 upTotal += Math.pow(2, 64);
             }
 
-            root._downloadTotal = downTotal;
-            root._uploadTotal = upTotal;
+            if (downTotal !== root._downloadTotal)
+                root._downloadTotal = downTotal;
+            if (upTotal !== root._uploadTotal)
+                root._uploadTotal = upTotal;
 
             root._prevRxBytes = data.rx;
             root._prevTxBytes = data.tx;

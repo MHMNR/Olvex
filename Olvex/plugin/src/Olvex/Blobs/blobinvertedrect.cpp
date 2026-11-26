@@ -92,21 +92,37 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
     const float w = x1 - x0;
     const float h = y1 - y0;
 
-    // Update vertex positions and texture coordinates
-    auto* v = node->geometry()->vertexDataAsTexturedPoint2D();
+    const bool geomChanged = needsRebuild
+        || x0 != m_prevX0 || y0 != m_prevY0 || x1 != m_prevX1 || y1 != m_prevY1
+        || holeLeft != m_prevHoleLeft || holeTop != m_prevHoleTop
+        || holeRight != m_prevHoleRight || holeBot != m_prevHoleBot;
 
-    // Outer corners
-    v[0].set(x0, y0, 0.0f, 0.0f);
-    v[1].set(x1, y0, 1.0f, 0.0f);
-    v[2].set(x1, y1, 1.0f, 1.0f);
-    v[3].set(x0, y1, 0.0f, 1.0f);
-    // Inner corners (hole)
-    v[4].set(holeLeft, holeTop, (holeLeft - x0) / w, (holeTop - y0) / h);
-    v[5].set(holeRight, holeTop, (holeRight - x0) / w, (holeTop - y0) / h);
-    v[6].set(holeRight, holeBot, (holeRight - x0) / w, (holeBot - y0) / h);
-    v[7].set(holeLeft, holeBot, (holeLeft - x0) / w, (holeBot - y0) / h);
+    if (geomChanged) {
+        // Update vertex positions and texture coordinates
+        auto* v = node->geometry()->vertexDataAsTexturedPoint2D();
 
-    node->markDirty(QSGNode::DirtyGeometry);
+        // Outer corners
+        v[0].set(x0, y0, 0.0f, 0.0f);
+        v[1].set(x1, y0, 1.0f, 0.0f);
+        v[2].set(x1, y1, 1.0f, 1.0f);
+        v[3].set(x0, y1, 0.0f, 1.0f);
+        // Inner corners (hole)
+        v[4].set(holeLeft, holeTop, (holeLeft - x0) / w, (holeTop - y0) / h);
+        v[5].set(holeRight, holeTop, (holeRight - x0) / w, (holeTop - y0) / h);
+        v[6].set(holeRight, holeBot, (holeRight - x0) / w, (holeBot - y0) / h);
+        v[7].set(holeLeft, holeBot, (holeLeft - x0) / w, (holeBot - y0) / h);
+
+        m_prevX0 = x0;
+        m_prevY0 = y0;
+        m_prevX1 = x1;
+        m_prevY1 = y1;
+        m_prevHoleLeft = holeLeft;
+        m_prevHoleTop = holeTop;
+        m_prevHoleRight = holeRight;
+        m_prevHoleBot = holeBot;
+
+        node->markDirty(QSGNode::DirtyGeometry);
+    }
 
     // Update material uniforms
     auto* material = static_cast<BlobMaterial*>(node->material());
@@ -119,6 +135,7 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
     material->m_color = m_group->color();
     material->m_hasInverted = m_cachedHasInverted ? 1 : 0;
     material->m_invertedRadius = m_cachedInvertedRadius;
+    material->m_shadowOpacity = static_cast<float>(m_group->shadowOpacity());
     memcpy(material->m_invertedOuter, m_cachedInvertedOuter, sizeof(m_cachedInvertedOuter));
     memcpy(material->m_invertedInner, m_cachedInvertedInner, sizeof(m_cachedInvertedInner));
 

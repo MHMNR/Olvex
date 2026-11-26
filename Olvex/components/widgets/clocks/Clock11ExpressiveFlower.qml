@@ -7,6 +7,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Soft Burst, 1: Tonal Flower, 2: 4-Leaf Clover
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -79,6 +81,7 @@ Item {
         handWidth: Math.max(1.5, 2.2 * root.clockScale)
         handColor: root.tertiaryColor
         active: root.visible
+        paused: root.paused
     }
 
     Rectangle {

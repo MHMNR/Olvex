@@ -217,11 +217,12 @@ void main() {
     float fw = max(length(grad), 0.001);
     float distInPixels = mergedSdf / fw;
     float alpha = (mergedSdf > 2.0) ? 0.0 : clamp(0.5 - distInPixels, 0.0, 1.0);
+    float fillAlpha = alpha * color.a;
     // Analytical SDF soft outer shadow (eliminates fullscreen MultiEffect shadow FBO)
     float shadowT = clamp(max(distInPixels, 0.0) / 28.0, 0.0, 1.0);
     float shadowFalloff = exp(-shadowT * 4.2) * (1.0 - shadowT * shadowT);
-    float shadowAlpha = (shadowOpacity <= 0.001 || distInPixels > 28.0) ? 0.0 : shadowFalloff * (shadowOpacity * 0.42) * (1.0 - alpha);
-    float outAlpha = alpha + shadowAlpha;
+    float shadowAlpha = (shadowOpacity <= 0.001 || distInPixels > 28.0) ? 0.0 : shadowFalloff * (shadowOpacity * 0.42 * color.a) * (1.0 - alpha);
+    float outAlpha = fillAlpha + shadowAlpha;
 
     // Each renderer only outputs pixels it owns, but allow rendering
     // blend zones to prevent gaps (mergedSdf < smoothFactor means in blend)
@@ -233,5 +234,5 @@ void main() {
     if (outAlpha <= 0.002)
         discard;
 
-    fragColor = vec4(color.rgb * alpha, outAlpha) * qt_Opacity;
+    fragColor = vec4(color.rgb * fillAlpha, outAlpha) * qt_Opacity;
 }

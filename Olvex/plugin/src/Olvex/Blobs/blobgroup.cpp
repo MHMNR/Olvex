@@ -68,6 +68,8 @@ void BlobGroup::clearInvertedRect(BlobInvertedRect* rect) {
 void BlobGroup::markDirty() {
     m_physicsUpdated = false;
     for (auto* shape : std::as_const(m_shapes)) {
+        if (shape->width() <= 0 && shape->height() <= 0 && shape->m_cachedPaddedW <= 0 && shape->m_cachedPaddedH <= 0)
+            continue;
         shape->polish();
         shape->update();
     }
@@ -92,6 +94,8 @@ void BlobGroup::markShapeDirty(BlobShape* source) {
     for (auto* shape : std::as_const(m_shapes)) {
         if (shape == source)
             continue;
+        if (shape->width() <= 0 && shape->height() <= 0 && shape->m_cachedPaddedW <= 0 && shape->m_cachedPaddedH <= 0)
+            continue;
         const QRectF otherRect(static_cast<double>(shape->m_cachedPaddedX), static_cast<double>(shape->m_cachedPaddedY),
             static_cast<double>(shape->m_cachedPaddedW), static_cast<double>(shape->m_cachedPaddedH));
         if (srcRect.intersects(otherRect)) {
@@ -101,8 +105,17 @@ void BlobGroup::markShapeDirty(BlobShape* source) {
     }
 
     if (m_invertedRect && static_cast<BlobShape*>(m_invertedRect) != source) {
-        static_cast<BlobShape*>(m_invertedRect)->polish();
-        static_cast<BlobShape*>(m_invertedRect)->update();
+        const qreal inset = static_cast<qreal>(pad) * 2.0;
+        const QPointF invPos = m_invertedRect->position();
+        const QRectF holeRect(
+            invPos.x() + m_invertedRect->borderLeft() + inset,
+            invPos.y() + m_invertedRect->borderTop() + inset,
+            m_invertedRect->width() - m_invertedRect->borderLeft() - m_invertedRect->borderRight() - inset * 2.0,
+            m_invertedRect->height() - m_invertedRect->borderTop() - m_invertedRect->borderBottom() - inset * 2.0);
+        if (!holeRect.isValid() || !holeRect.contains(srcRect)) {
+            static_cast<BlobShape*>(m_invertedRect)->polish();
+            static_cast<BlobShape*>(m_invertedRect)->update();
+        }
     }
 }
 

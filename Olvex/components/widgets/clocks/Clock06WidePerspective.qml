@@ -6,6 +6,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: 12-Ray Minimal, 1: 60-Tick + Date Badge
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -156,6 +158,7 @@ Item {
             handWidth: Math.max(1.5, 1.8 * root.clockScale)
             handColor: root.tertiaryColor
             active: root.visible
+            paused: root.paused
         }
     }
 }

@@ -6,6 +6,8 @@ import qs.services
 Item {
     id: root
 
+    property bool paused: false
+
     property int variant: 0 // 0: Dark Dial, 1: Accent Dial
     property real clockScale: 1.0
     property color primaryColor: Colours.palette.m3primary
@@ -145,6 +147,7 @@ Item {
             handWidth: Math.max(1.4, 1.6 * root.clockScale)
             handColor: root.variant === 0 ? root.tertiaryColor : Colours.palette.m3onPrimary
             active: root.visible
+            paused: root.paused
         }
     }
 }
