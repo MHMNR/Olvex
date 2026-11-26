@@ -142,7 +142,7 @@ Item {
             }
             
             border.width: 0
-            border.color: Qt.alpha(Colours.palette.m3onSurface, 0.1)
+            border.color: "transparent"
 
             Behavior on color { ColorAnimation { duration: 100; easing.type: Easing.OutQuad } }
 
@@ -165,17 +165,6 @@ Item {
                 color: Colours.palette.m3onPrimary
                 opacity: root.visualPressed ? 0.08 : 0
                 Behavior on opacity { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
-            }
-
-            // Inner gloss/depth
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: parent.radius
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.alpha(Colours.palette.m3onSurface, 0.05)
-                visible: !root.isEnter && !toggled && !root.isEsc
             }
         }
 

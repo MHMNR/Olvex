@@ -125,8 +125,8 @@ Item {
             bottomRightRadius: radius
             
             color: Colours.tPalette.m3surface // Deep dark glass to match dashboard panels
-            border.width: 1
-            border.color: Qt.alpha(Colours.palette.m3onSurface, 0.08) // Subtle dashboard-style border
+            border.width: 0
+            border.color: "transparent"
             
             Behavior on radius { NumberAnimation { duration: Tokens.anim.durations.expressiveDefaultSpatial } }
         }
@@ -211,8 +211,8 @@ Item {
                         radius: 16
                         color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
                         visible: root.activeLayoutName === "Emoji Search"
-                        border.color: headerSearchInput.activeFocus ? Colours.palette.m3primary : "transparent"
-                        border.width: 1
+                        border.color: "transparent"
+                        border.width: 0
                         
                         RowLayout {
                             anchors.fill: parent
@@ -383,8 +383,8 @@ Item {
             color: root.showingSettings
                 ? (Colours.light ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainerHigh)
                 : (Colours.light ? Colours.tileFill : Colours.palette.m3surfaceContainerHigh)
-            border.width: Colours.light ? 0 : 1
-            border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3primary, 0.2)
+            border.width: 0
+            border.color: "transparent"
         }
         
       

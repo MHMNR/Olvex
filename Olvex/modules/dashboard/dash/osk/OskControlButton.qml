@@ -27,8 +27,8 @@ Item {
         color: Colours.light
             ? (interaction.containsMouse ? Colours.tileFillHover : Colours.tileFill)
             : (interaction.containsMouse ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainerHigh)
-        border.width: Colours.light ? 0 : 1
-        border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3onSurface, 0.08)
+        border.width: 0
+        border.color: "transparent"
         visible: !root.hideBackground
     }
     

@@ -77,8 +77,8 @@ Item {
                     implicitHeight: Math.round(layoutCol.implicitHeight + 28)
                     radius: 16
                     color: Colours.light ? Colours.tileFill : Colours.tPalette.m3surfaceContainer
-                    border.width: Colours.light ? 0 : 1
-                    border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3primary, 0.15)
+                    border.width: 0
+                    border.color: "transparent"
 
                     ColumnLayout {
                         id: layoutCol
@@ -182,8 +182,8 @@ Item {
                     implicitHeight: Math.round(toggleRow.implicitHeight + 28)
                     radius: 16
                     color: Colours.light ? Colours.tileFill : Colours.tPalette.m3surfaceContainer
-                    border.width: Colours.light ? 0 : 1
-                    border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3primary, 0.15)
+                    border.width: 0
+                    border.color: "transparent"
 
                     RowLayout {
                         id: toggleRow
@@ -235,8 +235,8 @@ Item {
                     implicitHeight: Math.round(autoCapRow.implicitHeight + 28)
                     radius: 16
                     color: Colours.light ? Colours.tileFill : Colours.tPalette.m3surfaceContainer
-                    border.width: Colours.light ? 0 : 1
-                    border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3primary, 0.15)
+                    border.width: 0
+                    border.color: "transparent"
 
                     RowLayout {
                         id: autoCapRow
@@ -286,8 +286,8 @@ Item {
                     implicitHeight: Math.round(exclusiveZoneRow.implicitHeight + 28)
                     radius: 16
                     color: Colours.light ? Colours.tileFill : Colours.tPalette.m3surfaceContainer
-                    border.width: Colours.light ? 0 : 1
-                    border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3primary, 0.15)
+                    border.width: 0
+                    border.color: "transparent"
 
                     RowLayout {
                         id: exclusiveZoneRow
@@ -337,8 +337,8 @@ Item {
                     implicitHeight: Math.round(scaleRow.implicitHeight + 28)
                     radius: 16
                     color: Colours.light ? Colours.tileFill : Colours.tPalette.m3surfaceContainer
-                    border.width: Colours.light ? 0 : 1
-                    border.color: Colours.light ? "transparent" : Qt.alpha(Colours.palette.m3primary, 0.15)
+                    border.width: 0
+                    border.color: "transparent"
 
                     ColumnLayout {
                         id: scaleRow
