@@ -138,9 +138,80 @@ def load_variables_lua():
     except Exception:
         return {}, {}
 
-def scan_lua_extra_binds():
-    """Scans all hyprland/*.lua for explicit binds"""
+def humanize_identifier(name):
+    if not name:
+        return ""
+    s = re.sub(r'^kb', '', name)
+    s = re.sub(r'^olvex:', '', s)
+    s = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', s)
+    s = s.replace('_', ' ').replace('-', ' ').strip()
+    return s[:1].upper() + s[1:] if s else ""
+
+def categorize_action(action_str, var_name="", combo_str=""):
+    a = (action_str or "").lower()
+    v = (var_name or "").lower()
+    c = (combo_str or "").lower()
+
+    if any(k in a for k in ("screenshot", "record", "hyprpicker", "olvex:media", "olvex:brightness", "wpctl", "playerctl", "pamixer", "brightnessctl")) or "xf86audio" in c or "xf86monbrightness" in c:
+        return "media"
+    if "olvex shell restart" in a or "olvex shell kill" in a or "notify-send" in a:
+        return "apps"
+    if "olvex:" in a or "olvex " in a or "quickshell" in a or any(k in v for k in ("setting", "sidebar", "panel", "drawer", "help", "wall", "lock", "sleep", "session", "clip", "emoji", "notif", "launcher")):
+        return "olvex"
+    if any(k in a for k in ("wsaction", "fn.toggle", "workspace")) or any(k in v for k in ("ws", "workspace")):
+        return "workspace"
+    if any(k in a for k in ("dsp.window", "dsp.group", "dsp.focus", "resize_active_window", "move_actions", "killactive", "fullscreen", "togglefloating")) or any(k in v for k in ("window", "group", "pip", "pin")):
+        return "window"
+    if "app2unit" in a or "exec_cmd" in a:
+        return "apps"
+    return "apps"
+
+def title_for_bind(action_str, var_name=""):
+    a = (action_str or "").strip()
+    app_m = re.search(r'app2unit\s*--\s*([^"\']+)', a)
+    if app_m:
+        name = app_m.group(1).strip()
+        if name == "github-desktop":
+            return "GitHub Desktop"
+        if name == "qps":
+            return "Task Manager (Qps)"
+        if name == "nemo":
+            return "Secondary File Explorer (Nemo)"
+        return name.replace("-", " ").title()
+
+    if "olvex shell restart" in a:
+        return "Restart Olvex Shell"
+    if "olvex shell kill" in a:
+        return "Terminate Olvex Shell"
+    if "notify-send" in a:
+        return "Test Notification"
+
+    g_m = re.search(r'hl\.dsp\.global\(\s*["\']([^"\']+)["\']', a)
+    if g_m:
+        target = g_m.group(1)
+        if target == "olvex:settings":
+            return "Olvex Settings"
+        return humanize_identifier(var_name or target)
+
+    exec_m = re.search(r'hl\.dsp\.exec_cmd\(\s*["\']([^"\']+)["\']', a)
+    if exec_m:
+        bin_name = exec_m.group(1).split()[0].strip()
+        if bin_name == "xed":
+            return "Text Editor (Xed)"
+        if var_name:
+            return humanize_identifier(var_name)
+        return os.path.basename(bin_name).replace("-", " ").title()
+
+    if var_name:
+        return humanize_identifier(var_name)
+    return humanize_identifier(a.split("(")[0].split(".")[-1])
+
+def scan_lua_extra_binds(var_dict=None):
+    """Scans all hyprland/*.lua for explicit and variable-backed binds"""
+    var_dict = var_dict or {}
     extra_items = []
+    bind_pattern = re.compile(r'(?:create_bind|hl\.bind)\(\s*(\{[^}]+\}|vars\.[a-zA-Z0-9_]+|["\'][^"\']+["\'])\s*,\s*([^,\n]+(?:\([^)]*\))?)([^\n]*)')
+
     for root, _, files in os.walk(HYPR_DIR):
         for file in files:
             if not file.endswith(".lua") or file == "variables.lua":
@@ -150,39 +221,36 @@ def scan_lua_extra_binds():
                 with open(path, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                # App bindings: create_bind("COMBO", hl.dsp.exec_cmd("app2unit -- APP"))
-                for combo, app in re.findall(r'create_bind\(\s*["\']([^"\']+)["\'],\s*hl\.dsp\.exec_cmd\(["\']app2unit\s*--\s*([^"\']+)["\']\)', content):
-                    name = app.strip()
-                    title = name.title()
-                    if name == "github-desktop":
-                        title = "GitHub Desktop"
-                    elif name == "qps":
-                        title = "Task Manager (Qps)"
-                    elif name == "nemo":
-                        title = "Secondary File Explorer (Nemo)"
-                    extra_items.append((title, combo, "apps"))
+                for target_expr, action_expr, tail in bind_pattern.findall(content):
+                    if "non_consuming" in tail or ".." in target_expr:
+                        continue
 
-                # Standalone hl.bind("SUPER + j", hl.dsp.exec_cmd("xed"))
-                for combo, cmd in re.findall(r'hl\.bind\(\s*["\']([^"\']+)["\'],\s*hl\.dsp\.exec_cmd\(["\']([^"\']+)["\']\)\)', content):
-                    bin_name = cmd.split()[-1].strip()
-                    title = f"Text Editor ({bin_name.title()})" if bin_name == "xed" else bin_name.title()
-                    extra_items.append((title, combo, "apps"))
+                    combos = []
+                    var_name = ""
+                    t = target_expr.strip()
+                    if t.startswith("vars."):
+                        var_name = t.split(".", 1)[1].strip()
+                        combos = var_dict.get(var_name, [])[:1]
+                    elif t.startswith("{"):
+                        for v_ref in re.findall(r'vars\.([a-zA-Z0-9_]+)', t):
+                            var_name = v_ref
+                            combos.extend(var_dict.get(v_ref, [])[:1])
+                            break
+                        if not combos:
+                            for s_lit in re.findall(r'["\']([^"\']+)["\']', t):
+                                combos.append(s_lit)
+                                break
+                    else:
+                        combos = [t.strip('"\'')]
 
-                # Shell lifecycle
-                if "olvex shell restart" in content:
-                    m = re.search(r'create_bind\(["\']([^"\']+)["\'],\s*hl\.dsp\.exec_cmd\(["\']olvex shell restart["\']\)', content)
-                    if m:
-                        extra_items.append(("Restart Olvex Shell", m.group(1), "apps"))
-                if "olvex shell kill" in content:
-                    m = re.search(r'create_bind\(["\']([^"\']+)["\'],\s*hl\.dsp\.exec_cmd\(["\']olvex shell kill["\']\)', content)
-                    if m:
-                        extra_items.append(("Terminate Olvex Shell", m.group(1), "apps"))
+                    if not combos or not combos[0]:
+                        continue
 
-                # Test notification
-                if "Test notification" in content:
-                    m = re.search(r'create_bind\(\s*["\']([^"\']+)["\'],\s*hl\.dsp\.exec_cmd\(["\']notify-send', content)
-                    if m:
-                        extra_items.append(("Test Notification", m.group(1), "apps"))
+                    combo = combos[0]
+                    sec_id = categorize_action(action_expr, var_name, combo)
+                    title = title_for_bind(action_expr, var_name)
+                    if title:
+                        extra_items.append((title, combo, sec_id, var_name))
             except Exception:
                 pass
     return extra_items
@@ -197,11 +265,23 @@ def build_from_variables_lua(var_dict, app_dict, extra_binds):
     }
 
     seen_titles = set()
+    seen_combos = set()
+    handled_vars = {"kbLauncher", "kbGoToWs", "kbGoToWsGroup", "kbMoveWinToWs", "kbMoveWinToWsGroup",
+                    "kbNextWs", "kbPrevWs", "kbNextWsGroup", "kbPrevWsGroup", "kbMoveWinToWsNext",
+                    "kbMoveWinToWsPrev", "kbWindowDecreaseWidth", "kbWindowIncreaseWidth",
+                    "kbWindowDecreaseHeight", "kbWindowIncreaseHeight", "kbMoveWindow", "kbResizeWindow",
+                    "kbWindowGroupCyclePrev"}
 
-    def add_item(sec_id, title, mods, key):
+    def combo_sig(mods, key):
+        return (tuple(sorted(m.lower() for m in mods)), (key or "").lower())
+
+    def add_item(sec_id, title, mods, key, var_name=""):
+        if var_name:
+            handled_vars.add(var_name)
         if (sec_id, title) in seen_titles:
             return
         seen_titles.add((sec_id, title))
+        seen_combos.add(combo_sig(mods, key))
         sections[sec_id]["items"].append({
             "title": title,
             "mods": mods,
@@ -209,17 +289,21 @@ def build_from_variables_lua(var_dict, app_dict, extra_binds):
         })
 
     def get_first_combo(var_name):
+        handled_vars.add(var_name)
         lst = var_dict.get(var_name, [])
         return lst[0] if lst else None
 
     # --- 1. Olvex Shell ---
-    add_item("olvex", "Application Launcher", [], "Super")
+    add_item("olvex", "Application Launcher", [], "Super", "kbLauncher")
     if "kbShowSidebar" in var_dict:
         m, k = parse_combo(get_first_combo("kbShowSidebar"))
-        add_item("olvex", "Shell Sidebar", m, k)
+        add_item("olvex", "Shell Sidebar", m, k, "kbShowSidebar")
     if "kbShowPanels" in var_dict:
         m, k = parse_combo(get_first_combo("kbShowPanels"))
-        add_item("olvex", "Toggle All Drawers", m, k)
+        add_item("olvex", "Toggle All Drawers", m, k, "kbShowPanels")
+    if "kbSettings" in var_dict:
+        m, k = parse_combo(get_first_combo("kbSettings"))
+        add_item("olvex", "Olvex Settings", m, k, "kbSettings")
     if "kbHelp" in var_dict:
         m, k = parse_combo(get_first_combo("kbHelp"))
         add_item("olvex", "Shortcuts Cheatsheet", m, k)
@@ -351,12 +435,6 @@ def build_from_variables_lua(var_dict, app_dict, extra_binds):
     if "kbFileExplorer" in var_dict:
         m, k = parse_combo(get_first_combo("kbFileExplorer"))
         add_item("apps", f"File Manager ({file_name})", m, k)
-    
-    # Extra discovered apps
-    for title, combo, sec in extra_binds:
-        if sec == "apps":
-            m, k = parse_combo(combo)
-            add_item("apps", title, m, k)
 
     if "kbSystemMonitorWs" in var_dict:
         m, k = parse_combo(get_first_combo("kbSystemMonitorWs"))
@@ -407,6 +485,29 @@ def build_from_variables_lua(var_dict, app_dict, extra_binds):
         m, k = parse_combo(get_first_combo("kbMediaStop"))
         add_item("media", "Media Stop", m, k)
     add_item("media", "Brightness Up / Down", [], "Brightness")
+    seen_combos.add(combo_sig([], "Brightness Up"))
+    seen_combos.add(combo_sig([], "Brightness Down"))
+
+    # Extra discovered binds from *.lua (auto-placed in their proper category)
+    for title, combo, sec, vname in extra_binds:
+        if vname and vname in handled_vars:
+            continue
+        m, k = parse_combo(combo)
+        if combo_sig(m, k) in seen_combos:
+            if vname:
+                handled_vars.add(vname)
+            continue
+        add_item(sec, title, m, k, vname)
+
+    # Auto-discover any remaining kb* variables in variables.lua
+    for vname, combos in var_dict.items():
+        if vname in handled_vars or not combos:
+            continue
+        m, k = parse_combo(combos[0])
+        if combo_sig(m, k) in seen_combos:
+            continue
+        sec_id = categorize_action("", vname, combos[0])
+        add_item(sec_id, humanize_identifier(vname), m, k, vname)
 
     return list(sections.values())
 
@@ -476,7 +577,7 @@ def load_from_hyprctl_binds():
 def get_shortcuts():
     # Tier 1: Check variables.lua and dotfiles lua
     var_dict, app_dict = load_variables_lua()
-    extra_binds = scan_lua_extra_binds()
+    extra_binds = scan_lua_extra_binds(var_dict)
     if var_dict:
         result = build_from_variables_lua(var_dict, app_dict, extra_binds)
         total_items = sum(len(s["items"]) for s in result)

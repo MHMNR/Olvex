@@ -8,6 +8,7 @@ import qs.components
 import qs.components.controls
 import qs.components.containers
 import qs.components.effects
+import qs.utils
 import "../settings/ui"
 
 Item {
@@ -41,6 +42,20 @@ Item {
         }
     }
 
+    FileView {
+        path: `${Paths.home}/.config/hypr/variables.lua`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: shortcutsProc.running = true
+    }
+
+    FileView {
+        path: `${Paths.home}/.config/hypr/hyprland/keybinds.lua`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: shortcutsProc.running = true
+    }
+
     Shortcut {
         sequence: "Escape"
         onActivated: root.closeRequested()
@@ -65,6 +80,7 @@ Item {
                 { title: qsTr("Application Launcher"), mods: [], key: "Super" },
                 { title: qsTr("Shell Sidebar"), mods: ["Super"], key: "N" },
                 { title: qsTr("Toggle All Drawers"), mods: ["Super"], key: "K" },
+                { title: qsTr("Olvex Settings"), mods: ["Super"], key: "I" },
                 { title: qsTr("Shortcuts Cheatsheet"), mods: ["Super"], key: "/" },
                 { title: qsTr("Wallpaper Selector"), mods: ["Super"], key: "W" },
                 { title: qsTr("Lock Screen"), mods: ["Super"], key: "L" },

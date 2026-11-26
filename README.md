@@ -271,6 +271,7 @@ Keybindings are configured in Lua within `~/.config/hypr/variables.lua` and `~/.
 | `Super` *(tap release)* | Toggle Application Launcher |
 | `Super + N` | Toggle Notification Sidebar |
 | `Super + K` | Toggle All Panels *(Launcher, Dashboard & QS Panel)* |
+| `Super + I` | Open Olvex Settings |
 | `Super + W` | Open Wallpaper Selector |
 | `Super + /` / `Super + ?` | Toggle Keyboard Shortcuts Cheatsheet |
 | `Ctrl + Alt + C` | Clear All Notifications |

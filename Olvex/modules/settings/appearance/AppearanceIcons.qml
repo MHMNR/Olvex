@@ -2853,7 +2853,7 @@ Item {
                         StyledText {
                             Layout.fillWidth: true
                             text: qsTr("Delete Icon Pack?")
-                            font.weight: Font.SemiBold
+                            font.weight: Font.DemiBold
                             textPointSize: Tokens.font.size.large
                             color: Colours.palette.m3onSurface
                         }

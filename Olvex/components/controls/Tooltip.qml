@@ -240,7 +240,7 @@ Popup {
                 property: "scale"
                 from: 0.86
                 to: 1.0
-                type: Anim.ExpressiveFastSpatial
+                type: Anim.FastSpatial
             }
         }
     }

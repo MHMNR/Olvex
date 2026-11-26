@@ -3052,7 +3052,7 @@ Item {
                         StyledText {
                             Layout.fillWidth: true
                             text: qsTr("Delete Cursor Theme?")
-                            font.weight: Font.SemiBold
+                            font.weight: Font.DemiBold
                             textPointSize: Tokens.font.size.large
                             color: Colours.palette.m3onSurface
                         }

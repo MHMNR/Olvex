@@ -2050,7 +2050,7 @@ Item {
                 Behavior on scale {
                     enabled: !dockTooltip.suppressNextFadeIn && !menuContainer.settling && !menuContainer.isMorphAnimating
                     Anim {
-                        type: Anim.ExpressiveFastSpatial
+                        type: Anim.FastSpatial
                     }
                 }
                 onVisibleChanged: {
