@@ -4,6 +4,7 @@ import Quickshell.Services.UPower
 import M3Shapes
 import Olvex.Config
 import qs.components
+import qs.components.controls as Controls
 import qs.components.icons
 import qs.services
 
@@ -77,6 +78,12 @@ StyledRect {
         : (root.isPowerSlider ? root._powerBtnPressed : fullState.pressed))
     onIsTilePressedChanged: root.pressStateChanged(root.isTilePressed)
 
+    readonly property bool tileHovered: !root.editMode && !root.isExpanding && root.isPanelVisible && !root.isTilePressed && (
+        root.isPowerSlider
+            ? powerHoverHandler.hovered
+            : (root.isDualTarget ? (leftMouse.containsMouse || rightState.containsMouse) : fullState.containsMouse)
+    )
+
     readonly property real baseRadius: {
         if (root.editMode || root.isPowerSlider)
             return root.height / 2;
@@ -135,7 +142,7 @@ StyledRect {
         : Colours.opaqueDarkContainer(3)
     readonly property color inactiveWellColor: Colours.light
         ? Colours.palette.m3secondaryContainer
-        : Colours.opaqueDarkContainer(4)
+        : Qt.tint(Colours.opaqueDarkContainer(4), Qt.alpha(Colours.palette.m3onSurface, 0.08))
 
     color: {
         if (root.editMode) {
@@ -219,23 +226,41 @@ StyledRect {
         return root.active ? Qt.alpha(Colours.palette.m3onPrimary, 0.80) : Colours.palette.m3onSurfaceVariant;
     }
 
+    HoverHandler {
+        id: powerHoverHandler
+        enabled: root.isPowerSlider && !root.editMode && root.isPanelVisible
+    }
+
+    Item {
+        id: tooltipTarget
+        anchors.fill: parent
+        readonly property bool hovered: root.tileHovered
+    }
+
+    Controls.Tooltip {
+        target: tooltipTarget
+        side: Controls.Tooltip.Top
+        delay: 450
+        bgColor: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
+        text: root.subtitle !== "" ? (root.title + " • " + root.subtitle) : root.title
+    }
+
     // ── Hit Surfaces ────────────────────────────────────────────────────────
-    // Seamless full-tile hover highlight for 2x1 split tiles (follows outer radius)
-    Rectangle {
-        id: splitHoverOverlay
+    // Seamless full-tile hover + click ripple for 2x1 split tiles (follows outer radius)
+    StateLayer {
+        id: splitFullState
         anchors.fill: parent
         radius: root.radius
         visible: root.isDualTarget && !root.editMode
+        disabled: root.disabled
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        cursorShape: Qt.ArrowCursor
+        manualPressOverride: leftMouse.pressed || rightState.pressed
         color: Colours.palette.m3onSurface
-        opacity: (visible && !root.disabled && (leftMouse.containsMouse || rightState.containsMouse))
+        stateOpacity: (visible && !root.disabled && (leftMouse.containsMouse || rightState.containsMouse))
             ? ((leftMouse.pressed || rightState.pressed) ? 0.12 : 0.08)
             : 0
-        border.width: 0
-        border.color: "transparent"
-
-        Behavior on opacity {
-            Anim { type: Anim.FastEffects }
-        }
     }
 
     // Single-target full tile hit layer (non-dual-target/non-power-slider or edit mode)
@@ -338,6 +363,7 @@ StyledRect {
             id: rightState
             anchors.fill: parent
             showHoverBackground: false
+            showRipple: false
             radius: 0
             topLeftRadius: 0
             bottomLeftRadius: 0
@@ -346,6 +372,10 @@ StyledRect {
             disabled: root.disabled
             preventStealing: false
             color: Colours.palette.m3onSurface
+            onPressed: mouse => {
+                const pt = mapToItem(splitFullState, mouse.x, mouse.y);
+                splitFullState.press(pt.x, pt.y);
+            }
             onClicked: root.detailRequested()
         }
     }
@@ -583,6 +613,7 @@ StyledRect {
             anchors.fill: parent
             radius: innerWell.radius
             showHoverBackground: false
+            showRipple: false
             visible: root.isDualTarget && !root.editMode
             disabled: root.disabled
             preventStealing: false
@@ -670,7 +701,7 @@ StyledRect {
         anchors.rightMargin: (root.editMode && root.selected) ? 20 : (root.editMode ? 16 : 12)
         anchors.verticalCenter: parent.verticalCenter
         height: textCol.implicitHeight
-        clip: true
+        clip: root.spanProgress > 0 && root.spanProgress < 1
         opacity: root.isPowerSlider
             ? 0
             : Math.max(0, Math.min(1, (root.width - root.cellW * 1.25) / Math.max(1, root.cellW * 0.45)))

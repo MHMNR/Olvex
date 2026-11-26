@@ -1130,130 +1130,157 @@ StyledRect {
                     }
                 }
 
-                ListView {
+                Item {
                     id: gridPager
                     anchors.fill: parent
-                    orientation: ListView.Horizontal
-                    snapMode: ListView.NoSnap
-                    highlightRangeMode: ListView.NoHighlightRange
-                    flickDeceleration: 5000
-                    maximumFlickVelocity: 2400
-                    boundsBehavior: Flickable.DragAndOvershootBounds
-                    boundsMovement: Flickable.FollowBoundsBehavior
-                    rebound: Transition {
-                        NumberAnimation {
-                            properties: "x"
-                            duration: Tokens.anim.durations.expressiveDefaultSpatial
-                            easing: Tokens.anim.expressiveDefaultSpatial
-                        }
-                    }
-                    clip: true
-                    interactive: root.pages.length > 1
-                    model: root.pages
 
+                    property real trackX: 0
+                    property real _dragStartX: 0
                     property int _dragStartPage: 0
 
                     NumberAnimation {
                         id: gridSnapAnim
                         target: gridPager
-                        property: "contentX"
-                        duration: Tokens.anim.durations.expressiveDefaultSpatial
-                        easing: Tokens.anim.expressiveDefaultSpatial
+                        property: "trackX"
+                        duration: 320
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 1.1
                     }
 
                     function animateToPage(pg: int): void {
-                        if (width <= 0 || count <= 0)
+                        if (width <= 0 || root.pages.length <= 0)
                             return;
-                        const clamped = Math.max(0, Math.min(count - 1, pg));
+                        const clamped = Math.max(0, Math.min(root.pages.length - 1, pg));
+                        const targetX = -clamped * width;
+                        if (Math.abs(trackX - targetX) < 0.5) {
+                            gridSnapAnim.stop();
+                            trackX = targetX;
+                            return;
+                        }
                         gridSnapAnim.stop();
-                        gridSnapAnim.to = clamped * width;
+                        gridSnapAnim.to = targetX;
                         gridSnapAnim.restart();
                     }
 
-                    function snapFromContent(): void {
-                        if (width <= 0 || count <= 0)
+                    function snapFromTrack(): void {
+                        if (width <= 0 || root.pages.length <= 0)
                             return;
-                        const delta = contentX - (_dragStartPage * width);
+                        const delta = -(trackX - (-_dragStartPage * width));
                         let target = _dragStartPage;
-                        if (delta > width * 0.18)
-                            target = Math.min(count - 1, _dragStartPage + 1);
-                        else if (delta < -width * 0.18)
+                        if (delta > width * 0.16)
+                            target = Math.min(root.pages.length - 1, _dragStartPage + 1);
+                        else if (delta < -width * 0.16)
                             target = Math.max(0, _dragStartPage - 1);
                         else
-                            target = Math.max(0, Math.min(count - 1, Math.round(contentX / width)));
+                            target = Math.max(0, Math.min(root.pages.length - 1, Math.round(-trackX / width)));
                         if (root.currentPage !== target)
                             root.currentPage = target;
                         else
                             animateToPage(target);
                     }
 
-                    onDragStarted: {
-                        gridSnapAnim.stop();
-                        _dragStartPage = root.currentPage;
-                    }
-                    onDraggingChanged: {
-                        if (!dragging && !flicking)
-                            snapFromContent();
-                    }
-                    onFlickingChanged: {
-                        if (!flicking && !dragging)
-                            snapFromContent();
-                    }
                     onWidthChanged: {
-                        if (!dragging && !flicking && !gridSnapAnim.running && width > 0)
-                            contentX = root.currentPage * width;
+                        if (!gridDrag.active && !gridSnapAnim.running && width > 0)
+                            trackX = -root.currentPage * width;
                     }
 
                     Connections {
                         target: root
                         function onCurrentPageChanged(): void {
-                            if (!gridPager.dragging && !gridPager.flicking)
+                            if (!gridDrag.active)
                                 gridPager.animateToPage(root.currentPage);
                         }
                     }
 
-                    delegate: Item {
-                        id: pageContainer
-                        required property var modelData
-                        width: gridPager.width
+                    DragHandler {
+                        id: gridDrag
+                        enabled: !root.editMode && root.pages.length > 1
+                        target: null
+                        xAxis.enabled: true
+                        yAxis.enabled: false
+                        dragThreshold: 6
+                        grabPermissions: PointerHandler.CanTakeOverFromAnything
+
+                        onActiveChanged: {
+                            if (active) {
+                                gridSnapAnim.stop();
+                                gridPager._dragStartX = gridPager.trackX;
+                                gridPager._dragStartPage = root.currentPage;
+                            } else {
+                                gridPager.snapFromTrack();
+                            }
+                        }
+
+                        onTranslationChanged: {
+                            if (!active || gridPager.width <= 0)
+                                return;
+                            const minX = -Math.max(0, root.pages.length - 1) * gridPager.width;
+                            let raw = gridPager._dragStartX + translation.x;
+                            if (raw > 0)
+                                raw = raw * 0.28;
+                            else if (raw < minX)
+                                raw = minX + (raw - minX) * 0.28;
+                            gridPager.trackX = raw;
+                        }
+                    }
+
+                    Row {
+                        id: gridTrack
+                        x: gridPager.trackX
                         height: gridPager.height
 
-                        readonly property real squeezePx: root.editMode ? 0 : 8
-                        property int pressedIndex: -1
-                        property int pressedRow: -1
-                        property int pressedColStart: -1
-                        property int pressedColEnd: -1
-                        property bool pressedHasLeft: false
-                        property bool pressedHasRight: false
-
-                        function setPressedTile(idx, item) {
-                            const items = pageContainer.modelData ? pageContainer.modelData.items : [];
-                            pressedIndex = idx;
-                            pressedRow = item.row;
-                            pressedColStart = item.col;
-                            pressedColEnd = item.col + item.colSpan - 1;
-                            pressedHasLeft = items.some(t => t.row === item.row && (t.col + t.colSpan) === item.col);
-                            pressedHasRight = items.some(t => t.row === item.row && t.col === (item.col + item.colSpan));
-                        }
-
-                        function clearPressedTile() {
-                            pressedIndex = -1;
-                            pressedRow = -1;
-                            pressedColStart = -1;
-                            pressedColEnd = -1;
-                            pressedHasLeft = false;
-                            pressedHasRight = false;
-                        }
-
-                        Connections {
-                            target: root
-                            function onEditModeChanged() { pageContainer.clearPressedTile(); }
-                            function onCurrentPageChanged() { pageContainer.clearPressedTile(); }
-                            function onIsPanelOpenChanged() { if (!root.isPanelOpen) pageContainer.clearPressedTile(); }
-                        }
-
                         Repeater {
-                            model: modelData.items
+                            model: root.pages
+                            delegate: Item {
+                                id: pageContainer
+                                required property var modelData
+                                width: gridPager.width
+                                height: gridPager.height
+
+                                readonly property real squeezePx: root.editMode ? 0 : 8
+                                property int pressedIndex: -1
+                                property int pressedRow: -1
+                                property int pressedColStart: -1
+                                property int pressedColEnd: -1
+                                property bool pressedHasLeft: false
+                                property bool pressedHasRight: false
+
+                                function setPressedTile(idx, item) {
+                                    const items = pageContainer.modelData ? pageContainer.modelData.items : [];
+                                    pressedIndex = idx;
+                                    pressedRow = item.row;
+                                    pressedColStart = item.col;
+                                    pressedColEnd = item.col + item.colSpan - 1;
+                                    pressedHasLeft = items.some(t => t.row === item.row && (t.col + t.colSpan) === item.col);
+                                    pressedHasRight = items.some(t => t.row === item.row && t.col === (item.col + item.colSpan));
+                                }
+
+                                function clearPressedTile() {
+                                    pressedIndex = -1;
+                                    pressedRow = -1;
+                                    pressedColStart = -1;
+                                    pressedColEnd = -1;
+                                    pressedHasLeft = false;
+                                    pressedHasRight = false;
+                                }
+
+                                Connections {
+                                    target: root
+                                    function onEditModeChanged() { pageContainer.clearPressedTile(); }
+                                    function onCurrentPageChanged() { pageContainer.clearPressedTile(); }
+                                    function onIsPanelOpenChanged() { if (!root.isPanelOpen) pageContainer.clearPressedTile(); }
+                                }
+
+                                Connections {
+                                    target: gridDrag
+                                    function onActiveChanged() {
+                                        if (gridDrag.active)
+                                            pageContainer.clearPressedTile();
+                                    }
+                                }
+
+                                Repeater {
+                                    model: modelData.items
                             delegate: ExpressiveTile {
                                 id: gridTile
                                 required property int index
@@ -1321,12 +1348,14 @@ StyledRect {
                                         root.flashCompactToast(res.label, res.nextActive);
                                 }
                                 onDetailRequested: root.openTileDialog(modelData.id, gridTile)
-                                onTappedCompact: _labelText => {}
+                                    onTappedCompact: _labelText => {}
+                                }
                             }
                         }
                     }
                 }
             }
+        }
 
             // ── ZONE 3: Meta Strip (Page Dots) ─────────────────────────────
             RowLayout {
@@ -1654,6 +1683,7 @@ StyledRect {
                         highlightRangeMode: ListView.NoHighlightRange
                         flickDeceleration: 5000
                         maximumFlickVelocity: 2400
+                        cacheBuffer: Math.max(2000, width * Math.max(1, count))
                         boundsBehavior: Flickable.DragAndOvershootBounds
                         boundsMovement: Flickable.FollowBoundsBehavior
                         rebound: Transition {

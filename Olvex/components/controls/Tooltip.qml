@@ -20,6 +20,7 @@ Popup {
     property int delay: 500
     property int timeout: 0
     property int side: Tooltip.Top
+    property color bgColor: Colours.tileSurface
 
     property bool tooltipVisible: false
     property bool slidingActive: false
@@ -265,7 +266,7 @@ Popup {
 
         anchors.fill: parent
         transformOrigin: root.side === Tooltip.Right ? Item.Left : (root.side === Tooltip.Left ? Item.Right : (root.side === Tooltip.Bottom ? Item.Top : Item.Bottom))
-        color: Colours.tileSurface
+        color: root.bgColor
         radius: GlobalConfig.appearance.rounding.small
         antialiasing: true
         border.width: 0
