@@ -103,7 +103,6 @@ StyledRect {
         if (!editMode) {
             isDraggingReorder = false;
             dragWidthOverride = -1;
-            morphWidth = -1;
             selected = false;
             fullState.dragMoved = false;
         }
@@ -113,6 +112,7 @@ StyledRect {
     signal detailRequested
     signal selectRequested
     signal removeRequested
+    signal colSpanPreview(int newSpan)
     signal colSpanCommitted(int newSpan)
     signal tappedCompact(string labelText)
     signal dragReorderStarted
@@ -178,15 +178,15 @@ StyledRect {
     }
     Behavior on x {
         enabled: root._layoutReady && (root.editMode || root.morphWidth >= 0) && !root.isDraggingReorder && !root.snapPos
-        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
     }
     Behavior on y {
         enabled: root._layoutReady && !root.isDraggingReorder && !root.snapPos
-        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
     }
     Behavior on width {
         enabled: root._layoutReady && (root.editMode || root.morphWidth >= 0) && !root.isResizing && !root.snapPos
-        Anim { type: Anim.DefaultSpatial }
+        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
     }
     Behavior on radius {
         enabled: root._layoutReady && !root.snapPos
@@ -401,12 +401,10 @@ StyledRect {
             return 1;
         }
         readonly property real pillBtnSize: height
-        readonly property real indicatorTargetX: {
-            if (activeIndex === 0)
-                return 0;
-            if (activeIndex === 2)
-                return Math.max(0, width - pillBtnSize);
-            return Math.max(0, (width - pillBtnSize) / 2);
+        property real indicatorFrac: activeIndex === 0 ? 0.0 : (activeIndex === 2 ? 1.0 : 0.5)
+        Behavior on indicatorFrac {
+            enabled: root._layoutReady && !root.snapPos
+            Anim { type: Anim.DefaultSpatial }
         }
 
         MaterialShape {
@@ -415,14 +413,9 @@ StyledRect {
             width: powerSliderRow.pillBtnSize
             height: powerSliderRow.pillBtnSize
             y: 0
-            x: powerSliderRow.indicatorTargetX
+            x: Math.max(0, (powerSliderRow.width - powerSliderRow.pillBtnSize) * powerSliderRow.indicatorFrac)
             color: Colours.palette.m3primary
             rotation: x * (180 / (Math.PI * Math.max(1, width * 0.5))) * 0.55
-
-            Behavior on x {
-                enabled: root._layoutReady
-                Anim { type: Anim.DefaultSpatial }
-            }
         }
 
         ProfileBtn {
@@ -494,7 +487,11 @@ StyledRect {
     readonly property real iconCenterX: (root.width - wellSize) / 2
     readonly property real iconLeftX: root.isSplit ? 6 : 8
 
+    readonly property bool useM3Shapes: (Config.qspanel && Config.qspanel.useM3Shapes !== undefined) ? Config.qspanel.useM3Shapes : true
+
     readonly property int wellTargetShape: {
+        if (!root.useM3Shapes)
+            return root.active ? MaterialShape.Square : MaterialShape.Circle;
         switch (root.tileId) {
         case "wifi":
             return root.active ? MaterialShape.Fan : MaterialShape.Circle;
@@ -530,7 +527,7 @@ StyledRect {
     }
 
     readonly property real wellTargetRotation: {
-        if (!root.active)
+        if (!root.useM3Shapes || !root.active)
             return 0;
         if (root.tileId === "wifi")
             return -45;
@@ -540,19 +537,19 @@ StyledRect {
     }
 
     readonly property real wellShapeSize: {
-        if (root.active && (root.tileId === "wifi" || root.tileId === "doNotDisturb"))
+        if (root.useM3Shapes && root.active && (root.tileId === "wifi" || root.tileId === "doNotDisturb"))
             return Math.round(root.wellSize * 0.70);
         return root.wellSize;
     }
 
     readonly property real wellShapeYOffset: {
-        if (root.isSplit && root.active && root.tileId === "wifi")
+        if (root.useM3Shapes && root.isSplit && root.active && root.tileId === "wifi")
             return -3.5;
         return 0;
     }
 
     readonly property real wellIconYOffset: {
-        if (root.isSplit && root.active && root.tileId === "wifi")
+        if (root.useM3Shapes && root.isSplit && root.active && root.tileId === "wifi")
             return -1;
         return 0;
     }
@@ -705,7 +702,7 @@ StyledRect {
         anchors.left: innerWell.right
         anchors.leftMargin: root.isSplit ? 8 : 4
         anchors.right: parent.right
-        anchors.rightMargin: (root.editMode && root.selected) ? 22 : (root.editMode ? 18 : 12)
+        anchors.rightMargin: (root.editMode && root.selected) ? 16 : 12
         anchors.verticalCenter: parent.verticalCenter
         height: textCol.implicitHeight
         clip: root.spanProgress > 0 && root.spanProgress < 1
@@ -740,74 +737,107 @@ StyledRect {
         }
     }
 
-    // ── Edit Mode Right-Edge Pill Drag Handle (1x1 <-> 2x1 Live Resize) ─────
-    Item {
-        id: resizeHandleWrap
+    // ── Edit Mode Morphing Action Handle ('−' Remove Badge <-> Resize Thumb) ─
+    Rectangle {
+        id: actionHandle
 
-        visible: root.editMode && root.selected && !root.isDraggingReorder
-        anchors.verticalCenter: parent.verticalCenter
-        x: root.width - width / 2
-        width: 24
-        height: parent.height
+        visible: root.editMode && !root.isDraggingReorder
         z: 22
+        antialiasing: true
+        smooth: true
 
-        StyledRect {
+        property real morphT: root.selected ? 1.0 : 0.0
+        Behavior on morphT {
+            enabled: root._layoutReady && root.editMode && !root.snapPos
+            NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
+        }
+
+        property real pressStretch: root.isResizing ? 1.0 : 0.0
+        Behavior on pressStretch {
+            enabled: root._layoutReady && root.editMode
+            NumberAnimation { duration: 140; easing.type: Easing.OutBack }
+        }
+
+        readonly property real selectedW: 14 + 2 * pressStretch
+        readonly property real selectedH: 38 + 4 * pressStretch
+
+        width: 22 + (selectedW - 22) * morphT
+        height: 22 + (selectedH - 22) * morphT
+        radius: Math.max(0, 11 + (width / 2 - 11) * morphT)
+        x: (root.width - 18) + ((root.width - width / 2) - (root.width - 18)) * morphT
+        y: -4 + (((root.height - height) / 2) - (-4)) * morphT
+        color: Colours.palette.m3primary
+        border.width: root.selected ? 0 : 1.5
+        border.color: root.selected ? "transparent" : Colours.palette.m3surfaceContainerLow
+
+        Rectangle {
+            id: actionDash
             anchors.centerIn: parent
-            width: handleDragMouse.pressed ? 14 : 12
-            height: 38
-            radius: width / 2
-            color: Colours.palette.m3primary
-            border.width: 0
-            border.color: "transparent"
-
-            Behavior on width {
-                Anim { type: Anim.FastEffects }
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: 2.5
-                height: 14
-                radius: 1.25
-                color: Colours.palette.m3onPrimary
-            }
+            width: 10 + 4 * actionHandle.morphT
+            height: 2.2 + 0.3 * actionHandle.morphT
+            radius: 1.5
+            rotation: 90 * actionHandle.morphT
+            color: Colours.palette.m3onPrimary
+            antialiasing: true
         }
 
         MouseArea {
             id: handleDragMouse
             anchors.fill: parent
+            anchors.margins: -4
             hoverEnabled: true
             preventStealing: true
-            cursorShape: Qt.SizeHorCursor
+            cursorShape: root.selected ? Qt.SizeHorCursor : Qt.PointingHandCursor
 
             property real pressParentX: 0
             property real startW: 0
+            property int _initialSpan: 1
+            property int _lastPreviewSpan: 1
 
             onPressed: mouse => {
                 mouse.accepted = true;
+                if (!root.selected)
+                    return;
                 startW = root.width;
+                _initialSpan = root.colSpan;
+                _lastPreviewSpan = root.colSpan;
                 pressParentX = mapToItem(root.parent, mouse.x, 0).x;
             }
 
             onPositionChanged: mouse => {
-                if (!pressed)
+                if (!pressed || !root.selected)
                     return;
                 const curParentX = mapToItem(root.parent, mouse.x, 0).x;
                 const minW = root.cellW;
                 const maxW = root.cellW * 2 + root.gap;
-                root.dragWidthOverride = Math.max(minW, Math.min(maxW, startW + (curParentX - pressParentX)));
+                const nextW = Math.max(minW, Math.min(maxW, startW + (curParentX - pressParentX)));
+                root.dragWidthOverride = nextW;
+                const targetSpan = nextW < (root.cellW * 1.5) ? 1 : 2;
+                if (targetSpan !== _lastPreviewSpan) {
+                    _lastPreviewSpan = targetSpan;
+                    root.colSpanPreview(targetSpan);
+                }
             }
 
             onReleased: {
+                if (!root.selected)
+                    return;
                 const previewWidth = root.dragWidthOverride >= 0 ? root.dragWidthOverride : root.width;
                 const targetSpan = previewWidth < (root.cellW * 1.5) ? 1 : 2;
-                if (targetSpan !== root.colSpan)
+                if (targetSpan !== _initialSpan)
                     root.colSpanCommitted(targetSpan);
                 root.dragWidthOverride = -1;
             }
 
             onCanceled: {
+                if (root.selected && _lastPreviewSpan !== _initialSpan)
+                    root.colSpanPreview(_initialSpan);
                 root.dragWidthOverride = -1;
+            }
+
+            onClicked: {
+                if (!root.selected)
+                    root.removeRequested();
             }
         }
     }

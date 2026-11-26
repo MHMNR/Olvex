@@ -60,6 +60,7 @@ class QspanelConfig : public ConfigObject {
     CONFIG_PROPERTY(bool, showSliders, true)
     CONFIG_PROPERTY(bool, showBrightnessSlider, true)
     CONFIG_PROPERTY(bool, showVolumeSlider, true)
+    CONFIG_PROPERTY(bool, useM3Shapes, true)
     CONFIG_PROPERTY(QString, sliderPosition, u"bottom"_s)
     CONFIG_PROPERTY(QString, togglesPosition, u"bottom"_s)
     CONFIG_GLOBAL_PROPERTY(bool, keepAwake, true)

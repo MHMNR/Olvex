@@ -142,7 +142,9 @@ Popup {
     }
 
     readonly property Item overlayParent: {
-        let win = root.target ? root.target.Window.window : root.Window.window;
+        if (!root.target)
+            return null;
+        let win = root.target.Window.window;
         if (win) {
             if (win.scaledContentRoot)
                 return win.scaledContentRoot;
@@ -152,7 +154,7 @@ Popup {
                 return win.contentItem;
             return win;
         }
-        let p = root.target || root;
+        let p = root.target;
         while (p && p.parent)
             p = p.parent;
         return p;
@@ -169,7 +171,7 @@ Popup {
     background: Item {}
 
     onVisibleChanged: {
-        const win = root.target ? root.target.Window.window : root.Window.window;
+        const win = root.target ? root.target.Window.window : null;
         if (win && ("activeTooltipPopup" in win)) {
             if (root.visible)
                 win.activeTooltipPopup = root;
@@ -179,7 +181,7 @@ Popup {
     }
 
     Component.onDestruction: {
-        const win = root.target ? root.target.Window.window : root.Window.window;
+        const win = root.target ? root.target.Window.window : null;
         if (win && ("activeTooltipPopup" in win) && win.activeTooltipPopup === root)
             win.activeTooltipPopup = null;
     }

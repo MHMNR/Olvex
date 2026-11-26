@@ -420,10 +420,11 @@ Item {
                 border.color: "transparent"
 
                 MaterialShape {
+                    readonly property bool useM3Shapes: (Config.qspanel && Config.qspanel.useM3Shapes !== undefined) ? Config.qspanel.useM3Shapes : true
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: (root.liveCurrentOn && root.lastActiveType === "network") ? -3.5 : 0
+                    anchors.verticalCenterOffset: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network") ? -3.5 : 0
                     visible: root.capturedIsSplit
-                    implicitSize: (root.liveCurrentOn && root.lastActiveType === "network")
+                    implicitSize: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network")
                         ? Math.round(root.capturedWellSize * 0.74)
                         : root.capturedWellSize
                     antialiasing: true
@@ -431,6 +432,8 @@ Item {
                     shape: {
                         if (!root.liveCurrentOn)
                             return MaterialShape.Circle;
+                        if (!useM3Shapes)
+                            return MaterialShape.Square;
                         if (root.lastActiveType === "network")
                             return MaterialShape.Fan;
                         if (root.lastActiveType === "bluetooth")
@@ -441,7 +444,7 @@ Item {
                             return MaterialShape.Square;
                         return MaterialShape.Square;
                     }
-                    rotation: (root.liveCurrentOn && root.lastActiveType === "network") ? -45 : 0
+                    rotation: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network") ? -45 : 0
                     color: root.capturedDisabled
                         ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
                         : (root.liveCurrentOn ? Colours.palette.m3primary : root.inactiveWellColor)

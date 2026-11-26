@@ -64,7 +64,7 @@ Item {
             SettingRow {
                 title: qsTr("Rows")
                 description: qsTr("Maximum number of tile rows per page")
-                divider: false
+                divider: true
                 CustomSpinBox {
                     value: (Config.qspanel && Config.qspanel.gridRows !== undefined) ? Config.qspanel.gridRows : 4
                     min: 1
@@ -73,6 +73,21 @@ Item {
                     onValueModified: v => {
                         if (GlobalConfig.qspanel) {
                             GlobalConfig.qspanel.gridRows = v;
+                            GlobalConfig.save();
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                title: qsTr("M3 expressive shapes")
+                description: qsTr("Use expressive Material 3 shapes for active 1×2 tile icons")
+                divider: false
+                StyledSwitch {
+                    checked: (Config.qspanel && Config.qspanel.useM3Shapes !== undefined) ? Config.qspanel.useM3Shapes : true
+                    onToggled: {
+                        if (GlobalConfig.qspanel) {
+                            GlobalConfig.qspanel.useM3Shapes = checked;
                             GlobalConfig.save();
                         }
                     }
@@ -88,26 +103,9 @@ Item {
             accentColor: Colours.palette.m3secondary
 
             SettingRow {
-                title: qsTr("Show sliders")
-                description: qsTr("Display brightness and volume sliders in the Quick Settings card")
-                divider: true
-                StyledSwitch {
-                    checked: (Config.qspanel && Config.qspanel.showSliders !== undefined) ? Config.qspanel.showSliders : true
-                    onToggled: {
-                        if (GlobalConfig.qspanel) {
-                            GlobalConfig.qspanel.showSliders = checked;
-                            GlobalConfig.save();
-                        }
-                    }
-                }
-            }
-
-            SettingRow {
                 title: qsTr("Brightness slider")
                 description: qsTr("Show display brightness slider")
                 divider: true
-                enabled: (Config.qspanel && Config.qspanel.showSliders !== undefined) ? Config.qspanel.showSliders : true
-                opacity: enabled ? 1.0 : 0.45
                 StyledSwitch {
                     checked: (Config.qspanel && Config.qspanel.showBrightnessSlider !== undefined) ? Config.qspanel.showBrightnessSlider : true
                     onToggled: {
@@ -123,8 +121,6 @@ Item {
                 title: qsTr("Volume slider")
                 description: qsTr("Show master audio volume slider")
                 divider: true
-                enabled: (Config.qspanel && Config.qspanel.showSliders !== undefined) ? Config.qspanel.showSliders : true
-                opacity: enabled ? 1.0 : 0.45
                 StyledSwitch {
                     checked: (Config.qspanel && Config.qspanel.showVolumeSlider !== undefined) ? Config.qspanel.showVolumeSlider : true
                     onToggled: {
@@ -140,9 +136,8 @@ Item {
                 title: qsTr("Slider position")
                 description: qsTr("Place sliders at the top or bottom of the toggles card")
                 divider: true
-                enabled: ((Config.qspanel && Config.qspanel.showSliders !== undefined) ? Config.qspanel.showSliders : true)
-                    && (((Config.qspanel && Config.qspanel.showBrightnessSlider !== undefined) ? Config.qspanel.showBrightnessSlider : true)
-                        || ((Config.qspanel && Config.qspanel.showVolumeSlider !== undefined) ? Config.qspanel.showVolumeSlider : true))
+                enabled: ((Config.qspanel && Config.qspanel.showBrightnessSlider !== undefined) ? Config.qspanel.showBrightnessSlider : true)
+                    || ((Config.qspanel && Config.qspanel.showVolumeSlider !== undefined) ? Config.qspanel.showVolumeSlider : true)
                 opacity: enabled ? 1.0 : 0.45
                 Segmented {
                     minSegmentWidth: 72
