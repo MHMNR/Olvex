@@ -141,6 +141,7 @@ return {
     kbRestoreLock              = "SUPER + ALT + L",
     kbSleep                    = "SUPER + SHIFT + L",
     kbWallpapers               = "SUPER + W",
+    kbSettings                 = "SUPER + I",
     kbHelp                     = { "SUPER + slash", "SUPER + question" },
 
     -- Clipboard and emoji picker
