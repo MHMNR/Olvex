@@ -1,69 +1,127 @@
-
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Olvex.Config
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.utils
+import qs.modules.settings.ui
 
 StyledRect {
     id: root
 
     required property var props
     required property DrawerVisibilities visibilities
+    property bool embedded: false
 
     readonly property bool isRecordingActive: Recorder.running || Recorder.selecting
     property bool _layoutReady: false
     Component.onCompleted: Qt.callLater(() => _layoutReady = true)
 
-    property list<MenuItem> menuItems: [
-            MenuItem {
-                property string activeText: qsTr("Fullscreen")
-                icon: "fullscreen"
-                text: qsTr("Record fullscreen")
-            },
-            MenuItem {
-                property string activeText: qsTr("Region")
-                icon: "screenshot_region"
-                text: qsTr("Record region")
-            },
-            MenuItem {
-                property string activeText: qsTr("Fullscreen")
-                icon: "select_to_speak"
-                text: qsTr("Record fullscreen with sound")
-            },
-            MenuItem {
-                property string activeText: qsTr("Region")
-                icon: "volume_up"
-                text: qsTr("Record region with sound")
-            }
-    ]
+    readonly property var activeMonitorInfo: {
+        if (Hypr.focusedMonitor && Hypr.focusedMonitor.lastIpcObject)
+            return Hypr.focusedMonitor.lastIpcObject;
+        if (DisplayManager.monitors && DisplayManager.monitors.length > 0)
+            return DisplayManager.monitors[0];
+        return null;
+    }
+
+    readonly property int screenWidth: activeMonitorInfo && activeMonitorInfo.width ? Math.round(activeMonitorInfo.width) : 1920
+    readonly property int screenHeight: activeMonitorInfo && activeMonitorInfo.height ? Math.round(activeMonitorInfo.height) : 1080
+    readonly property int maxRefreshRate: activeMonitorInfo && activeMonitorInfo.refreshRate ? Math.max(30, Math.round(activeMonitorInfo.refreshRate)) : 60
+
+    readonly property var qualityOptions: {
+        const h = root.screenHeight;
+        const w = root.screenWidth;
+        if (h >= 2160) {
+            return [
+                { key: "low", label: qsTr("Low (720p)"), gsrQ: "medium", res: "1280x720" },
+                { key: "medium", label: qsTr("Medium (1080p)"), gsrQ: "high", res: "1920x1080" },
+                { key: "high", label: qsTr("High (1440p)"), gsrQ: "very_high", res: "2560x1440" },
+                { key: "highest", label: qsTr("Highest (%1p)").arg(h), gsrQ: "ultra", res: `${w}x${h}` }
+            ];
+        }
+        if (h >= 1440) {
+            return [
+                { key: "low", label: qsTr("Low (720p)"), gsrQ: "medium", res: "1280x720" },
+                { key: "medium", label: qsTr("Medium (1080p)"), gsrQ: "high", res: "1920x1080" },
+                { key: "high", label: qsTr("High (%1p)").arg(h), gsrQ: "very_high", res: `${w}x${h}` },
+                { key: "highest", label: qsTr("Highest (%1p)").arg(h), gsrQ: "ultra", res: `${w}x${h}` }
+            ];
+        }
+        if (h >= 1080) {
+            return [
+                { key: "low", label: qsTr("Low (480p)"), gsrQ: "medium", res: "854x480" },
+                { key: "medium", label: qsTr("Medium (720p)"), gsrQ: "high", res: "1280x720" },
+                { key: "high", label: qsTr("High (%1p)").arg(h), gsrQ: "very_high", res: `${w}x${h}` },
+                { key: "highest", label: qsTr("Highest (%1p)").arg(h), gsrQ: "ultra", res: `${w}x${h}` }
+            ];
+        }
+        return [
+            { key: "low", label: qsTr("Low (480p)"), gsrQ: "medium", res: "854x480" },
+            { key: "medium", label: qsTr("Medium (%1p)").arg(h), gsrQ: "high", res: `${w}x${h}` },
+            { key: "high", label: qsTr("High (%1p)").arg(h), gsrQ: "very_high", res: `${w}x${h}` },
+            { key: "highest", label: qsTr("Highest (%1p)").arg(h), gsrQ: "ultra", res: `${w}x${h}` }
+        ];
+    }
+
+    readonly property var qualityLabels: qualityOptions.map(q => q.label)
+    readonly property int qualityIndex: {
+        const idx = qualityOptions.findIndex(q => q.key === (root.props.recordingQuality || "high"));
+        return idx >= 0 ? idx : 2;
+    }
+
+    readonly property var fpsValues: {
+        const steps = [30, 60, 75, 90, 120, 144, 165, 240, 360];
+        const out = [];
+        for (let i = 0; i < steps.length; i++) {
+            if (steps[i] <= root.maxRefreshRate)
+                out.push(String(steps[i]));
+        }
+        if (out.length === 0)
+            out.push("30");
+        const maxStr = String(root.maxRefreshRate);
+        if (root.maxRefreshRate > 30 && !out.includes(maxStr))
+            out.push(maxStr);
+        return out;
+    }
+
+    readonly property var fpsLabels: fpsValues.map(f => `${f} FPS`)
+    readonly property int fpsIndex: {
+        const cur = String(root.props.recordingFps || "60");
+        const idx = fpsValues.indexOf(cur);
+        return idx >= 0 ? idx : Math.max(0, fpsValues.length - 1);
+    }
+
+    function startRecording(regionMode: bool): void {
+        const fps = root.fpsValues[root.fpsIndex] || "60";
+        const qObj = root.qualityOptions[root.qualityIndex] || root.qualityOptions[0];
+        root.props.recordingRegion = regionMode;
+        root.props.recordingLastRes = (qObj && qObj.key !== "highest") ? qObj.res : "";
+        const args = ["-f", fps];
+        if (regionMode)
+            args.push("-r");
+        if (root.props.recordingDeviceAudio)
+            args.push("-a");
+        if (root.props.recordingMicAudio)
+            args.push("-m");
+        if (qObj) {
+            args.push("-q", qObj.gsrQ);
+            if (qObj.key !== "highest")
+                args.push("-w", qObj.res);
+        }
+        Recorder.start(args);
+        root.visibilities.qspanel = false;
+    }
 
     Layout.fillWidth: true
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
 
-    radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
-    
-    color: Colours.tileSurface
-    border.width: Colours.light ? 1 : 0
-    border.color: Colours.tileStrokeSubtle
-
-    StyledRect {
-        anchors.fill: parent
-        radius: parent.radius
-        color: "transparent"
-        border.color: Colours.tileShine
-        border.width: 1
-    }
-
-    StyledRect {
-        anchors.fill: parent
-        anchors.margins: 1
-        radius: parent.radius - 1
-        color: "transparent"
-        border.color: Colours.tileShineSoft
-        border.width: 1
-    }
+    radius: root.embedded ? 0 : ((typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal)
+    color: root.embedded ? "transparent" : Colours.tileSurface
+    border.width: 0
+    border.color: "transparent"
     clip: true
 
     Behavior on implicitHeight {
@@ -75,30 +133,44 @@ StyledRect {
         id: layout
 
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
+        anchors.margins: root.embedded ? 0 : Tokens.padding.large
         spacing: Tokens.spacing.normal
 
+        // ── Status + Split Record Button (Exact same position) ───────────────
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: Tokens.spacing.small
-            z: 1
+            z: 2
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Tokens.spacing.small
-
-                StyledText {
-                    text: qsTr("Screen Recorder")
-                    textPointSize: Tokens.font.size.normal
-                    font.weight: Font.DemiBold
-                    color: Colours.palette.m3onSurface
+            StyledText {
+                readonly property string formattedElapsed: {
+                    const elapsed = Math.floor(Recorder.elapsed || 0);
+                    const mins = Math.floor(elapsed / 60);
+                    const secs = (elapsed % 60).toString().padStart(2, "0");
+                    return `${mins}:${secs}`;
                 }
+                text: {
+                    if (!root.embedded)
+                        return qsTr("Screen Recorder");
+                    if (Recorder.selecting)
+                        return qsTr("Selecting region...");
+                    if (Recorder.running)
+                        return Recorder.paused
+                            ? qsTr("Paused • %1").arg(formattedElapsed)
+                            : qsTr("Recording • %1").arg(formattedElapsed);
+                    return qsTr("Ready to record");
+                }
+                textPointSize: root.embedded ? Tokens.font.size.small : Tokens.font.size.normal
+                font.weight: root.embedded ? Font.Medium : Font.DemiBold
+                color: root.embedded
+                    ? (Recorder.running && !Recorder.paused ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant)
+                    : Colours.palette.m3onSurface
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.small
 
-                // Original split action: [ mode · start ] + [ chevron / stop ]
                 RowLayout {
                     spacing: root.isRecordingActive ? Tokens.spacing.small : 2
                     Behavior on spacing {
@@ -119,33 +191,25 @@ StyledRect {
                         color: Recorder.running
                             ? (Recorder.paused ? Colours.palette.m3tertiary : Colours.palette.m3primary)
                             : (Recorder.selecting ? Colours.palette.m3tertiary : Colours.palette.m3primary)
+                        border.width: 0
+                        border.color: "transparent"
 
                         Behavior on implicitWidth {
                             enabled: root._layoutReady
-                            Anim {
-                                type: Anim.DefaultSpatial
-                            }
+                            Anim { type: Anim.DefaultSpatial }
                         }
                         Behavior on implicitHeight {
                             enabled: root._layoutReady
-                            Anim {
-                                type: Anim.DefaultSpatial
-                            }
+                            Anim { type: Anim.DefaultSpatial }
                         }
                         Behavior on topRightRadius {
-                            Anim {
-                                type: Anim.FastSpatial
-                            }
+                            Anim { type: Anim.FastSpatial }
                         }
                         Behavior on bottomRightRadius {
-                            Anim {
-                                type: Anim.FastSpatial
-                            }
+                            Anim { type: Anim.FastSpatial }
                         }
                         Behavior on color {
-                            ColorAnimation {
-                                duration: Tokens.anim.durations.small
-                            }
+                            ColorAnimation { duration: Tokens.anim.durations.small }
                         }
 
                         RowLayout {
@@ -155,35 +219,13 @@ StyledRect {
                             visible: !Recorder.running
 
                             MaterialIcon {
-                                text: {
-                                    if (Recorder.selecting)
-                                        return "crop";
-                                    let found = root.menuItems[0];
-                                    for (let i = 0; i < root.menuItems.length; i++) {
-                                        if (root.props.recordingMode === root.menuItems[i].icon + root.menuItems[i].text) {
-                                            found = root.menuItems[i];
-                                            break;
-                                        }
-                                    }
-                                    return found.icon;
-                                }
+                                text: Recorder.selecting ? "crop" : "fullscreen"
                                 color: Colours.palette.m3onPrimary
                                 iconPointSize: Tokens.font.size.normal
                             }
 
                             StyledText {
-                                text: {
-                                    if (Recorder.selecting)
-                                        return qsTr("Selecting...");
-                                    let found = root.menuItems[0];
-                                    for (let i = 0; i < root.menuItems.length; i++) {
-                                        if (root.props.recordingMode === root.menuItems[i].icon + root.menuItems[i].text) {
-                                            found = root.menuItems[i];
-                                            break;
-                                        }
-                                    }
-                                    return found.activeText;
-                                }
+                                text: Recorder.selecting ? qsTr("Selecting...") : qsTr("Fullscreen")
                                 color: Colours.palette.m3onPrimary
                                 textPointSize: Tokens.font.size.small
                             }
@@ -211,79 +253,61 @@ StyledRect {
                                 } else if (Recorder.selecting) {
                                     Recorder.stop();
                                 } else {
-                                    const args = ["-f", root.props.recordingFps];
-                                    let foundIndex = 0;
-                                    for (let i = 0; i < root.menuItems.length; i++) {
-                                        if (root.props.recordingMode === root.menuItems[i].icon + root.menuItems[i].text) {
-                                            foundIndex = i;
-                                            break;
-                                        }
-                                    }
-                                    if (foundIndex === 1) {
-                                        args.push("-r");
-                                    } else if (foundIndex === 2) {
-                                        args.push("-s");
-                                    } else if (foundIndex === 3) {
-                                        args.push("-s");
-                                        args.push("-r");
-                                    }
-                                    Recorder.start(args);
-                                    root.visibilities.qspanel = false;
+                                    root.startRecording(false);
                                 }
                             }
                         }
                     }
 
-                    // Right Action Pill (Dropdown / Stop)
+                    // Right Action Pill (Record Region / Stop)
                     StyledRect {
-                        id: menuPill
-                        implicitWidth: root.isRecordingActive ? 42 : (modeMenu.expanded ? 36 : 48)
+                        id: regionPill
+                        implicitWidth: root.isRecordingActive ? 42 : (regionTextLayout.implicitWidth + Tokens.padding.large * 2)
                         implicitHeight: root.isRecordingActive ? 42 : 36
 
                         topRightRadius: 21
                         bottomRightRadius: 21
-                        topLeftRadius: root.isRecordingActive ? 21 : (modeMenu.expanded ? 18 : 4)
-                        bottomLeftRadius: root.isRecordingActive ? 21 : (modeMenu.expanded ? 18 : 4)
+                        topLeftRadius: root.isRecordingActive ? 21 : 4
+                        bottomLeftRadius: root.isRecordingActive ? 21 : 4
 
                         color: root.isRecordingActive ? Colours.palette.m3error : Colours.palette.m3primary
+                        border.width: 0
+                        border.color: "transparent"
 
                         Behavior on implicitWidth {
                             enabled: root._layoutReady
-                            Anim {
-                                type: Anim.DefaultSpatial
-                            }
+                            Anim { type: Anim.DefaultSpatial }
                         }
                         Behavior on implicitHeight {
                             enabled: root._layoutReady
-                            Anim {
-                                type: Anim.DefaultSpatial
-                            }
+                            Anim { type: Anim.DefaultSpatial }
                         }
                         Behavior on topLeftRadius {
-                            Anim {
-                                type: Anim.FastSpatial
-                            }
+                            Anim { type: Anim.FastSpatial }
                         }
                         Behavior on bottomLeftRadius {
-                            Anim {
-                                type: Anim.FastSpatial
-                            }
+                            Anim { type: Anim.FastSpatial }
                         }
                         Behavior on color {
-                            ColorAnimation {
-                                duration: Tokens.anim.durations.small
-                            }
+                            ColorAnimation { duration: Tokens.anim.durations.small }
                         }
 
-                        MaterialIcon {
+                        RowLayout {
+                            id: regionTextLayout
                             anchors.centerIn: parent
-                            text: "keyboard_arrow_down"
-                            color: Colours.palette.m3onPrimary
-                            iconPointSize: Tokens.font.size.normal
-                            rotation: modeMenu.expanded ? 180 : 0
+                            spacing: Tokens.spacing.small
                             visible: !root.isRecordingActive
-                            Behavior on rotation {
-                                Anim {}
+
+                            MaterialIcon {
+                                text: "screenshot_region"
+                                color: Colours.palette.m3onPrimary
+                                iconPointSize: Tokens.font.size.normal
+                            }
+
+                            StyledText {
+                                text: qsTr("Region")
+                                color: Colours.palette.m3onPrimary
+                                textPointSize: Tokens.font.size.small
                             }
                         }
 
@@ -296,7 +320,7 @@ StyledRect {
                         }
 
                         StateLayer {
-                            id: menuPillState
+                            id: regionPillState
                             anchors.fill: parent
                             topLeftRadius: parent.topLeftRadius
                             bottomLeftRadius: parent.bottomLeftRadius
@@ -306,19 +330,8 @@ StyledRect {
                                 if (root.isRecordingActive) {
                                     Recorder.stop();
                                 } else {
-                                    modeMenu.expanded = !modeMenu.expanded;
+                                    root.startRecording(true);
                                 }
-                            }
-                        }
-
-                        Menu {
-                            id: modeMenu
-                            attachTo: menuPill
-                            marginX: 110
-                            marginY: 8
-                            items: root.menuItems
-                            onItemSelected: item => {
-                                root.props.recordingMode = item.icon + item.text;
                             }
                         }
                     }
@@ -343,140 +356,213 @@ StyledRect {
                     Layout.leftMargin: Tokens.spacing.small
                 }
 
-                Item { Layout.fillWidth: true } // Spacer
-
-                // FPS Label + Selector
-                RowLayout {
-                    spacing: Tokens.spacing.small
-                    
-                    StyledText {
-                        text: "FPS"
-                        textPointSize: Tokens.font.size.small
-                        font.weight: Font.DemiBold
-                        color: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                    }
-
-                    StyledRect {
-                        id: fpsSelector
-                        implicitHeight: 36
-                        implicitWidth: 108
-                        radius: 18
-                        color: Colours.tileFill
-                        
-                        // Sliding Indicator
-                        StyledRect {
-                            id: indicator
-                            readonly property var options: ["30", "60", "90"]
-                            readonly property int index: options.indexOf(root.props.recordingFps)
-                            
-                            x: 4 + index * (fpsSelector.width - 8) / 3
-                            y: 4
-                            width: (fpsSelector.width - 8) / 3
-                            height: 28
-                            radius: 14
-                            color: Colours.palette.m3primary
-                            
-                            Behavior on x {
-                                enabled: root._layoutReady
-                                Anim { type: Anim.FastSpatial }
-                            }
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            spacing: 0
-                            
-                            Repeater {
-                                model: ["30", "60", "90"]
-                                delegate: Item {
-                                    required property string modelData
-
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    
-                                    StyledText {
-                                        anchors.centerIn: parent
-                                        text: modelData
-                                        color: modelData === root.props.recordingFps ? Colours.palette.m3onPrimary : (Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
-                                        textPointSize: Tokens.font.size.small - 1
-                                        
-                                        Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
-                                    }
-                                    
-                                    StateLayer {
-                                        anchors.fill: parent
-                                        radius: 14
-                                        onClicked: root.props.recordingFps = modelData
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                Item { Layout.fillWidth: true }
             }
-
-
         }
-        Loader {
-            id: listLoader
-            property bool expanded: root.props.recordingListExpanded
-            active: expanded
-            asynchronous: false
-            clip: true
+
+        // ── Clean M3 Settings Rows ───────────────────────────────────────────
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: expanded ? implicitHeight : 0
-            sourceComponent: recordingList
-        }
-    }
+            spacing: Tokens.spacing.small
 
-    // Expand list — soft tonal chevron (not a loud primary nugget)
-    StyledRect {
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: Tokens.padding.small
+            // Row 1: Record device audio
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: 50
+                radius: Tokens.rounding.normal
+                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                border.width: 0
+                border.color: "transparent"
 
-        implicitWidth: 40
-        implicitHeight: 18
-        radius: height / 2
-        color: arrowPillState.containsMouse
-            ? Colours.palette.m3secondaryContainer
-            : Qt.alpha(Colours.palette.m3onSurface, 0.06)
-        border.width: 0
-        border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.28)
-        Behavior on color {
-            CAnim {}
-        }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.padding.normal
+                    anchors.rightMargin: Tokens.padding.normal
+                    spacing: Tokens.spacing.normal
 
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "keyboard_arrow_down"
-            color: Colours.palette.m3onSurfaceVariant
-            iconPointSize: Tokens.font.size.small
-            rotation: root.props.recordingListExpanded ? 180 : 0
-            Behavior on rotation {
-                Anim {
-                    type: Anim.DefaultSpatial
+                    MaterialIcon {
+                        text: "volume_up"
+                        iconPointSize: Tokens.font.size.normal + 2
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("Record device audio")
+                        textPointSize: Tokens.font.size.small
+                        font.weight: Font.Medium
+                        color: Colours.palette.m3onSurface
+                    }
+
+                    StyledSwitch {
+                        checked: Boolean(root.props.recordingDeviceAudio)
+                        onToggled: newState => root.props.recordingDeviceAudio = newState
+                    }
+                }
+            }
+
+            // Row 2: Record mic audio
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: 50
+                radius: Tokens.rounding.normal
+                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                border.width: 0
+                border.color: "transparent"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.padding.normal
+                    anchors.rightMargin: Tokens.padding.normal
+                    spacing: Tokens.spacing.normal
+
+                    MaterialIcon {
+                        text: "mic"
+                        iconPointSize: Tokens.font.size.normal + 2
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("Record mic audio")
+                        textPointSize: Tokens.font.size.small
+                        font.weight: Font.Medium
+                        color: Colours.palette.m3onSurface
+                    }
+
+                    StyledSwitch {
+                        checked: Boolean(root.props.recordingMicAudio)
+                        onToggled: newState => root.props.recordingMicAudio = newState
+                    }
+                }
+            }
+
+            // Row 3: Video quality (OptionPicker)
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: 50
+                radius: Tokens.rounding.normal
+                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                border.width: 0
+                border.color: "transparent"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.padding.normal
+                    anchors.rightMargin: Tokens.padding.normal
+                    spacing: Tokens.spacing.normal
+
+                    MaterialIcon {
+                        text: "high_quality"
+                        iconPointSize: Tokens.font.size.normal + 2
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("Video quality")
+                        textPointSize: Tokens.font.size.small
+                        font.weight: Font.Medium
+                        color: Colours.palette.m3onSurface
+                    }
+
+                    OptionPicker {
+                        model: root.qualityLabels
+                        currentIndex: root.qualityIndex
+                        menuOnTop: true
+                        onSelected: idx => {
+                            if (root.qualityOptions[idx])
+                                root.props.recordingQuality = root.qualityOptions[idx].key;
+                        }
+                    }
+                }
+            }
+
+            // Row 4: FPS (OptionPicker)
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: 50
+                radius: Tokens.rounding.normal
+                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                border.width: 0
+                border.color: "transparent"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.padding.normal
+                    anchors.rightMargin: Tokens.padding.normal
+                    spacing: Tokens.spacing.normal
+
+                    MaterialIcon {
+                        text: "speed"
+                        iconPointSize: Tokens.font.size.normal + 2
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("FPS")
+                        textPointSize: Tokens.font.size.small
+                        font.weight: Font.Medium
+                        color: Colours.palette.m3onSurface
+                    }
+
+                    OptionPicker {
+                        model: root.fpsLabels
+                        currentIndex: root.fpsIndex
+                        menuOnTop: true
+                        onSelected: idx => {
+                            if (root.fpsValues[idx])
+                                root.props.recordingFps = root.fpsValues[idx];
+                        }
+                    }
                 }
             }
         }
 
-        StateLayer {
-            id: arrowPillState
-            anchors.fill: parent
-            radius: parent.radius
-            color: Colours.palette.m3onSurface
-            onClicked: root.props.recordingListExpanded = !root.props.recordingListExpanded
+        // ── Bottom Show Recordings Button ────────────────────────────────────
+        StyledRect {
+            Layout.fillWidth: true
+            implicitHeight: 42
+            radius: Tokens.rounding.full
+            color: showRecState.containsMouse
+                ? Colours.palette.m3secondaryContainer
+                : Colours.layer(Colours.palette.m3surfaceContainer, 2)
+            border.width: 0
+            border.color: "transparent"
+
+            Behavior on color {
+                CAnim {}
+            }
+
+            RowLayout {
+                anchors.centerIn: parent
+                spacing: Tokens.spacing.small
+
+                MaterialIcon {
+                    text: "folder_open"
+                    iconPointSize: Tokens.font.size.normal + 1
+                    color: showRecState.containsMouse ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                }
+
+                StyledText {
+                    text: qsTr("Show recordings")
+                    textPointSize: Tokens.font.size.small
+                    font.weight: Font.DemiBold
+                    color: showRecState.containsMouse ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                }
+            }
+
+            StateLayer {
+                id: showRecState
+                anchors.fill: parent
+                radius: parent.radius
+                color: Colours.palette.m3onSurface
+                onClicked: {
+                    Quickshell.execDetached(["xdg-open", Paths.recsdir]);
+                    root.visibilities.qspanel = false;
+                }
+            }
         }
     }
-
-    Component {
-        id: recordingList
-
-        RecordingList {
-            props: root.props
-            visibilities: root.visibilities
-        }
-    }
-
 }

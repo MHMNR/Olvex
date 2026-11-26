@@ -319,7 +319,7 @@ void BlobShape::updatePolish() {
 }
 
 QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
-    if (!m_group) {
+    if (!m_group || (!isInvertedRect() && (width() <= 0 || height() <= 0))) {
         delete oldNode;
         return nullptr;
     }

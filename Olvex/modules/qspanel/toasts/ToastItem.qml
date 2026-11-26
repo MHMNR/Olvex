@@ -134,6 +134,7 @@ StyledRect {
     BlobRect {
         id: toastBg
         anchors.fill: parent
+        visible: width > 0 && height > 0
         group: toastBlobGroup
         radius: root.radius
         opacity: root.toastAlpha

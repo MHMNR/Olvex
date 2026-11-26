@@ -33,30 +33,25 @@ Item {
             anchors.fill: parent
             spacing: Tokens.spacing.normal
 
-            // Notification tile grows to fill free space above Record / Toggles
+            // Notification tile grows to fill free space above Expressive QS Card
             StyledRect {
                 id: notifWrapper
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: 160
+                Layout.minimumHeight: qsCard.editMode ? 48 : 110
                 visible: true
                 clip: true
+
+                Behavior on Layout.minimumHeight {
+                    Anim { type: Anim.DefaultSpatial }
+                }
 
                 color: Colours.tileSurface
                 radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
 
-                border.width: 1
-                border.color: Colours.tileStroke
-
-                StyledRect {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: parent.radius - 1
-                    color: "transparent"
-                    border.color: Colours.tileInnerLine
-                    border.width: 1
-                }
+                border.width: 0
+                border.color: "transparent"
 
                 Sidebar.NotifDock {
                     id: notifDock
@@ -69,21 +64,17 @@ Item {
                 }
             }
 
-            Record {
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-                props: root.props
-                visibilities: root.visibilities
-                z: 1
-            }
-
-            Toggles {
+            ExpressiveQsCard {
+                id: qsCard
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 props: root.props
                 visibilities: root.visibilities
                 popouts: root.popouts
                 contentRoot: root
+                expansionMorphProgress: expansionOverlay.morphProgress
+                activeDialogTileId: expansionOverlay.activeDialogTileId
+                expansionTileHidden: expansionOverlay.isTileHidden
             }
         }
     }
@@ -95,17 +86,9 @@ Item {
         anchors.margins: -Tokens.padding.large
         radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
         color: Colours.palette.m3scrim
-        opacity: root.props.expansionActive !== "" ? (Colours.light ? 0.42 : 0.62) : 0.0
+        opacity: 0.45 * Math.max(0.0, Math.min(1.0, expansionOverlay.morphProgress))
         visible: opacity > 0.001
         z: 50
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: root.props.expansionActive !== "" ? 500 : 400
-                easing.type: Easing.Bezier
-                easing.bezierCurve: [0.05, 0, 0.133333, 0.06, 0.166666, 0.4, 0.208333, 0.82, 0.25, 1, 1, 1]
-            }
-        }
     }
 
     ExpansionOverlay {

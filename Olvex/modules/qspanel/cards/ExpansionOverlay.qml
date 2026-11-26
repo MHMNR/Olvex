@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
+import M3Shapes
 import Olvex.Config
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.utils
 import Quickshell.Bluetooth
+import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import "../../bar/popouts" as Popouts
 import qs.components.icons
@@ -35,107 +38,273 @@ Item {
         }
     }
 
-    // ── Tile hiding ──────────────────────────────────────────────────────────
-    // Tile stays hidden the ENTIRE time the overlay is visible.
-    // Overlay always looks like the tile at collapsed state → seamless swap.
-    property bool _isTransitioning: false
-    Binding {
-        target: props
-        property: "isTransitioning"
-        value: root._isTransitioning
+    function lerp(a, b, t) {
+        return a + (b - a) * t;
     }
 
-    // ── Overlay visibility (no opacity fade — use visible + Timer) ───────────
-    property bool _overlayVisible: false
-    visible: _overlayVisible
-    opacity: 1
-    z: 100
+    function lerpColor(c1, c2, t) {
+        const k = Math.max(0.0, Math.min(1.0, t));
+        return Qt.rgba(
+            c1.r + (c2.r - c1.r) * k,
+            c1.g + (c2.g - c1.g) * k,
+            c1.b + (c2.b - c1.b) * k,
+            1.0
+        );
+    }
 
-    Timer {
-        id: hideTimer
-        interval: root.collapseDur + 80
-        onTriggered: {
-            root._isTransitioning = false;
-            Qt.callLater(() => {
-                if (!root.active) root._overlayVisible = false;
-            });
+    // ── Single-Driver Morph Progress ─────────────────────────────────────────
+    property real morphProgress: 0.0
+    readonly property bool isMorphing: openMorphAnim.running || openSliderMorphAnim.running || closeMorphAnim.running
+
+    NumberAnimation {
+        id: openMorphAnim
+        target: root
+        property: "morphProgress"
+        to: 1.0
+        duration: Tokens.anim.durations.expressiveDefaultSpatial
+        easing: Tokens.anim.expressiveSubtleSpatial
+    }
+
+    NumberAnimation {
+        id: openSliderMorphAnim
+        target: root
+        property: "morphProgress"
+        to: 1.0
+        duration: 300
+        easing.type: Easing.OutQuart
+    }
+
+    NumberAnimation {
+        id: closeMorphAnim
+        target: root
+        property: "morphProgress"
+        to: 0.0
+        duration: Tokens.anim.durations.expressiveFastSpatial
+        easing: Tokens.anim.emphasized
+        onStopped: {
+            if (!root.active && !openMorphAnim.running && !openSliderMorphAnim.running && root.morphProgress <= 0.001) {
+                root.props.expansionSourceItem = null;
+                root.capturedTileId = "";
+            }
         }
     }
 
-    // Save tile position at expansion start — collapse must return HERE exactly
-    property point savedStartPoint:     Qt.point(0, 0)
-    property size  savedStartSize:      Qt.size(100, 110)
-    property real  savedIconPillY:      8
-    property real  savedIconPillHeight: 55
-    
-    readonly property bool currentOn: {
-        if (props.expansionSourceItem) return props.expansionSourceItem.checked;
-        if (lastActiveType === "network") return Nmcli.wifiEnabled;
-        if (lastActiveType === "bluetooth") return btEnabled;
-        return true;
+    function captureRestingSourceRect(srcItem) {
+        if (!srcItem)
+            return;
+        if (srcItem.isExpressiveTile && srcItem.parent) {
+            const mapped = srcItem.parent.mapToItem(root, srcItem.slotX, srcItem.slotY);
+            const w = srcItem.targetW > 0 ? srcItem.targetW : srcItem.width;
+            const h = srcItem.cellH > 0 ? srcItem.cellH : srcItem.height;
+            sourceRect = Qt.rect(mapped.x, mapped.y, w, h);
+        } else {
+            let mapped = srcItem.mapToItem(root, 0, 0);
+            const s = srcItem.scale || 1.0;
+            if (s !== 1.0) {
+                mapped.x -= (1.0 - s) * srcItem.width / 2;
+                mapped.y -= (1.0 - s) * srcItem.height / 2;
+            }
+            const w = srcItem.width > 0 ? srcItem.width : (props.expansionSource ? props.expansionSource.width : 160);
+            const h = srcItem.height > 0 ? srcItem.height : (props.expansionSource ? props.expansionSource.height : 62);
+            sourceRect = Qt.rect(mapped.x, mapped.y, w, h);
+        }
     }
-    // For flat full-width pills (displayprojection), iconPill fills the entire tile
-    readonly property real liveIconPillWidth: {
-        if (lastActiveType === "displayprojection") return savedStartSize.width;
-        if (props.expansionSourceItem) return props.expansionSourceItem.checked ? (savedStartSize.width - 16) : 55;
-        return currentOn ? (savedStartSize.width - 16) : 55;
+
+    // ── Source Snapshot & Lifecycle ──────────────────────────────────────────
+    property rect sourceRect: Qt.rect(0, 0, 160, 62)
+    property string capturedTileId: ""
+    property bool capturedIsSplit: false
+    property bool capturedIsCompact: false
+    property bool capturedIsPowerSlider: false
+    property bool capturedIsSlider: false
+    property bool capturedDisabled: false
+    property color capturedSourceColor: root.inactiveTileColor
+    property real capturedWellSize: 50
+    property string capturedTitle: ""
+    property string capturedSubtitle: ""
+    property string capturedIcon: ""
+
+    readonly property string activeDialogTileId: (root.active || root.isMorphing || root.morphProgress > 0.001) ? root.capturedTileId : ""
+    readonly property bool isTileHidden: root.activeDialogTileId !== "" && (root.isMorphing || root.morphProgress > 0.001)
+
+    Binding {
+        target: props
+        property: "isTransitioning"
+        value: root.active || root.isMorphing || root.morphProgress > 0.001
     }
-    readonly property real liveIconPillX: {
-        if (lastActiveType === "displayprojection") return 0;
-        return (savedStartSize.width - liveIconPillWidth) / 2;
+
+    Connections {
+        target: root.visibilities
+        function onQspanelChanged() {
+            if (!root.visibilities.qspanel) {
+                openMorphAnim.stop();
+                openSliderMorphAnim.stop();
+                closeMorphAnim.stop();
+                root.props.expansionActive = "";
+                root.props.expansionSourceItem = null;
+                root.capturedTileId = "";
+                root.morphProgress = 0.0;
+            }
+        }
     }
+
+    visible: root.active || root.isMorphing || root.morphProgress > 0.001
+    opacity: 1
+    z: 100
+
+    readonly property bool liveCurrentOn: {
+        if (lastActiveType === "network")
+            return (Nmcli.hasWifiHw && Nmcli.wifiEnabled) || (Nmcli.hasEthernetHw && Boolean(Nmcli.activeEthernet && Nmcli.activeEthernet.connected));
+        if (lastActiveType === "bluetooth")
+            return btEnabled;
+        if (lastActiveType === "recorder")
+            return Recorder.running || Recorder.selecting;
+        if (lastActiveType === "powerprofile")
+            return PowerProfiles.profile !== PowerProfile.Balanced;
+        if (lastActiveType === "displayprojection")
+            return DisplayProjection.activeProjection !== "expand";
+        if (props.expansionSourceItem)
+            return Boolean(props.expansionSourceItem.checked);
+        return false;
+    }
+
+    readonly property color inactiveTileColor: Colours.light
+        ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
+        : Colours.opaqueDarkContainer(3)
+    readonly property color inactiveWellColor: Colours.light
+        ? Colours.palette.m3secondaryContainer
+        : Colours.opaqueDarkContainer(4)
+
+    readonly property color targetDialogColor: Colours.palette.m3surfaceContainerHigh
+    readonly property color liveSourceColor: {
+        if (root.capturedIsSplit || root.capturedIsPowerSlider || root.capturedIsSlider)
+            return root.inactiveTileColor;
+        if (root.capturedDisabled)
+            return Colours.palette.m3surfaceContainer;
+        return root.liveCurrentOn ? Colours.palette.m3primary : root.inactiveTileColor;
+    }
+
+    readonly property real liveSourceRadius: {
+        if (root.capturedIsSlider)
+            return 20;
+        if (root.capturedIsPowerSlider)
+            return root.sourceRect.height / 2;
+        return root.liveCurrentOn ? Math.round(root.sourceRect.height * 0.30) : (root.sourceRect.height / 2);
+    }
+
+    readonly property color ghostIconColor: {
+        if (root.capturedDisabled)
+            return Qt.alpha(Colours.palette.m3onSurface, 0.38);
+        return root.liveCurrentOn ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface;
+    }
+
+    readonly property var activeBrightnessMonitor: {
+        const mon = Brightness.monitors && Brightness.monitors.length > 0 ? Brightness.getMonitor("active") : null;
+        return mon ? mon : (Brightness.monitors && Brightness.monitors.length > 0 ? Brightness.monitors[0] : null);
+    }
+
+    readonly property bool hasBtDeviceConnected: {
+        if (!Bluetooth.defaultAdapter || !Bluetooth.defaultAdapter.enabled)
+            return false;
+        const devs = Bluetooth.devices ? Bluetooth.devices.values : [];
+        return devs.some(d => d.connected);
+    }
+
+    // Target dialog dimensions (dialogContent uses targetW/targetH directly to prevent reflow)
+    readonly property real desiredTargetH: Math.min(root.height - 80, Math.max(150, contentLoader.implicitHeight + 108))
+    property real animatedTargetH: desiredTargetH
+    Behavior on animatedTargetH {
+        enabled: root.morphProgress >= 0.99
+        Anim { type: Anim.DefaultSpatial }
+    }
+    readonly property real targetX: 0
+    readonly property real targetW: root.width
+    readonly property real targetH: root.animatedTargetH
+    readonly property real targetY: Math.max(20, Math.min(root.sourceRect.y, root.height - root.targetH - 20))
 
     onActiveChanged: {
         if (active) {
-            // Capture ALL element positions BEFORE expansion starts
-            const srcItem = props.expansionSourceItem
-            const pillW   = (srcItem && srcItem.checked) ? 100 : 55
-            
-            // Bulletproof coordinate mapping that works for all nested layouts (like customPillsColumn) and repeaters!
-            var mapped = srcItem.mapToItem(root, 0, 0)
-            const scale = srcItem.scale || 1.0
-            if (scale !== 1.0) {
-                const dx = (1.0 - scale) * srcItem.width / 2
-                const dy = (1.0 - scale) * srcItem.height / 2
-                mapped.x -= dx
-                mapped.y -= dy
-            }
+            closeMorphAnim.stop();
+            openMorphAnim.stop();
+            openSliderMorphAnim.stop();
 
-            savedStartPoint    = Qt.point(mapped.x, mapped.y)
-            savedStartSize     = Qt.size(props.expansionSource.width, props.expansionSource.height)
-            // displayProjectionPill is flat full-width: iconPill starts at (0,0) filling entire tile
-            if (props.expansionActive === "displayprojection") {
-                savedIconPillY      = 0
-                savedIconPillHeight = props.expansionSource.height
+            const prevTileId = root.capturedTileId;
+            const srcItem = props.expansionSourceItem;
+            if (srcItem) {
+                root.captureRestingSourceRect(srcItem);
+                const isSliderKey = props.expansionActive === "brightness" || props.expansionActive === "audio";
+                capturedIsSlider = isSliderKey && !srcItem.isExpressiveTile;
+                capturedTileId = srcItem.tileId
+                    ? String(srcItem.tileId)
+                    : (props.expansionActive === "brightness" ? "__slider_brightness__" : (props.expansionActive === "audio" ? "__slider_audio__" : ""));
+                capturedIsSplit = Boolean(srcItem.isSplit);
+                capturedIsCompact = Boolean(srcItem.colSpan === 1);
+                capturedIsPowerSlider = Boolean(srcItem.isPowerSlider);
+                capturedDisabled = Boolean(srcItem.disabled);
+                capturedSourceColor = srcItem.color ? srcItem.color : root.inactiveTileColor;
+                capturedWellSize = Math.max(36, sourceRect.height - 12);
+                capturedTitle = srcItem.label ? String(srcItem.label) : "";
+                capturedSubtitle = srcItem.stateText !== undefined ? String(srcItem.stateText) : "";
+                capturedIcon = srcItem.icon ? String(srcItem.icon) : "";
             } else {
-                savedIconPillY      = 8
-                savedIconPillHeight = 55
+                const fallbackW = props.expansionSource && props.expansionSource.width > 0 ? props.expansionSource.width : 160;
+                const fallbackH = props.expansionSource && props.expansionSource.height > 0 ? props.expansionSource.height : 62;
+                sourceRect = Qt.rect(
+                    props.expansionSource ? props.expansionSource.x : 0,
+                    props.expansionSource ? props.expansionSource.y : 0,
+                    fallbackW,
+                    fallbackH
+                );
+                capturedTileId = "";
+                capturedIsSplit = false;
+                capturedIsCompact = false;
+                capturedIsPowerSlider = false;
+                capturedDisabled = false;
+                capturedSourceColor = root.inactiveTileColor;
+                capturedWellSize = Math.max(36, fallbackH - 12);
+                capturedTitle = "";
+                capturedSubtitle = "";
+                capturedIcon = "";
             }
 
-            lastActiveType = props.expansionActive
-            root.passwordNetwork = null; // Reset for new expansion
+            if (prevTileId !== capturedTileId)
+                root.morphProgress = 0.0;
+
+            lastActiveType = props.expansionActive;
+            root.passwordNetwork = null;
             if (lastActiveType === "network") {
                 dummyPopoutState.currentName = "network";
-                Nmcli.rescanWifi(); // Auto-scan when opening
+                Nmcli.rescanWifi();
             } else if (lastActiveType === "bluetooth") {
                 dummyPopoutState.currentName = "bluetooth";
             } else if (lastActiveType === "powerprofile") {
                 dummyPopoutState.currentName = "powerprofile";
             } else if (lastActiveType === "displayprojection") {
                 dummyPopoutState.currentName = "displayprojection";
+            } else if (lastActiveType === "recorder") {
+                dummyPopoutState.currentName = "recorder";
             }
-            
-            btEnabled = Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false
-            hideTimer.stop()
-            _isTransitioning = true
-            _overlayVisible = true
+
+            btEnabled = Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false;
+            if (root.capturedIsSlider)
+                openSliderMorphAnim.restart();
+            else
+                openMorphAnim.restart();
         } else {
-            // Reset rescan states on collapse
-            Nmcli.stopWifiScan()
-            const adapter = Bluetooth.defaultAdapter
-            if (adapter) adapter.discovering = false
-            
-            hideTimer.start()
+            openMorphAnim.stop();
+            openSliderMorphAnim.stop();
+            Nmcli.stopWifiScan();
+            const adapter = Bluetooth.defaultAdapter;
+            if (adapter)
+                adapter.discovering = false;
+            if (root.props.expansionSourceItem)
+                root.captureRestingSourceRect(root.props.expansionSourceItem);
+            if (root.morphProgress > 0.001) {
+                closeMorphAnim.restart();
+            } else {
+                root.props.expansionSourceItem = null;
+                root.capturedTileId = "";
+            }
         }
     }
 
@@ -143,29 +312,16 @@ Item {
     Connections {
         target: Bluetooth
         function onDefaultAdapterChanged() {
-            root.btEnabled = Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false
+            root.btEnabled = Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false;
         }
     }
     Connections {
         target: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter : null
         ignoreUnknownSignals: true
         function onEnabledChanged() {
-            root.btEnabled = Bluetooth.defaultAdapter.enabled
+            root.btEnabled = Bluetooth.defaultAdapter.enabled;
         }
     }
-
-    // ── Constants ────────────────────────────────────────────────────────────
-    // Material Design 3 "Emphasized" two-segment PathInterpolator from Android source:
-    //   M 0,0 C 0.05,0 0.133333,0.06 0.166666,0.4 C 0.208333,0.82 0.25,1 1,1
-    readonly property var md3Emphasized: [0.05, 0, 0.133333, 0.06, 0.166666, 0.4, 0.208333, 0.82, 0.25, 1, 1, 1]
-    // MD3 "Emphasized Decelerate" — cubic-bezier(0.05, 0.7, 0.1, 1.0)
-    readonly property var md3EmphasizedDecelerate: [0.05, 0.7, 0.1, 1.0, 1, 1]
-    readonly property int expandDur: 500
-    readonly property int collapseDur: 400
-    readonly property int dur: Tokens.anim.durations.normal
-    readonly property int expandedHeight: Math.min(root.height - 80, Math.max(150, contentLoader.implicitHeight + 120))
-
-
 
     MouseArea {
         anchors.fill: parent
@@ -173,26 +329,38 @@ Item {
         hoverEnabled: true
         propagateComposedEvents: false
 
-        // Explicitly accept ALL press events so they never reach Wayland windows beneath
-        onPressed: (mouse) => {
+        onPressed: mouse => {
             mouse.accepted = true;
         }
 
-        onClicked: (mouse) => {
+        onClicked: mouse => {
             mouse.accepted = true;
             root.dismissWifiPassword();
-            // Only collapse if clicked OUTSIDE the card
             const cardRect = card.mapToItem(root, 0, 0, card.width, card.height);
-            if (mouse.x < cardRect.x || mouse.x > cardRect.x + cardRect.width ||
-                mouse.y < cardRect.y || mouse.y > cardRect.y + cardRect.height) {
+            if (mouse.x < cardRect.x || mouse.x > cardRect.x + cardRect.width
+                || mouse.y < cardRect.y || mouse.y > cardRect.y + cardRect.height) {
                 root.props.expansionActive = "";
             }
         }
     }
 
-    // ── Card ─────────────────────────────────────────────────────────────────
-    StyledRect {
+    // ── Shared-Element Morph Container ───────────────────────────────────────
+    Rectangle {
         id: card
+
+        visible: root.isMorphing || root.morphProgress > 0.001
+        clip: true
+        antialiasing: true
+        smooth: true
+
+        x: root.lerp(root.sourceRect.x, root.targetX, Math.min(1.0, root.morphProgress))
+        y: Math.max(8, root.lerp(root.sourceRect.y, root.targetY, root.morphProgress))
+        width: Math.max(1, root.lerp(root.sourceRect.width, root.targetW, Math.min(1.0, root.morphProgress)))
+        height: Math.max(1, root.lerp(root.sourceRect.height, root.targetH, root.morphProgress))
+        radius: Math.max(0, root.lerp(root.liveSourceRadius, 28, Math.max(0.0, Math.min(1.0, root.morphProgress))))
+        color: root.lerpColor(root.liveSourceColor, root.targetDialogColor, Math.max(0.0, Math.min(1.0, (root.morphProgress - 0.15) / 0.70)))
+        border.width: 0
+        border.color: "transparent"
 
         MouseArea {
             anchors.fill: parent
@@ -200,615 +368,1275 @@ Item {
             onClicked: root.dismissWifiPassword()
         }
 
-        // Collapsed default — bound to SAVED position so collapse returns exactly here
-        x: root.savedStartPoint.x
-        y: root.savedStartPoint.y
-        width: root.savedStartSize.width
-        height: root.savedStartSize.height
-        radius: root.lastActiveType === "displayprojection" ? (root.savedStartSize.height / 2) : 32
-        color: Colours.tileFill
-        border.color: "transparent"
-        border.width: 0
-        clip: true
-
-        StyledRect {
-            anchors.fill: parent
-            radius: parent.radius
-            color: "transparent"
-            border.color: Colours.tileShine
-            border.width: 1
-            opacity: card.state === "expanded" ? 1 : 0
-            Behavior on opacity { Anim { type: Anim.FastEffects } }
-        }
-
-        Behavior on color { ColorAnimation { duration: 250 } }
-        
-        // Behaviors ensure that if the list grows/shrinks WHILE expanded, the card size adapts smoothly
-        Behavior on height {
-            enabled: card.state === "expanded" && !expandTransition.running && !collapseTransition.running
-            NumberAnimation { duration: 250; easing.type: Easing.OutQuint }
-        }
-        Behavior on y {
-            enabled: card.state === "expanded" && !expandTransition.running && !collapseTransition.running
-            NumberAnimation { duration: 250; easing.type: Easing.OutQuint }
-        }
-
-        // ── States (music pill pattern) ──────────────────────────────────────
-        state: root.active ? "expanded" : "collapsed"
-
-        states: [
-            State {
-                name: "expanded"
-                PropertyChanges {
-                    target: card
-                    x: 0
-                    // Expand downwards from the tile's position, but clamp to fit inside the panel
-                    y: Math.max(20, Math.min(root.savedStartPoint.y, root.height - root.expandedHeight - 20))
-                    width: root.width
-                    height: root.expandedHeight
-                    radius: Tokens.rounding.large
-                    color: Colours.light ? Colours._tileSurfaceRgb : Colours.palette.m3surfaceContainerLow
-                    border.color: "transparent"
-                    border.width: 0
-                }
-                PropertyChanges {
-                    target: iconPill
-                    x: headerControls.x + headerSwitch.x
-                    y: headerControls.y + headerSwitch.y
-                    width: headerSwitch.width
-                    height: headerSwitch.height
-                    radius: headerSwitch.height / 2
-                    opacity: 0
-                }
-                PropertyChanges {
-                    target: headerIcon
-                    x: Tokens.padding.large
-                    y: 12 + (48 - headerIcon.implicitHeight * headerIcon.smallScale) / 2
-                    scale: headerIcon.smallScale
-                    opacity: 0
-                }
-                PropertyChanges {
-                    target: tileLabelSmall
-                    x: Tokens.padding.large
-                    y: 12 + (48 - tileLabel.implicitHeight) / 2
-                    scale: tileLabelSmall.largeScale
-                    opacity: 0
-                }
-                PropertyChanges {
-                    target: tileLabel
-                    x: Tokens.padding.large
-                    y: 12 + (48 - tileLabel.implicitHeight) / 2
-                    scale: 1
-                    opacity: 1
-                }
-                PropertyChanges { target: tileStateLabel; opacity: 0 }
-                PropertyChanges { target: headerControls; opacity: 1 }
-                PropertyChanges { target: expandedContent; opacity: 1 }
-            },
-            State {
-                name: "collapsed"
-                PropertyChanges {
-                    target: card
-                    x: root.savedStartPoint.x
-                    y: root.savedStartPoint.y
-                    width: root.savedStartSize.width
-                    height: root.savedStartSize.height
-                    radius: 32
-                    color: Colours.tileGlass
-                    border.color: "transparent"
-                    border.width: 0
-                }
-                PropertyChanges {
-                    target: iconPill
-                    x: root.liveIconPillX
-                    y: root.savedIconPillY
-                    width: root.liveIconPillWidth
-                    height: root.savedIconPillHeight
-                    radius: root.lastActiveType === "displayprojection" ? 32 : height / 2
-                    opacity: 1
-                }
-                PropertyChanges {
-                    target: headerIcon
-                    x: root.lastActiveType === "displayprojection"
-                        ? Tokens.padding.normal
-                        : root.liveIconPillX + (root.liveIconPillWidth - headerIcon.implicitWidth) / 2
-                    y: root.lastActiveType === "displayprojection"
-                        ? root.savedIconPillY + (root.savedIconPillHeight - headerIcon.implicitHeight) / 2
-                        : root.savedIconPillY + (55 - headerIcon.implicitHeight) / 2
-                    scale: 1
-                    opacity: 1
-                }
-                PropertyChanges {
-                    target: chevronRightIcon
-                    x: root.savedStartSize.width - Tokens.padding.normal - chevronRightIcon.implicitWidth
-                    y: root.savedIconPillY + (root.savedIconPillHeight - chevronRightIcon.implicitHeight) / 2
-                    opacity: root.lastActiveType === "displayprojection" ? 1 : 0
-                }
-                PropertyChanges {
-                    target: tileLabelSmall
-                    // displayprojection: text centered inside pill (not below it)
-                    x: (root.savedStartSize.width - tileLabelSmall.width) / 2
-                    y: root.lastActiveType === "displayprojection"
-                        ? root.savedIconPillY + (root.savedIconPillHeight - tileLabelSmall.implicitHeight) / 2
-                        : 8 + 55 + 6
-                    scale: 1
-                    opacity: 1
-                }
-                PropertyChanges {
-                    target: tileLabel
-                    x: (root.savedStartSize.width - tileLabel.implicitWidth * tileLabel.smallScale) / 2
-                    y: root.lastActiveType === "displayprojection"
-                        ? root.savedIconPillY + (root.savedIconPillHeight - tileLabel.implicitHeight) / 2
-                        : 8 + 55 + 6
-                    scale: tileLabel.smallScale
-                    opacity: 0
-                }
-                PropertyChanges {
-                    target: tileStateLabel
-                    x: (root.savedStartSize.width - tileStateLabel.implicitWidth) / 2
-                    y: root.lastActiveType === "displayprojection"
-                        ? root.savedIconPillY + root.savedIconPillHeight + 4
-                        : 8 + 55 + 6 + tileLabelSmall.implicitHeight + 2
-                    // Hide state label for displayprojection (pill shows no state below)
-                    opacity: root.lastActiveType === "displayprojection" ? 0 : (Colours.light ? 1.0 : 0.7)
-                }
-                PropertyChanges { target: headerControls; opacity: 0 }
-                PropertyChanges { target: expandedContent; opacity: 0 }
-            }
-        ]
-
-        // ── Transitions (all elements animate simultaneously) ────────────────
-        // Uses the exact Material Design 3 "Emphasized" two-segment PathInterpolator
-        // from Android source for premium, buttery-smooth container transforms.
-        transitions: [
-            Transition {
-                id: expandTransition
-                from: "collapsed"; to: "expanded"
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: card
-                        properties: "x,y,width,height,radius"
-                        duration: expandDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: iconPill
-                        properties: "x,y,width,height,radius"
-                        duration: expandDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: headerIcon
-                        properties: "x,y,scale,opacity"
-                        duration: expandDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: chevronRightIcon
-                        properties: "x,y,opacity"
-                        duration: expandDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: iconPill
-                        property: "opacity"
-                        duration: 120
-                    }
-                    NumberAnimation {
-                        target: tileLabel
-                        properties: "x,y,scale,opacity"
-                        duration: expandDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: tileLabelSmall
-                        properties: "x,y,scale,opacity"
-                        duration: expandDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: tileStateLabel
-                        properties: "x,y,opacity"
-                        duration: 100
-                    }
-                    NumberAnimation {
-                        target: headerControls
-                        property: "opacity"
-                        duration: 250; easing.type: Easing.Bezier; easing.bezierCurve: root.md3EmphasizedDecelerate
-                    }
-                    SequentialAnimation {
-                        PauseAnimation { duration: 180 }
-                        NumberAnimation {
-                            target: expandedContent
-                            property: "opacity"
-                            duration: 280; easing.type: Easing.Bezier; easing.bezierCurve: root.md3EmphasizedDecelerate
-                        }
-                    }
-                }
-            },
-            Transition {
-                id: collapseTransition
-                from: "expanded"; to: "collapsed"
-                onRunningChanged: {
-                    if (!running && !root.active && root._overlayVisible) {
-                        hideTimer.stop();
-                        root._isTransitioning = false;
-                        Qt.callLater(() => {
-                            if (!root.active) root._overlayVisible = false;
-                        });
-                    }
-                }
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: card
-                        properties: "x,y,width,height,radius"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: iconPill
-                        properties: "x,y,width,height,radius"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: headerIcon
-                        properties: "x,y,scale,opacity"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: chevronRightIcon
-                        properties: "x,y,opacity"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: iconPill
-                        property: "opacity"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3EmphasizedDecelerate
-                    }
-                    // Expanded content hides fast
-                    NumberAnimation {
-                        target: expandedContent
-                        property: "opacity"
-                        duration: 100; easing.type: Easing.OutQuad
-                    }
-                    NumberAnimation {
-                        target: headerControls
-                        property: "opacity"
-                        duration: 100; easing.type: Easing.OutQuad
-                    }
-                    NumberAnimation {
-                        target: tileLabel
-                        properties: "x,y,scale,opacity"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: tileLabelSmall
-                        properties: "x,y,scale,opacity"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3Emphasized
-                    }
-                    NumberAnimation {
-                        target: tileStateLabel
-                        properties: "x,y,opacity"
-                        duration: collapseDur; easing.type: Easing.Bezier; easing.bezierCurve: root.md3EmphasizedDecelerate
-                    }
-                }
-            }
-        ]
-
-        // ── Header (icon pill + controls) ────────────────────────────────────
+        // ── Layer A: Outgoing Tile Ghost (Fixed source dimensions, 0..35% fade) ──
         Item {
-            id: header
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 65
+            id: tileGhost
 
-            StyledRect {
-                id: iconPill
-                // Collapsed default — bound to live values
-                x: root.liveIconPillX
-                y: root.savedIconPillY
-                width: root.liveIconPillWidth
-                height: root.savedIconPillHeight
-                radius: root.lastActiveType === "displayprojection" ? 32 : height / 2
-                color: {
-                    // displayprojection has no on/off state — always transparent
-                    if (root.lastActiveType === "displayprojection") return "transparent";
-                    const on = root.lastActiveType === "network" ? ((Nmcli.hasWifiHw && Nmcli.wifiEnabled) || (Nmcli.hasEthernetHw && Nmcli.activeEthernet && Nmcli.activeEthernet.connected)) : (root.lastActiveType === "bluetooth" ? root.btEnabled : true);
-                    if (root.active) {
-                        return on ? Colours.palette.m3primary : "transparent";
-                    } else {
-                        return on ? Colours.palette.m3primary : Colours.tileIconWell;
+            x: 0
+            y: root.capturedIsSlider ? (card.height - height) / 2 : 0
+            width: root.sourceRect.width
+            height: root.sourceRect.height
+            opacity: root.capturedIsSlider
+                ? 1.0
+                : Math.max(0.0, Math.min(1.0, 1.0 - (Math.max(0.0, root.morphProgress) / 0.35)))
+            visible: root.capturedIsSlider ? (root.morphProgress < 0.35) : (opacity > 0.005)
+
+            Rectangle {
+                id: ghostIconWell
+
+                visible: !root.capturedIsSlider
+                width: root.capturedWellSize
+                height: root.capturedWellSize
+                y: (parent.height - height) / 2
+                x: root.capturedIsCompact ? (parent.width - width) / 2 : (root.capturedIsSplit ? 6 : 8)
+                radius: height / 2
+                color: "transparent"
+                border.width: 0
+                border.color: "transparent"
+
+                MaterialShape {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: (root.liveCurrentOn && root.lastActiveType === "network") ? -3.5 : 0
+                    visible: root.capturedIsSplit
+                    implicitSize: (root.liveCurrentOn && root.lastActiveType === "network")
+                        ? Math.round(root.capturedWellSize * 0.74)
+                        : root.capturedWellSize
+                    antialiasing: true
+                    smooth: true
+                    shape: {
+                        if (!root.liveCurrentOn)
+                            return MaterialShape.Circle;
+                        if (root.lastActiveType === "network")
+                            return MaterialShape.Fan;
+                        if (root.lastActiveType === "bluetooth")
+                            return MaterialShape.Gem;
+                        if (root.lastActiveType === "recorder")
+                            return MaterialShape.Cookie9Sided;
+                        if (root.lastActiveType === "displayprojection")
+                            return MaterialShape.Square;
+                        return MaterialShape.Square;
                     }
+                    rotation: (root.liveCurrentOn && root.lastActiveType === "network") ? -45 : 0
+                    color: root.capturedDisabled
+                        ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                        : (root.liveCurrentOn ? Colours.palette.m3primary : root.inactiveWellColor)
+                    strokeColor: "transparent"
+                    strokeWidth: 0
                 }
-                
-                border.width: {
-                    if (root.lastActiveType === "displayprojection") return 0;
-                    const on = root.lastActiveType === "network" ? ((Nmcli.hasWifiHw && Nmcli.wifiEnabled) || (Nmcli.hasEthernetHw && Nmcli.activeEthernet && Nmcli.activeEthernet.connected)) : (root.lastActiveType === "bluetooth" ? root.btEnabled : true);
-                    return (root.active && !on) ? 2 : 0;
-                }
-                border.color: Colours.palette.m3outline
-
-                Behavior on color { ColorAnimation { duration: root.dur; easing.type: Easing.OutExpo } }
-                Behavior on border.width { NumberAnimation { duration: root.dur; easing.type: Easing.OutExpo } }
-            }
-
-            Item {
-                id: headerIcon
-                
-                property real smallScale: root.lastActiveType === "displayprojection" ? 1 : Tokens.font.size.normal / Tokens.font.size.large
-                implicitWidth: (root.lastActiveType === "network" || root.lastActiveType === "bluetooth") ? 26 : ((Tokens && Tokens.font) ? Tokens.font.size.large : 24)
-                implicitHeight: (root.lastActiveType === "network" || root.lastActiveType === "bluetooth") ? 26 : ((Tokens && Tokens.font) ? Tokens.font.size.large : 24)
-                width: implicitWidth
-                height: implicitHeight
-                transformOrigin: Item.TopLeft
-                
-                // Static coordinates so animation doesn't fight bindings
-                property real startX: root.lastActiveType === "displayprojection"
-                    ? Tokens.padding.normal
-                    : root.liveIconPillX + (root.liveIconPillWidth - implicitWidth) / 2
-                property real startY: root.lastActiveType === "displayprojection"
-                    ? root.savedIconPillY + (root.savedIconPillHeight - implicitHeight) / 2
-                    : root.savedIconPillY + (55 - implicitHeight) / 2
-                
-                x: startX
-                y: startY
-                scale: 1
 
                 Loader {
                     anchors.centerIn: parent
                     sourceComponent: {
-                        if (root.lastActiveType === "network") return wifiIconComp;
-                        if (root.lastActiveType === "bluetooth") return btIconComp;
-                        return materialIconComp;
-                    }
-                }
-
-                Component {
-                    id: wifiIconComp
-                    WifiLottieIcon {
-                        size: 26
-                        wifiEnabled: root.currentOn
-                        connected: root.currentOn
-                        signalStrength: (typeof Nmcli !== "undefined" && Nmcli.active) ? (Nmcli.active.strength / 100.0) : 1.0
-                        color: root.currentOn ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                    }
-                }
-
-                Component {
-                    id: btIconComp
-                    BluetoothLottieIcon {
-                        size: 26
-                        connected: root.currentOn
-                        deviceConnected: {
-                            if (!Bluetooth.defaultAdapter || !Bluetooth.defaultAdapter.enabled) return false;
-                            const devs = Bluetooth.devices ? Bluetooth.devices.values : [];
-                            return devs.some(function(d) { return d.connected; });
-                        }
-                        color: root.currentOn ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                    }
-                }
-
-                Component {
-                    id: materialIconComp
-                    MaterialIcon {
-                        text: {
-                            if (root.lastActiveType === "powerprofile") {
-                                const p = PowerProfiles.profile;
-                                if (p === PowerProfile.PowerSaver) return "energy_savings_leaf";
-                                if (p === PowerProfile.Performance) return "rocket_launch";
-                                return "balance";
-                            }
-                            if (root.lastActiveType === "displayprojection") {
-                                const mode = DisplayProjection.activeProjection;
-                                if (mode === "primary") return "laptop";
-                                if (mode === "secondary") return "tv";
-                                if (mode === "mirror") return "sync";
-                                return "grid_view";
-                            }
-                            return "";
-                        }
-                        color: {
-                            if (root.lastActiveType === "displayprojection") return Colours.palette.m3onSurface;
-                            return root.currentOn ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface;
-                        }
-                        iconPointSize: root.lastActiveType === "displayprojection" ? Tokens.font.size.normal : Tokens.font.size.large
+                        if (root.lastActiveType === "network")
+                            return ghostWifiIconComp;
+                        if (root.lastActiveType === "bluetooth")
+                            return ghostBtIconComp;
+                        return ghostMaterialIconComp;
                     }
                 }
             }
 
-            MaterialIcon {
-                id: chevronRightIcon
-                visible: root.lastActiveType === "displayprojection" && !root.active
-                text: "chevron_right"
-                color: Colours.palette.m3onSurfaceVariant
-                iconPointSize: Tokens.font.size.normal
-                
-                property real startX: root.savedStartSize.width - Tokens.padding.normal - implicitWidth
-                property real startY: root.savedIconPillY + (root.savedIconPillHeight - implicitHeight) / 2
-                
-                x: startX
-                y: startY
-                opacity: root.active ? 0 : 1
+            ColumnLayout {
+                id: ghostTextCol
 
-                Behavior on opacity { Anim { type: Anim.FastEffects } }
-            }
-
-            RowLayout {
-                id: headerControls
+                visible: !root.capturedIsCompact && !root.capturedIsPowerSlider && !root.capturedIsSlider
+                anchors.left: ghostIconWell.right
+                anchors.leftMargin: root.capturedIsSplit ? 8 : 4
                 anchors.right: parent.right
-                anchors.rightMargin: Tokens.padding.large
-                anchors.verticalCenter: parent.top
-                anchors.verticalCenterOffset: 36 // 12 + 48/2
-                spacing: Tokens.spacing.small
-                opacity: 0
-                visible: opacity > 0
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 1
+
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    textPointSize: Tokens.font.size.small
+                    font.weight: Font.DemiBold
+                    color: (!root.capturedIsSplit && !root.capturedDisabled && root.liveCurrentOn)
+                        ? Colours.palette.m3onPrimary
+                        : Colours.palette.m3onSurface
+                    text: {
+                        if (root.capturedTitle)
+                            return root.capturedTitle;
+                        if (root.lastActiveType === "network")
+                            return qsTr("Internet");
+                        if (root.lastActiveType === "bluetooth")
+                            return qsTr("Bluetooth");
+                        if (root.lastActiveType === "powerprofile")
+                            return qsTr("Power");
+                        if (root.lastActiveType === "displayprojection")
+                            return qsTr("Displays");
+                        if (root.lastActiveType === "recorder")
+                            return qsTr("Recorder");
+                        return "";
+                    }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    textPointSize: Math.max(10, Tokens.font.size.smaller)
+                    color: (!root.capturedIsSplit && !root.capturedDisabled && root.liveCurrentOn)
+                        ? Qt.alpha(Colours.palette.m3onPrimary, 0.80)
+                        : Colours.palette.m3onSurfaceVariant
+                    text: (root.props.expansionSourceItem && root.props.expansionSourceItem.stateText !== undefined)
+                        ? String(root.props.expansionSourceItem.stateText)
+                        : root.capturedSubtitle
+                    visible: text !== ""
+                }
+            }
+
+            // Slider pill ghost replica when closing Brightness / Audio sliders
+            RowLayout {
+                id: ghostSliderRow
+
+                visible: root.capturedIsSlider
+                anchors.fill: parent
+                anchors.leftMargin: Tokens.padding.normal
+                anchors.rightMargin: 5
+                spacing: 6
 
                 Item {
-                    id: btScanCtl
-                    visible: root.lastActiveType === "bluetooth" && root.btEnabled
-                    implicitWidth: 36
-                    implicitHeight: 36
-                    readonly property bool scanning: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.discovering : false
-                    readonly property bool canScan: root.btEnabled && (Bluetooth.defaultAdapter !== null)
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    Layout.alignment: Qt.AlignVCenter
 
-                    LoadingIndicator {
+                    Loader {
                         anchors.centerIn: parent
-                        implicitSize: 24
-                        color: Colours.palette.m3primary
-                        animated: btScanCtl.scanning
-                        opacity: btScanCtl.scanning ? 1 : 0
-                        scale: btScanCtl.scanning ? 1 : 0.72
-                        visible: opacity > 0.01
-
-                        Behavior on opacity { Anim { type: Anim.FastEffects } }
-                        Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+                        sourceComponent: root.lastActiveType === "brightness" ? ghostBrightIconComp : ghostVolIconComp
                     }
+                }
 
-                    IconButton {
+                StyledSlider {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    previewOnly: true
+                    from: 0.0
+                    to: 1.0
+                    value: root.lastActiveType === "brightness"
+                        ? Math.max(0, Math.min(1, root.activeBrightnessMonitor ? root.activeBrightnessMonitor.brightness : 0.75))
+                        : Math.max(0, Math.min(1, Audio.volume))
+                    showValue: false
+                    showValuePopup: false
+                    trackHeight: 36
+                    activeTrackColor: Colours.palette.m3primary
+                    thumbColor: Colours.palette.m3primary
+                }
+
+                Item {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    Layout.alignment: Qt.AlignVCenter
+
+                    MaterialIcon {
                         anchors.centerIn: parent
-                        type: IconButton.Text
-                        icon: "refresh"
-                        inactiveOnColour: Colours.palette.m3primary
-                        disabled: !btScanCtl.canScan
-                        opacity: btScanCtl.scanning ? 0 : 1
-                        visible: opacity > 0.01
-                        enabled: btScanCtl.canScan && !btScanCtl.scanning
-
-                        Behavior on opacity { Anim { type: Anim.FastEffects } }
-                        onClicked: {
-                            const a = Bluetooth.defaultAdapter;
-                            if (a) a.discovering = !a.discovering;
-                        }
+                        text: "expand_more"
+                        iconPointSize: Tokens.font.size.normal
+                        color: Colours.palette.m3onSurfaceVariant
                     }
                 }
 
-                StyledSwitch {
-                    id: headerSwitch
-                    padding: 0
-                    visible: root.lastActiveType === "bluetooth"
-                    checked: root.btEnabled
-                    onToggled: {
-                        if (root.lastActiveType === "bluetooth") {
-                            const a = Bluetooth.defaultAdapter;
-                            if (a) a.enabled = checked;
-                        }
+                StyledRect {
+                    readonly property bool isBtnOn: root.lastActiveType === "brightness"
+                        ? Boolean(NightLight.enabled)
+                        : !Audio.muted
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: isBtnOn ? 14 : 22
+                    color: isBtnOn ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest
+                    border.width: 0
+                    border.color: "transparent"
+
+                    MaterialIcon {
+                        visible: root.lastActiveType === "brightness"
+                        anchors.centerIn: parent
+                        text: NightLight.enabled ? "nightlight" : "bedtime"
+                        fill: NightLight.enabled ? 1 : 0
+                        iconPointSize: Tokens.font.size.normal + 3
+                        color: NightLight.enabled ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                    }
+
+                    VolumeLottieIcon {
+                        visible: root.lastActiveType === "audio"
+                        anchors.centerIn: parent
+                        size: 20
+                        volumeLevel: Audio.volume
+                        muted: Audio.muted
+                        color: !Audio.muted ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                        activeMutedColor: !Audio.muted ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
                     }
                 }
             }
         }
 
-        // ── Tile labels (visible in collapsed, morphs to header when expanded) ───
-        StyledText {
-            id: tileLabelSmall
-            property real largeScale: Tokens.font.size.large / Tokens.font.size.small
-            textPointSize: Tokens.font.size.small
-            transformOrigin: Item.TopLeft
-            font.bold: true
-            color: Colours.palette.m3onSurface
-            horizontalAlignment: Text.AlignHCenter
-            width: Math.min(implicitWidth, root.lastActiveType === "displayprojection" ? root.savedStartSize.width - Tokens.padding.normal * 2 - headerIcon.implicitWidth - chevronRightIcon.implicitWidth - Tokens.spacing.small * 2 : root.savedStartSize.width - 24)
-            elide: Text.ElideRight
-            
+        // ── Layer B: Incoming Dialog Content (Fixed targetW, 25%..85% fade) ───
+        Item {
+            id: dialogContent
+
+            x: 0
+            y: 0
+            width: root.targetW
+            height: root.targetH
+            opacity: root.capturedIsSlider
+                ? 1.0
+                : Math.max(0.0, Math.min(1.0, (root.morphProgress - 0.25) / 0.60))
+            visible: root.capturedIsSlider ? (root.morphProgress >= 0.35) : (opacity > 0.005)
+            enabled: true
+
+            MouseArea {
+                anchors.fill: parent
+                z: 999
+                visible: !root.active || root.morphProgress <= 0.75
+                acceptedButtons: Qt.AllButtons
+                hoverEnabled: true
+                onPressed: mouse => mouse.accepted = true
+            }
+
+            transform: Translate {
+                y: root.capturedIsSlider ? 0 : ((1.0 - Math.max(0.0, Math.min(1.0, root.morphProgress / 0.85))) * 10)
+            }
+
+            Item {
+                id: dialogHeader
+
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 64
+
+                StyledText {
+                    id: dialogTitle
+
+                    anchors.left: parent.left
+                    anchors.leftMargin: Tokens.padding.large
+                    anchors.right: headerControls.left
+                    anchors.rightMargin: Tokens.spacing.small
+                    anchors.verticalCenter: parent.verticalCenter
+                    textPointSize: Tokens.font.size.large
+                    font.bold: true
+                    color: Colours.palette.m3onSurface
+                    elide: Text.ElideRight
+                    text: {
+                        if (root.lastActiveType === "network")
+                            return qsTr("Internet");
+                        if (root.lastActiveType === "bluetooth")
+                            return qsTr("Bluetooth");
+                        if (root.lastActiveType === "powerprofile")
+                            return qsTr("Power Profile");
+                        if (root.lastActiveType === "displayprojection")
+                            return qsTr("Display Projection");
+                        if (root.lastActiveType === "recorder")
+                            return qsTr("Screen Recorder");
+                        if (root.lastActiveType === "brightness")
+                            return qsTr("Display & Brightness");
+                        if (root.lastActiveType === "audio")
+                            return qsTr("Sound & Audio");
+                        return root.capturedTitle;
+                    }
+                }
+
+                RowLayout {
+                    id: headerControls
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.padding.large
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Tokens.spacing.small
+
+                    Item {
+                        id: btScanCtl
+                        visible: root.lastActiveType === "bluetooth" && root.btEnabled
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        readonly property bool scanning: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.discovering : false
+                        readonly property bool canScan: root.btEnabled && (Bluetooth.defaultAdapter !== null)
+
+                        LoadingIndicator {
+                            anchors.centerIn: parent
+                            implicitSize: 24
+                            color: Colours.palette.m3primary
+                            animated: btScanCtl.scanning
+                            opacity: btScanCtl.scanning ? 1 : 0
+                            scale: btScanCtl.scanning ? 1 : 0.72
+                            visible: opacity > 0.01
+
+                            Behavior on opacity { Anim { type: Anim.FastEffects } }
+                            Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+                        }
+
+                        IconButton {
+                            anchors.centerIn: parent
+                            type: IconButton.Text
+                            icon: "refresh"
+                            inactiveOnColour: Colours.palette.m3primary
+                            disabled: !btScanCtl.canScan
+                            opacity: btScanCtl.scanning ? 0 : 1
+                            visible: opacity > 0.01
+                            enabled: btScanCtl.canScan && !btScanCtl.scanning
+
+                            Behavior on opacity { Anim { type: Anim.FastEffects } }
+                            onClicked: {
+                                const a = Bluetooth.defaultAdapter;
+                                if (a)
+                                    a.discovering = !a.discovering;
+                            }
+                        }
+                    }
+
+                    StyledSwitch {
+                        id: headerSwitch
+                        padding: 0
+                        visible: root.lastActiveType === "bluetooth"
+                        checked: root.btEnabled
+                        onToggled: {
+                            if (root.lastActiveType === "bluetooth") {
+                                const a = Bluetooth.defaultAdapter;
+                                if (a)
+                                    a.enabled = checked;
+                            }
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                id: expandedContent
+
+                clip: true
+                anchors.top: dialogHeader.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: Tokens.padding.large
+                anchors.rightMargin: Tokens.padding.large
+                anchors.bottomMargin: Tokens.padding.large
+                spacing: 0
+
+                Loader {
+                    id: contentLoader
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    focus: true
+                    active: root.active || root.isMorphing || root.morphProgress > 0.001
+
+                    sourceComponent: {
+                        if (root.lastActiveType === "network") {
+                            if (dummyPopoutState.currentName === "wirelesspassword")
+                                return wirelessPasswordComp;
+                            return networkComp;
+                        }
+                        if (root.lastActiveType === "bluetooth")
+                            return bluetoothComp;
+                        if (root.lastActiveType === "powerprofile")
+                            return powerProfileComp;
+                        if (root.lastActiveType === "displayprojection")
+                            return displayProjectionComp;
+                        if (root.lastActiveType === "recorder")
+                            return recorderComp;
+                        if (root.lastActiveType === "brightness")
+                            return brightnessComp;
+                        if (root.lastActiveType === "audio")
+                            return audioComp;
+                        return null;
+                    }
+
+                    onLoaded: {
+                        Qt.callLater(() => {
+                            if (item)
+                                item.forceActiveFocus();
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: ghostWifiIconComp
+        WifiLottieIcon {
+            size: 22
+            wifiEnabled: !root.capturedDisabled && root.liveCurrentOn
+            connected: !root.capturedDisabled && root.liveCurrentOn
+            signalStrength: (typeof Nmcli !== "undefined" && Nmcli.active) ? (Nmcli.active.strength / 100.0) : 1.0
+            color: root.ghostIconColor
+        }
+    }
+
+    Component {
+        id: ghostBtIconComp
+        BluetoothLottieIcon {
+            size: 22
+            connected: !root.capturedDisabled && root.liveCurrentOn
+            deviceConnected: !root.capturedDisabled && root.hasBtDeviceConnected
+            color: root.ghostIconColor
+        }
+    }
+
+    Component {
+        id: ghostMaterialIconComp
+        MaterialIcon {
+            iconPointSize: Tokens.font.size.normal + 3
+            fill: (!root.capturedDisabled && root.liveCurrentOn) ? 1 : 0
+            color: root.ghostIconColor
             text: {
-                if (root.props.expansionSourceItem && root.props.expansionSourceItem.label) return root.props.expansionSourceItem.label;
-                if (root.lastActiveType === "network") return qsTr("Internet");
-                if (root.lastActiveType === "bluetooth") return qsTr("Bluetooth");
-                if (root.lastActiveType === "powerprofile") return qsTr("Power Profile");
+                if (root.lastActiveType === "powerprofile") {
+                    const p = PowerProfiles.profile;
+                    if (p === PowerProfile.PowerSaver)
+                        return "energy_savings_leaf";
+                    if (p === PowerProfile.Performance)
+                        return "rocket_launch";
+                    return "balance";
+                }
                 if (root.lastActiveType === "displayprojection") {
-                    // Show mode name — matches what the pill shows
                     const mode = DisplayProjection.activeProjection;
-                    if (mode === "primary") return qsTr("Primary");
-                    if (mode === "secondary") return qsTr("Secondary Only");
-                    if (mode === "mirror") return qsTr("Mirror");
-                    return qsTr("Extend");
+                    if (mode === "primary")
+                        return "laptop";
+                    if (mode === "secondary")
+                        return "tv";
+                    if (mode === "mirror")
+                        return "sync";
+                    return "splitscreen";
                 }
-                return "";
+                if (root.lastActiveType === "recorder")
+                    return (Recorder.running || Recorder.selecting) ? "stop_circle" : "screen_record";
+                return root.capturedIcon;
             }
         }
+    }
 
-        StyledText {
-            id: tileLabel
-            property real smallScale: Tokens.font.size.small / Tokens.font.size.large
-            textPointSize: Tokens.font.size.large
-            transformOrigin: Item.TopLeft
-            font.bold: true
+    Component {
+        id: ghostBrightIconComp
+        BrightnessLottieIcon {
+            size: 20
+            brightness: root.activeBrightnessMonitor ? root.activeBrightnessMonitor.brightness : 0.75
             color: Colours.palette.m3onSurface
-            text: {
-                if (root.lastActiveType === "network") return qsTr("Internet");
-                if (root.lastActiveType === "bluetooth") return qsTr("Bluetooth");
-                if (root.lastActiveType === "powerprofile") return qsTr("Power Profile");
-                if (root.lastActiveType === "displayprojection") return qsTr("Display Projection");
-                return "";
-            }
         }
+    }
 
-        StyledText {
-            id: tileStateLabel
-            text: {
-                if (root.props.expansionSourceItem && root.props.expansionSourceItem.stateText) return root.props.expansionSourceItem.stateText;
-                if (root.lastActiveType === "network") {
-                    if (!Nmcli.hasWifiHw && !Nmcli.hasEthernetHw) return qsTr("Compatible HW not found");
-                    if (Nmcli.activeEthernet && Nmcli.activeEthernet.connected) return qsTr("Connected");
-                    if (Nmcli.hasWifiHw) {
-                        if (Nmcli.wifiEnabled) {
-                            return (Nmcli.active && Nmcli.active.ssid) ? Nmcli.active.ssid : qsTr("On");
-                        }
-                        return qsTr("Off");
-                    }
-                    if (Nmcli.hasEthernetHw) return qsTr("Disconnected");
-                    return qsTr("Off");
-                }
-                if (root.lastActiveType === "bluetooth") return root.btEnabled ? qsTr("On") : qsTr("Off");
-                if (root.lastActiveType === "powerprofile") return PowerProfile.toString(PowerProfiles.profile);
-                if (root.lastActiveType === "displayprojection") {
-                    const mode = DisplayProjection.activeProjection;
-                    if (mode === "primary") return qsTr("Primary");
-                    if (mode === "secondary") return qsTr("Secondary");
-                    if (mode === "mirror") return qsTr("Mirror");
-                    return qsTr("Expand");
-                }
-                return "";
-            }
-            textPointSize: Tokens.font.size.small - 1
-            color: (root.props.expansionSourceItem && root.props.expansionSourceItem.stateTextColour) ? root.props.expansionSourceItem.stateTextColour : Colours.palette.m3onSurfaceVariant
-            opacity: Colours.light ? 1.0 : 0.7
+    Component {
+        id: ghostVolIconComp
+        VolumeLottieIcon {
+            size: 20
+            volumeLevel: Audio.volume
+            muted: Audio.muted
+            color: Colours.palette.m3onSurface
+            activeMutedColor: Colours.palette.m3error
         }
+    }
 
-        // ── Expanded content ─────────────────────────────────────────────────
+    Component {
+        id: brightnessComp
         ColumnLayout {
-            id: expandedContent
-            anchors.top: header.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: 0
-            anchors.leftMargin: Tokens.padding.large
-            anchors.rightMargin: Tokens.padding.large
-            anchors.bottomMargin: Tokens.padding.large
-            spacing: 0
-            opacity: 0
-            visible: opacity > 0
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.normal
 
-
-            Loader {
-                id: contentLoader
+            StyledRect {
                 Layout.fillWidth: true
-                Layout.preferredHeight: implicitHeight
-                focus: true
-                
-                sourceComponent: {
-                    if (root.lastActiveType === "network") {
-                        if (dummyPopoutState.currentName === "wirelesspassword") {
-                            return wirelessPasswordComp;
-                        }
-                        return networkComp;
-                    }
-                    if (root.lastActiveType === "bluetooth") return bluetoothComp;
-                    if (root.lastActiveType === "powerprofile") return powerProfileComp;
-                    if (root.lastActiveType === "displayprojection") return displayProjectionComp;
-                    return null;
-                }
-                active: root._overlayVisible
+                implicitHeight: brightSheetCol.implicitHeight + 32
+                radius: 20
+                color: Colours.palette.m3surfaceContainerHigh
+                border.width: 0
+                border.color: "transparent"
 
-                onLoaded: {
-                    Qt.callLater(() => {
-                        if (item) item.forceActiveFocus();
-                    });
+                ColumnLayout {
+                    id: brightSheetCol
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 14
+
+                    // Display Brightness
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            StyledText {
+                                text: qsTr("Display Brightness")
+                                font.weight: Font.Medium
+                                textPointSize: Tokens.font.size.small
+                                color: Colours.palette.m3onSurface
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            StyledText {
+                                text: `${Math.round(((root.activeBrightnessMonitor && typeof root.activeBrightnessMonitor.brightness === "number") ? root.activeBrightnessMonitor.brightness : 0) * 100)}%`
+                                font.family: Tokens.font.family.mono
+                                font.weight: Font.DemiBold
+                                textPointSize: Tokens.font.size.small
+                                color: brightMainSlider.pressed ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.small
+
+                            StyledRect {
+                                readonly property real curB: (root.activeBrightnessMonitor && typeof root.activeBrightnessMonitor.brightness === "number") ? root.activeBrightnessMonitor.brightness : 0
+                                width: 36
+                                height: 36
+                                Layout.preferredWidth: 36
+                                Layout.preferredHeight: 36
+                                radius: 12
+                                color: Colours.palette.m3surfaceContainerHighest
+                                border.width: 0
+                                border.color: "transparent"
+
+                                Behavior on color { CAnim {} }
+
+                                StateLayer {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: Colours.palette.m3onSurface
+                                    onClicked: {
+                                        if (root.activeBrightnessMonitor)
+                                            root.activeBrightnessMonitor.setBrightness(root.activeBrightnessMonitor.brightness < 0.5 ? 1.0 : 0.2);
+                                    }
+                                }
+
+                                BrightnessLottieIcon {
+                                    anchors.centerIn: parent
+                                    size: 20
+                                    brightness: parent.curB
+                                    color: Colours.palette.m3onSurface
+                                }
+                            }
+
+                            StyledSlider {
+                                id: brightMainSlider
+                                Layout.fillWidth: true
+                                showValue: false
+                                showValuePopup: false
+                                from: 0.0
+                                to: 1.0
+                                value: (root.activeBrightnessMonitor && typeof root.activeBrightnessMonitor.brightness === "number") ? root.activeBrightnessMonitor.brightness : 0
+                                activeTrackColor: Colours.palette.m3primary
+                                thumbColor: Colours.palette.m3primary
+                                onMoved: {
+                                    if (root.activeBrightnessMonitor)
+                                        root.activeBrightnessMonitor.setBrightness(value);
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        height: 1
+                        color: Qt.alpha(Colours.palette.m3outlineVariant, 0.20)
+                        visible: typeof NightLight !== "undefined" && NightLight
+                    }
+
+                    // Night Light
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        visible: typeof NightLight !== "undefined" && NightLight
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            StyledText {
+                                text: qsTr("Night Light")
+                                font.weight: Font.Medium
+                                textPointSize: Tokens.font.size.small
+                                color: Colours.palette.m3onSurface
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            StyledText {
+                                text: NightLight.enabled ? `${NightLight.temperature}K` : qsTr("Off")
+                                font.family: Tokens.font.family.mono
+                                font.weight: Font.DemiBold
+                                textPointSize: Tokens.font.size.small
+                                color: nightTempSlider.pressed
+                                    ? Colours.palette.m3primary
+                                    : (NightLight.enabled ? Colours.palette.m3secondary : Colours.palette.m3onSurfaceVariant)
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.small
+
+                            StyledRect {
+                                width: 36
+                                height: 36
+                                Layout.preferredWidth: 36
+                                Layout.preferredHeight: 36
+                                radius: 12
+                                color: NightLight.enabled ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHighest
+                                border.width: 0
+                                border.color: "transparent"
+
+                                Behavior on color { CAnim {} }
+
+                                StateLayer {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: NightLight.enabled ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                                    onClicked: NightLight.toggle()
+                                }
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    text: NightLight.enabled ? "nightlight" : "bedtime"
+                                    iconPointSize: Tokens.font.size.normal + 2
+                                    color: NightLight.enabled ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                                }
+                            }
+
+                            StyledSlider {
+                                id: nightTempSlider
+                                Layout.fillWidth: true
+                                showValue: false
+                                showValuePopup: false
+                                enabled: NightLight.enabled
+                                from: 2500
+                                to: 6500
+                                stepSize: 50
+                                value: (typeof NightLight !== "undefined" && NightLight) ? NightLight.temperature : 4500
+                                activeTrackColor: NightLight.enabled ? Colours.palette.m3secondary : Qt.alpha(Colours.palette.m3outline, 0.45)
+                                thumbColor: NightLight.enabled ? Colours.palette.m3secondary : Qt.alpha(Colours.palette.m3outline, 0.45)
+                                opacity: NightLight.enabled ? 1.0 : 0.65
+                                onMoved: {
+                                    if (typeof NightLight !== "undefined" && NightLight)
+                                        NightLight.setTemperature(Math.round(value));
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    Component {
+        id: audioComp
+        Flickable {
+            id: audioSheetFlick
+            Layout.fillWidth: true
+            implicitHeight: Math.min(Math.max(200, root.height - 200), audioSheetCol.implicitHeight)
+            contentWidth: width
+            contentHeight: audioSheetCol.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            ColumnLayout {
+                id: audioSheetCol
+                width: audioSheetFlick.width
+                spacing: Tokens.spacing.normal
+
+                // 1. Unified Audio Hub (Media Volume, Notification & Alerts, Microphone Input)
+                StyledRect {
+                    Layout.fillWidth: true
+                    implicitHeight: audioHubInner.implicitHeight + 32
+                    radius: 20
+                    color: Colours.palette.m3surfaceContainerHigh
+                    border.width: 0
+                    border.color: "transparent"
+                    visible: Config.bar.quickOrb.showMediaVolume || Config.bar.quickOrb.showUiSounds || Config.bar.quickOrb.showMicrophone
+
+                    ColumnLayout {
+                        id: audioHubInner
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 14
+
+                        // A. Master Media Volume
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            visible: Config.bar.quickOrb.showMediaVolume
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                StyledText {
+                                    text: qsTr("Media Volume")
+                                    font.weight: Font.Medium
+                                    textPointSize: Tokens.font.size.small
+                                    color: Colours.palette.m3onSurface
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                StyledText {
+                                    text: Audio.muted ? qsTr("Muted") : `${Math.round(Audio.volume * 100)}%`
+                                    font.family: Tokens.font.family.mono
+                                    font.weight: Font.DemiBold
+                                    textPointSize: Tokens.font.size.small
+                                    color: mediaVolSlider.pressed
+                                        ? Colours.palette.m3primary
+                                        : (Audio.muted ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Tokens.spacing.small
+
+                                StyledRect {
+                                    width: 36
+                                    height: 36
+                                    Layout.preferredWidth: 36
+                                    Layout.preferredHeight: 36
+                                    radius: 12
+                                    color: Audio.muted ? Colours.palette.m3errorContainer : Colours.palette.m3surfaceContainerHighest
+                                    border.width: 0
+                                    border.color: "transparent"
+
+                                    Behavior on color { CAnim {} }
+
+                                    StateLayer {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        color: Audio.muted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                        onClicked: {
+                                            if (Audio.sink && Audio.sink.audio)
+                                                Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                                        }
+                                    }
+
+                                    VolumeLottieIcon {
+                                        anchors.centerIn: parent
+                                        size: 20
+                                        volumeLevel: Audio.volume
+                                        muted: Audio.muted
+                                        color: Audio.muted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                        activeMutedColor: Colours.palette.m3onErrorContainer
+                                    }
+                                }
+
+                                StyledSlider {
+                                    id: mediaVolSlider
+                                    Layout.fillWidth: true
+                                    showValue: false
+                                    showValuePopup: false
+                                    from: 0
+                                    to: GlobalConfig.services.maxVolume || 1.0
+                                    value: Audio.volume
+                                    activeTrackColor: Audio.muted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    thumbColor: Audio.muted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    onMoved: Audio.setVolume(value)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: Qt.alpha(Colours.palette.m3outlineVariant, 0.20)
+                            visible: Config.bar.quickOrb.showMediaVolume && (Config.bar.quickOrb.showUiSounds || Config.bar.quickOrb.showMicrophone)
+                        }
+
+                        // B. Notification & Alerts Sound Volume
+                        ColumnLayout {
+                            id: ovNotifSoundSection
+                            Layout.fillWidth: true
+                            spacing: 8
+                            visible: Config.bar.quickOrb.showUiSounds
+
+                            readonly property bool isNotifSoundEnabled: (GlobalConfig.services.uiSounds && GlobalConfig.services.uiSounds.enabled !== undefined) ? GlobalConfig.services.uiSounds.enabled : true
+                            readonly property real notifVol: (GlobalConfig.services.uiSounds && typeof GlobalConfig.services.uiSounds.volume === "number") ? GlobalConfig.services.uiSounds.volume : 0.8
+                            readonly property bool isEffectivelyMuted: !ovNotifSoundSection.isNotifSoundEnabled || ovNotifSoundSection.notifVol <= 0.001
+
+                            Timer {
+                                id: ovNotifPreviewDebounce
+                                interval: 250
+                                repeat: false
+                                onTriggered: {
+                                    GlobalConfig.save();
+                                    if (UiSounds && typeof UiSounds.preview === "function") {
+                                        const soundFile = (GlobalConfig.services.uiSounds && GlobalConfig.services.uiSounds.notificationsSound) ? GlobalConfig.services.uiSounds.notificationsSound : "notif.mp3";
+                                        UiSounds.preview(soundFile);
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                StyledText {
+                                    text: qsTr("Notification & Alerts")
+                                    font.weight: Font.Medium
+                                    textPointSize: Tokens.font.size.small
+                                    color: Colours.palette.m3onSurface
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                StyledText {
+                                    text: ovNotifSoundSection.isEffectivelyMuted ? qsTr("Muted") : `${Math.round(ovNotifSoundSection.notifVol * 100)}%`
+                                    font.family: Tokens.font.family.mono
+                                    font.weight: Font.DemiBold
+                                    textPointSize: Tokens.font.size.small
+                                    color: notifVolSlider.pressed
+                                        ? Colours.palette.m3primary
+                                        : (ovNotifSoundSection.isEffectivelyMuted ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Tokens.spacing.small
+
+                                StyledRect {
+                                    width: 36
+                                    height: 36
+                                    Layout.preferredWidth: 36
+                                    Layout.preferredHeight: 36
+                                    radius: 12
+                                    color: ovNotifSoundSection.isEffectivelyMuted ? Colours.palette.m3errorContainer : Colours.palette.m3surfaceContainerHighest
+                                    border.width: 0
+                                    border.color: "transparent"
+
+                                    Behavior on color { CAnim {} }
+
+                                    StateLayer {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        color: ovNotifSoundSection.isEffectivelyMuted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                        onClicked: {
+                                            if (GlobalConfig.services.uiSounds) {
+                                                if (ovNotifSoundSection.isEffectivelyMuted) {
+                                                    GlobalConfig.services.uiSounds.enabled = true;
+                                                    if (ovNotifSoundSection.notifVol <= 0.001)
+                                                        GlobalConfig.services.uiSounds.volume = 0.8;
+                                                    GlobalConfig.save();
+                                                    ovNotifPreviewDebounce.restart();
+                                                } else {
+                                                    GlobalConfig.services.uiSounds.enabled = false;
+                                                    GlobalConfig.save();
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    BellLottieIcon {
+                                        anchors.centerIn: parent
+                                        size: 20
+                                        muted: ovNotifSoundSection.isEffectivelyMuted
+                                        color: ovNotifSoundSection.isEffectivelyMuted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                        activeMutedColor: Colours.palette.m3onErrorContainer
+                                        knockoutColor: ovNotifSoundSection.isEffectivelyMuted ? Colours.palette.m3errorContainer : Colours.palette.m3surfaceContainerHighest
+                                    }
+                                }
+
+                                StyledSlider {
+                                    id: notifVolSlider
+                                    Layout.fillWidth: true
+                                    showValue: false
+                                    showValuePopup: false
+                                    from: 0
+                                    to: 1.0
+                                    value: ovNotifSoundSection.isNotifSoundEnabled ? ovNotifSoundSection.notifVol : 0
+                                    activeTrackColor: ovNotifSoundSection.isEffectivelyMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    thumbColor: ovNotifSoundSection.isEffectivelyMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    onMoved: {
+                                        if (GlobalConfig.services.uiSounds) {
+                                            if (!GlobalConfig.services.uiSounds.enabled)
+                                                GlobalConfig.services.uiSounds.enabled = true;
+                                            GlobalConfig.services.uiSounds.volume = value;
+                                            ovNotifPreviewDebounce.restart();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: Qt.alpha(Colours.palette.m3outlineVariant, 0.20)
+                            visible: (Config.bar.quickOrb.showMediaVolume || Config.bar.quickOrb.showUiSounds) && Config.bar.quickOrb.showMicrophone
+                        }
+
+                        // C. Microphone Input Volume
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            visible: Config.bar.quickOrb.showMicrophone
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                StyledText {
+                                    text: qsTr("Microphone Input")
+                                    font.weight: Font.Medium
+                                    textPointSize: Tokens.font.size.small
+                                    color: Colours.palette.m3onSurface
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                StyledText {
+                                    text: Audio.sourceMuted ? qsTr("Muted") : `${Math.round(Audio.sourceVolume * 100)}%`
+                                    font.family: Tokens.font.family.mono
+                                    font.weight: Font.DemiBold
+                                    textPointSize: Tokens.font.size.small
+                                    color: micVolSlider.pressed
+                                        ? Colours.palette.m3primary
+                                        : (Audio.sourceMuted ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Tokens.spacing.small
+
+                                StyledRect {
+                                    width: 36
+                                    height: 36
+                                    Layout.preferredWidth: 36
+                                    Layout.preferredHeight: 36
+                                    radius: 12
+                                    color: Audio.sourceMuted ? Colours.palette.m3errorContainer : Colours.palette.m3surfaceContainerHighest
+                                    border.width: 0
+                                    border.color: "transparent"
+
+                                    Behavior on color { CAnim {} }
+
+                                    StateLayer {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        color: Audio.sourceMuted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                        onClicked: {
+                                            if (Audio.source && Audio.source.audio)
+                                                Audio.source.audio.muted = !Audio.source.audio.muted;
+                                        }
+                                    }
+
+                                    MicLottieIcon {
+                                        anchors.centerIn: parent
+                                        size: 20
+                                        muted: Audio.sourceMuted
+                                        inputLevel: Audio.sourceVolume
+                                        color: Audio.sourceMuted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                        activeMutedColor: Colours.palette.m3onErrorContainer
+                                    }
+                                }
+
+                                StyledSlider {
+                                    id: micVolSlider
+                                    Layout.fillWidth: true
+                                    showValue: false
+                                    showValuePopup: false
+                                    from: 0
+                                    to: GlobalConfig.services.maxVolume || 1.0
+                                    value: Audio.sourceVolume
+                                    activeTrackColor: Audio.sourceMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    thumbColor: Audio.sourceMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    onMoved: Audio.setSourceVolume(value)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Output & Input Device Switchers
+                StyledRect {
+                    Layout.fillWidth: true
+                    implicitHeight: devSwitchCol.implicitHeight + Tokens.padding.normal * 2
+                    radius: Tokens.rounding.large
+                    color: root.inactiveTileColor
+                    border.width: 0
+                    border.color: "transparent"
+                    visible: Config.bar.quickOrb.showDeviceSwitchers && ((Audio.sinks && Audio.sinks.length > 1) || (Audio.sources && Audio.sources.length > 1))
+
+                    ColumnLayout {
+                        id: devSwitchCol
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.normal
+                        spacing: Tokens.spacing.small
+
+                        StyledText {
+                            visible: Audio.sinks && Audio.sinks.length > 1
+                            text: qsTr("Playback Output")
+                            font.weight: Font.DemiBold
+                            textPointSize: Tokens.font.size.smaller
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            visible: Audio.sinks && Audio.sinks.length > 1
+
+                            Repeater {
+                                model: Audio.sinks
+                                delegate: StyledRect {
+                                    id: ovSinkChip
+                                    required property PwNode modelData
+                                    readonly property bool isSelected: Boolean(Audio.sink && Audio.sink.id === modelData.id)
+                                    readonly property string dName: modelData.description || modelData.name || qsTr("Device")
+                                    readonly property string lowerName: dName.toLowerCase()
+
+                                    height: 28
+                                    width: Math.min(devSwitchCol.width, ovSinkRow.implicitWidth + 18)
+                                    radius: isSelected ? Tokens.rounding.small : height / 2
+                                    color: isSelected ? Colours.palette.m3primary : root.inactiveWellColor
+                                    border.width: 0
+                                    border.color: "transparent"
+
+                                    Behavior on radius { Anim { type: Anim.FastSpatial } }
+                                    Behavior on color { CAnim {} }
+
+                                    StateLayer {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        color: ovSinkChip.isSelected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                        onClicked: Audio.setAudioSink(ovSinkChip.modelData)
+                                    }
+
+                                    RowLayout {
+                                        id: ovSinkRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+
+                                        MaterialIcon {
+                                            text: {
+                                                if (ovSinkChip.lowerName.includes("headphone") || ovSinkChip.lowerName.includes("headset") || ovSinkChip.lowerName.includes("earphone") || ovSinkChip.lowerName.includes("buds") || ovSinkChip.lowerName.includes("airpod"))
+                                                    return "headphones";
+                                                if (ovSinkChip.lowerName.includes("hdmi") || ovSinkChip.lowerName.includes("tv"))
+                                                    return "tv";
+                                                return "speaker";
+                                            }
+                                            color: ovSinkChip.isSelected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                            iconPointSize: Tokens.font.size.smaller
+                                        }
+
+                                        StyledText {
+                                            text: ovSinkChip.dName
+                                            textPointSize: Tokens.font.size.smaller - 1
+                                            font.weight: ovSinkChip.isSelected ? Font.DemiBold : Font.Normal
+                                            color: ovSinkChip.isSelected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                            elide: Text.ElideRight
+                                            Layout.maximumWidth: 160
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: Qt.alpha(Colours.palette.m3outlineVariant, 0.20)
+                            visible: (Audio.sinks && Audio.sinks.length > 1) && (Audio.sources && Audio.sources.length > 1)
+                        }
+
+                        StyledText {
+                            visible: Audio.sources && Audio.sources.length > 1
+                            text: qsTr("Recording Input")
+                            font.weight: Font.DemiBold
+                            textPointSize: Tokens.font.size.smaller
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            visible: Audio.sources && Audio.sources.length > 1
+
+                            Repeater {
+                                model: Audio.sources
+                                delegate: StyledRect {
+                                    id: ovSourceChip
+                                    required property PwNode modelData
+                                    readonly property bool isSelected: Boolean(Audio.source && Audio.source.id === modelData.id)
+                                    readonly property string dName: modelData.description || modelData.name || qsTr("Mic Device")
+
+                                    height: 28
+                                    width: Math.min(devSwitchCol.width, ovSourceRow.implicitWidth + 18)
+                                    radius: isSelected ? Tokens.rounding.small : height / 2
+                                    color: isSelected ? Colours.palette.m3primary : root.inactiveWellColor
+                                    border.width: 0
+                                    border.color: "transparent"
+
+                                    Behavior on radius { Anim { type: Anim.FastSpatial } }
+                                    Behavior on color { CAnim {} }
+
+                                    StateLayer {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        color: ovSourceChip.isSelected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                        onClicked: Audio.setAudioSource(ovSourceChip.modelData)
+                                    }
+
+                                    RowLayout {
+                                        id: ovSourceRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+
+                                        MaterialIcon {
+                                            text: "mic"
+                                            color: ovSourceChip.isSelected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                            iconPointSize: Tokens.font.size.smaller
+                                        }
+
+                                        StyledText {
+                                            text: ovSourceChip.dName
+                                            textPointSize: Tokens.font.size.smaller - 1
+                                            font.weight: ovSourceChip.isSelected ? Font.DemiBold : Font.Normal
+                                            color: ovSourceChip.isSelected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                            elide: Text.ElideRight
+                                            Layout.maximumWidth: 160
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. App Volumes (Active Audio Streams)
+                StyledRect {
+                    Layout.fillWidth: true
+                    implicitHeight: appVolCol.implicitHeight + 32
+                    radius: 20
+                    color: Colours.palette.m3surfaceContainerHigh
+                    border.width: 0
+                    border.color: "transparent"
+                    visible: Audio.streams && Audio.streams.length > 0
+
+                    ColumnLayout {
+                        id: appVolCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 14
+
+                        StyledText {
+                            text: qsTr("App Volumes")
+                            font.weight: Font.DemiBold
+                            textPointSize: Tokens.font.size.smaller
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+
+                        Flickable {
+                            id: appVolFlick
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(220, appStreamsCol.implicitHeight + 4)
+                            topMargin: 4
+                            contentWidth: width
+                            contentHeight: appStreamsCol.implicitHeight
+                            flickableDirection: Flickable.VerticalFlick
+                            boundsBehavior: Flickable.StopAtBounds
+                            clip: true
+
+                            ColumnLayout {
+                                id: appStreamsCol
+                                width: appVolFlick.width
+                                spacing: 14
+
+                                Repeater {
+                                    model: Audio.streams
+                                    delegate: ColumnLayout {
+                                        id: ovStreamItem
+                                        required property PwNode modelData
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        readonly property string streamName: {
+                                            const appN = Audio.getStreamName(modelData);
+                                            const mediaN = (modelData && modelData.properties && modelData.properties["media.name"])
+                                                ? String(modelData.properties["media.name"])
+                                                : "";
+                                            return (mediaN && mediaN !== appN) ? `${appN} • ${mediaN}` : appN;
+                                        }
+                                        readonly property bool isStreamMuted: Audio.getStreamMuted(modelData)
+                                        readonly property real streamVol: Audio.getStreamVolume(modelData)
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+
+                                            StyledText {
+                                                text: ovStreamItem.streamName
+                                                font.weight: Font.Medium
+                                                textPointSize: Tokens.font.size.small
+                                                color: Colours.palette.m3onSurface
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+
+                                            StyledText {
+                                                text: ovStreamItem.isStreamMuted ? qsTr("Muted") : `${Math.round(ovStreamItem.streamVol * 100)}%`
+                                                font.family: Tokens.font.family.mono
+                                                font.weight: Font.DemiBold
+                                                textPointSize: Tokens.font.size.small
+                                                color: streamVolSlider.pressed
+                                                    ? Colours.palette.m3primary
+                                                    : (ovStreamItem.isStreamMuted ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant)
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: Tokens.spacing.small
+
+                                            StyledRect {
+                                                width: 36
+                                                height: 36
+                                                Layout.preferredWidth: 36
+                                                Layout.preferredHeight: 36
+                                                radius: 12
+                                                color: ovStreamItem.isStreamMuted ? Colours.palette.m3errorContainer : Colours.palette.m3surfaceContainerHighest
+                                                border.width: 0
+                                                border.color: "transparent"
+
+                                                Behavior on color { CAnim {} }
+
+                                                StateLayer {
+                                                    anchors.fill: parent
+                                                    radius: parent.radius
+                                                    color: ovStreamItem.isStreamMuted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                                    onClicked: Audio.setStreamMuted(ovStreamItem.modelData, !ovStreamItem.isStreamMuted)
+                                                }
+
+                                                MaterialIcon {
+                                                    anchors.centerIn: parent
+                                                    text: Icons.getVolumeIcon(ovStreamItem.streamVol, ovStreamItem.isStreamMuted)
+                                                    iconPointSize: Tokens.font.size.normal + 2
+                                                    color: ovStreamItem.isStreamMuted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                                                }
+                                            }
+
+                                            StyledSlider {
+                                                id: streamVolSlider
+                                                compact: true
+                                                Layout.fillWidth: true
+                                                showValue: false
+                                                showValuePopup: false
+                                                from: 0
+                                                to: GlobalConfig.services.maxVolume || 1.0
+                                                value: ovStreamItem.streamVol
+                                                activeTrackColor: ovStreamItem.isStreamMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                                thumbColor: ovStreamItem.isStreamMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                                onMoved: Audio.setStreamVolume(ovStreamItem.modelData, value)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: recorderComp
+        Record {
+            embedded: true
+            props: root.props
+            visibilities: root.visibilities
         }
     }
 

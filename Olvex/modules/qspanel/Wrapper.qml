@@ -17,6 +17,11 @@ Item {
         property string recordingConfirmDelete
         property string recordingMode
         property string recordingFps: "60"
+        property bool recordingDeviceAudio: false
+        property bool recordingMicAudio: false
+        property string recordingQuality: "high"
+        property bool recordingRegion: false
+        property string recordingLastRes: ""
 
         property string expansionActive: ""
         property bool isTransitioning: false

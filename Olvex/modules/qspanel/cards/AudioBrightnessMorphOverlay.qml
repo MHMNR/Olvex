@@ -191,20 +191,16 @@ Item {
 
         state: "docked"
 
-        // Clean Tonal M3 Surface Background (Zero Borders, Zero Shadows)
+        readonly property color opaqueTileBg: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
+
+        // Clean Tonal M3 Surface Background (Zero Borders, Zero Shadows, Strictly Opaque)
         Rectangle {
             id: cardBg
             anchors.fill: parent
             radius: morphCard.radius
-            color: Colours.tileSurface
+            color: morphCard.opaqueTileBg
             antialiasing: true
             smooth: true
-
-            Behavior on color {
-                CAnim {
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
-                }
-            }
         }
 
         // In-flight click absorber: allows clicking card during collapse to interrupt and re-expand
@@ -231,7 +227,7 @@ Item {
                 }
                 PropertyChanges {
                     target: cardBg
-                    color: Colours.tileSurface
+                    color: morphCard.opaqueTileBg
                 }
                 PropertyChanges {
                     target: cardContent
@@ -256,7 +252,7 @@ Item {
                 }
                 PropertyChanges {
                     target: cardBg
-                    color: Colours.tileSurface
+                    color: morphCard.opaqueTileBg
                 }
                 PropertyChanges {
                     target: cardContent

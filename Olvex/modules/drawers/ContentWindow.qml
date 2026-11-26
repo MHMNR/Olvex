@@ -392,6 +392,7 @@ StyledWindow {
                 id: mediaMorphBg
 
                 group: drawerGroup
+                visible: implicitWidth > 0 && implicitHeight > 0
                 x: morph.musicPill ? morph.musicPill.x : 0
                 y: morph.musicPill ? morph.musicPill.y : 0
                 width: implicitWidth
@@ -406,6 +407,7 @@ StyledWindow {
                 id: notifMorphBg
 
                 group: drawerGroup
+                visible: implicitWidth > 0 && implicitHeight > 0
                 x: notifMorph.notifCard ? notifMorph.notifCard.x : 0
                 y: notifMorph.notifCard ? notifMorph.notifCard.y : 0
                 width: implicitWidth
@@ -420,6 +422,7 @@ StyledWindow {
                 id: audioBrightnessMorphBg
 
                 group: drawerGroup
+                visible: implicitWidth > 0 && implicitHeight > 0
                 x: audioBrightnessMorph.morphCard ? audioBrightnessMorph.morphCard.x : 0
                 y: audioBrightnessMorph.morphCard ? audioBrightnessMorph.morphCard.y : 0
                 width: implicitWidth
@@ -713,6 +716,7 @@ StyledWindow {
         readonly property bool active: panel.visible
 
         group: root.safeBorder.floating ? drawerGroup : blobGroup
+        visible: implicitWidth > 0 && implicitHeight > 0
         x: panel.x + panels.x
         y: panel.y + panels.y
         width: implicitWidth

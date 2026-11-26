@@ -18,6 +18,7 @@ T.Slider {
     property bool isReady: false
     Component.onCompleted: isReady = true
 
+    property bool previewOnly: false
     property bool showValue: true
     property bool showValuePopup: true // Floating M3 value pin popup above thumb
     property int valueDecimals: -1
@@ -26,16 +27,26 @@ T.Slider {
     property var formatValue: null    // function(real) → string
 
     // ── M3 Styling Tokens & Dimensions ──
-    property real trackHeight: 14
+    property bool compact: false
+    property real trackHeight: compact ? 26 : 32
     property real thumbWidth: 4
-    property real thumbHeight: 26
-    property real gap: 5
+    property real thumbHeight: trackHeight + 10
+    property real gap: 6
     property real stopIndicatorSize: 4
-    property color activeTrackColor: root.enabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.38)
-    property color inactiveTrackColor: root.enabled
-        ? (Colours.light ? Qt.alpha(Colours.palette.m3onSurface, 0.12) : Qt.alpha(Colours.palette.m3onSurface, 0.16))
-        : Qt.alpha(Colours.palette.m3onSurface, 0.08)
-    property color thumbColor: root.enabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.38)
+    property color activeTrackColor: root.enabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.45)
+    property color inactiveTrackColor: {
+        if (!root.enabled)
+            return Qt.alpha(Colours.palette.m3onSurface, 0.08);
+        const base = Qt.rgba(
+            Colours.palette.m3surfaceContainerLowest.r,
+            Colours.palette.m3surfaceContainerLowest.g,
+            Colours.palette.m3surfaceContainerLowest.b,
+            1.0
+        );
+        const p = Colours.palette.m3primary;
+        return Qt.tint(base, Qt.rgba(p.r, p.g, p.b, 0.08));
+    }
+    property color thumbColor: root.enabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.45)
     property color popupBgColor: Colours.palette.m3inverseSurface
     property color popupTextColor: Colours.palette.m3inverseOnSurface
     property color haloColor: Colours.palette.m3primary
@@ -81,10 +92,10 @@ T.Slider {
     topPadding: 0
     bottomPadding: 0
     live: true
-    hoverEnabled: true
+    hoverEnabled: !root.previewOnly
     snapMode: T.Slider.SnapOnRelease
-    focus: true
-    activeFocusOnTab: true
+    focus: !root.previewOnly
+    activeFocusOnTab: !root.previewOnly
 
     Layout.preferredHeight: implicitHeight
     Layout.minimumHeight: implicitHeight
@@ -110,7 +121,7 @@ T.Slider {
 
     // Scroll wheel support
     WheelHandler {
-        enabled: root.enabled
+        enabled: root.enabled && !root.previewOnly
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const step = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 50;
@@ -152,8 +163,8 @@ T.Slider {
 
         HoverHandler {
             id: trackHover
-            enabled: root.enabled
-            cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            enabled: root.enabled && !root.previewOnly
+            cursorShape: (root.enabled && !root.previewOnly) ? Qt.PointingHandCursor : Qt.ArrowCursor
         }
 
         // Inactive Track (from handle gap to right edge)
@@ -163,12 +174,15 @@ T.Slider {
             x: Math.min(parent.width, Math.max(0, root.visualPosition * parent.width + root.gap))
             width: Math.max(0, parent.width - x)
             height: parent.height
-            radius: height / 2
+            topLeftRadius: 4
+            bottomLeftRadius: 4
+            topRightRadius: 12
+            bottomRightRadius: 12
             color: root.inactiveTrackColor
             antialiasing: true
 
             Behavior on color {
-                enabled: root.isReady
+                enabled: root.isReady && !root.previewOnly
                 ColorAnimation { duration: Tokens.anim.durations.expressiveFastEffects }
             }
         }
@@ -180,27 +194,38 @@ T.Slider {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, Math.min(parent.width, root.visualPosition * parent.width - root.gap))
             height: parent.height
-            radius: height / 2
+            topLeftRadius: 12
+            bottomLeftRadius: 12
+            topRightRadius: 4
+            bottomRightRadius: 4
             color: root.activeTrackColor
             antialiasing: true
 
             Behavior on color {
-                enabled: root.isReady
+                enabled: root.isReady && !root.previewOnly
                 ColorAnimation { duration: Tokens.anim.durations.expressiveFastEffects }
             }
         }
 
-        // Stop Indicator at track terminus (m3.material.io)
+        // End Stop Indicator Dot (4x4, inset 10px from right end, hidden when value > 0.94)
         Rectangle {
+            id: stopDot
+            readonly property real normVal: root.to > root.from ? (root.value - root.from) / (root.to - root.from) : root.visualPosition
             anchors.right: parent.right
-            anchors.rightMargin: (parent.height - width) / 2
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             width: root.stopIndicatorSize
             height: root.stopIndicatorSize
             radius: width / 2
-            color: Qt.alpha(Colours.palette.m3onSurface, root.enabled ? 0.38 : 0.12)
-            visible: (parent.width - (root.visualPosition * parent.width)) > root.gap * 2
+            color: Qt.alpha(root.thumbColor, root.enabled ? 0.65 : 0.25)
+            opacity: normVal <= 0.94 ? 1.0 : 0.0
+            visible: opacity > 0.01
             antialiasing: true
+
+            Behavior on opacity {
+                enabled: !root.previewOnly
+                Anim { type: Anim.FastEffects }
+            }
         }
 
         // Discrete Tick Marks (when stepSize is active and step count is reasonable)
@@ -236,32 +261,34 @@ T.Slider {
         width: Math.max(24, root.thumbWidth + 12)
         height: root.thumbHeight + 8
 
-        // M3 Vertical Bar Handle
+        // M3 Expressive Vertical Pill Handle
         Rectangle {
             id: thumbVisual
             anchors.centerIn: parent
-            width: root.pressed ? Math.max(2.5, root.thumbWidth * 0.75) : root.thumbWidth
-            height: root.pressed ? root.thumbHeight + 2 : root.thumbHeight
+            width: root.pressed ? 2.5 : root.thumbWidth
+            height: root.pressed ? (root.trackHeight + 14) : root.thumbHeight
             radius: width / 2
             color: root.thumbColor
             antialiasing: true
 
             Behavior on width {
-                SpringAnimation {
-                    spring: 6.0
-                    damping: 0.60
-                    epsilon: 0.005
+                enabled: !root.previewOnly
+                NumberAnimation {
+                    duration: 150
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.1
                 }
             }
             Behavior on height {
-                SpringAnimation {
-                    spring: 6.0
-                    damping: 0.60
-                    epsilon: 0.005
+                enabled: !root.previewOnly
+                NumberAnimation {
+                    duration: 150
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.1
                 }
             }
             Behavior on color {
-                enabled: root.isReady
+                enabled: root.isReady && !root.previewOnly
                 ColorAnimation { duration: Tokens.anim.durations.expressiveFastEffects }
             }
         }

@@ -48,10 +48,12 @@ fi
 
 # Parse options
 TARGET=""
-AUDIO=""
+AUDIO_ARGS=()
 FPS=60
+QUALITY=""
+RESOLUTION=""
 
-while getopts "rsf:" opt; do
+while getopts "rsamf:q:w:" opt; do
   case $opt in
     r)
       # Small sleep to allow shell drawers/overlays to close and release focus grab
@@ -69,12 +71,22 @@ while getopts "rsf:" opt; do
       
       TARGET="${W}x${H}+${X}+${Y}"
       ;;
-    s)
-      # Use default audio output
-      AUDIO="-a default_output"
+    s|a)
+      # Device / system audio output
+      AUDIO_ARGS+=("-a" "default_output")
+      ;;
+    m)
+      # Microphone audio input
+      AUDIO_ARGS+=("-a" "default_input")
       ;;
     f)
       FPS=$OPTARG
+      ;;
+    q)
+      QUALITY=$OPTARG
+      ;;
+    w)
+      RESOLUTION=$OPTARG
       ;;
     \?)
       echo "Invalid option: -$OPTARG" >&2
@@ -90,8 +102,20 @@ if [ -z "$TARGET" ]; then
     TARGET="${TARGET:-screen}"
 fi
 
+GSR_ARGS=(-w "$TARGET" -f "$FPS")
+if [ ${#AUDIO_ARGS[@]} -gt 0 ]; then
+    GSR_ARGS+=("${AUDIO_ARGS[@]}")
+fi
+if [ -n "$QUALITY" ]; then
+    GSR_ARGS+=(-q "$QUALITY")
+fi
+if [ -n "$RESOLUTION" ]; then
+    GSR_ARGS+=(-s "$RESOLUTION")
+fi
+GSR_ARGS+=(-o "$FILENAME")
+
 # Start recording
-gpu-screen-recorder -w "$TARGET" -f "$FPS" $AUDIO -o "$FILENAME" &
+gpu-screen-recorder "${GSR_ARGS[@]}" &
 GSR_PID=$!
 
 sleep 0.3

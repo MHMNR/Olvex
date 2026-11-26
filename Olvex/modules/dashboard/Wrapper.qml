@@ -38,13 +38,23 @@ Item {
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 480
     readonly property bool shouldBeActive: visibilities.dashboard && Config.dashboard.enabled
     readonly property bool dashboardActive: root.shouldBeActive || closeGrace.running || root.visible
-    property real offsetScale: shouldBeActive ? 0 : 1
+    readonly property bool contentReady: content.status === Loader.Ready
+    property bool _warmedUp: false
+    property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
     property bool hovered: false
+
+    Timer {
+        id: warmupTimer
+        interval: 1800
+        running: Config.dashboard.enabled && !root._warmedUp
+        onTriggered: root._warmedUp = true
+    }
 
     Connections {
         target: visibilities
         function onDashboardChanged() {
             if (root.visibilities.dashboard) {
+                root._warmedUp = true;
                 closeGrace.stop();
             } else {
                 closeGrace.restart();
@@ -61,8 +71,6 @@ Item {
 
     clip: true
     visible: offsetScale < 1 || (peekOffset > 0 && Config.dashboard.enabled)
-    layer.enabled: (peekOffset > 0 && !shouldBeActive) || (offsetScale > 0 && offsetScale < 1)
-    layer.smooth: true
 
     // Top margin defaults to fully hiding the panel (-implicitHeight - 10)
     // If hovered and inactive, we peek 7px by adding 17 (10 + 7) to the top margin
@@ -95,7 +103,7 @@ Item {
         anchors.bottom: parent.bottom
 
         asynchronous: true
-        active: root.dashboardActive || root.hovered
+        active: Config.dashboard.enabled && (root._warmedUp || root.dashboardActive || root.hovered)
 
         sourceComponent: Content {
             dashboardActive: root.dashboardActive

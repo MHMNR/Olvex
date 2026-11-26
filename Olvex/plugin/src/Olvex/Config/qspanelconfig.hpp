@@ -60,14 +60,20 @@ class QspanelConfig : public ConfigObject {
     CONFIG_SUBOBJECT(UtilitiesVpn, vpn)
     CONFIG_PROPERTY(QVariantList, quickToggles,
         {
-            vmap({ { u"id"_s, u"wifi"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"bluetooth"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"mic"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"warp"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"settings"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"gameMode"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"dnd"_s }, { u"enabled"_s, true } }),
-            vmap({ { u"id"_s, u"vpn"_s }, { u"enabled"_s, false } }),
+            vmap({ { u"id"_s, u"wifi"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 2 } }),
+            vmap({ { u"id"_s, u"bluetooth"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 2 } }),
+            vmap({ { u"id"_s, u"dnd"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 2 } }),
+            vmap({ { u"id"_s, u"recorder"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 2 } }),
+            vmap({ { u"id"_s, u"nightLight"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"mic"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"gameMode"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"idleInhibit"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"powerProfile"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 2 } }),
+            vmap({ { u"id"_s, u"displayProjection"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 2 } }),
+            vmap({ { u"id"_s, u"warp"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"airplane"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"osk"_s }, { u"enabled"_s, true }, { u"colSpan"_s, 1 } }),
+            vmap({ { u"id"_s, u"vpn"_s }, { u"enabled"_s, false }, { u"colSpan"_s, 1 } }),
         })
 
 public:

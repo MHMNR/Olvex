@@ -1,0 +1,1940 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Bluetooth
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import Olvex.Config
+import qs.components
+import qs.components.controls
+import qs.components.icons
+import qs.services
+import qs.utils
+import qs.modules.bar.popouts as BarPopouts
+import qs.modules.settings
+
+// Android 16 / Material 3 Expressive Quick Settings Card
+// Zones: Header + Paginated 4-Col Reflow Grid + Meta Strip + Dual Sliders + Dynamic Footer
+// Plus inline Edit Mode with live reflow, 1x1 <-> 2x1 handle drag resize, reorder, add/remove.
+StyledRect {
+    id: root
+
+    required property var props
+    required property DrawerVisibilities visibilities
+    required property BarPopouts.Wrapper popouts
+    property Item contentRoot
+    property real expansionMorphProgress: 0.0
+    property string activeDialogTileId: ""
+    property bool expansionTileHidden: false
+    readonly property string hiddenTileId: (root.expansionTileHidden && root.activeDialogTileId !== "") ? root.activeDialogTileId : ""
+    readonly property color inactiveTileColor: Colours.light
+        ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
+        : Colours.opaqueDarkContainer(3)
+
+    // ── Service State ───────────────────────────────────────────────────────
+    property bool warpConnected: false
+    property bool airplaneEnabled: false
+    property bool _savedWifiBeforeAirplane: true
+    property bool _savedBtBeforeAirplane: true
+
+    property bool editMode: false
+    property string selectedTileId: ""
+    property int currentPage: 0
+    property int editPage: 0
+    property var undoStack: []
+    property var localTileEntries: []
+    property bool _internalWrite: false
+    property string draggingTileId: ""
+    property var _dragInitialSnapshot: null
+    property bool _dragDidSwap: false
+    property string expandedSlider: "" // "" | "brightness" | "audio"
+
+    // Toast flash state for 1x1 compact tile taps
+    property string toastMessage: ""
+    readonly property bool toastActive: toastMessage !== ""
+
+    readonly property bool isPanelOpen: Boolean(root.visibilities && root.visibilities.qspanel)
+    onIsPanelOpenChanged: {
+        if (isPanelOpen) {
+            if (root.warpTilePresent)
+                warpOpenDeferTimer.restart();
+        } else {
+            warpOpenDeferTimer.stop();
+            root.editMode = false;
+            root.expandedSlider = "";
+            root.selectedTileId = "";
+            root.draggingTileId = "";
+            root.undoStack = [];
+            root.toastMessage = "";
+            toastResetTimer.stop();
+            root.props.expansionActive = "";
+            root.props.expansionSourceItem = null;
+        }
+    }
+    // ── Edit Mode Shared-Element Morph State ────────────────────────────────
+    property bool tilesInEdit: false
+    property bool editSettled: false
+    property bool morphToNormal: false
+    property bool morphSnap: false
+
+    readonly property real editOriginX: editBoxFrame.x + editCanvasHost.x
+    readonly property real editOriginY: editBoxFrame.y + editCanvasHost.y
+
+    function normalGeom(tileId) {
+        const pg = root.pages[Math.min(root.editPage, Math.max(0, root.pages.length - 1))];
+        const items = pg ? pg.items : [];
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].id === tileId) {
+                const it = items[i];
+                return {
+                    x: gridPagerClip.x + it.x,
+                    y: gridPagerClip.y + it.y,
+                    w: it.colSpan === 2 ? (root.cellW * 2 + root.cellGap) : root.cellW
+                };
+            }
+        }
+        return null;
+    }
+
+    Timer {
+        id: morphEnterTimer
+        interval: 24
+        onTriggered: {
+            root.morphSnap = false;
+            root.morphToNormal = false;
+            morphSettleTimer.restart();
+        }
+    }
+
+    Timer {
+        id: morphSettleTimer
+        interval: 380
+        onTriggered: {
+            if (root.editMode)
+                root.editSettled = true;
+        }
+    }
+
+    Timer {
+        id: morphExitStartTimer
+        interval: 16
+        onTriggered: {
+            root.morphSnap = false;
+            root.morphToNormal = true;
+            morphExitTimer.restart();
+        }
+    }
+
+    Timer {
+        id: morphExitTimer
+        interval: 420
+        onTriggered: {
+            root.tilesInEdit = false;
+            root.morphSnap = true;
+            root.morphToNormal = false;
+            Qt.callLater(() => root.morphSnap = false);
+        }
+    }
+
+    onEditModeChanged: {
+        if (editMode) {
+            root.expandedSlider = "";
+            morphExitStartTimer.stop();
+            morphExitTimer.stop();
+            morphSettleTimer.stop();
+            root.editSettled = false;
+            root.morphSnap = true;
+            root.morphToNormal = true;
+            root.tilesInEdit = true;
+            morphEnterTimer.restart();
+        } else {
+            morphEnterTimer.stop();
+            morphSettleTimer.stop();
+            root.selectedTileId = "";
+            root.draggingTileId = "";
+            root.undoStack = [];
+            root.currentPage = Math.max(0, Math.min(root.editPage, root.pages.length - 1));
+            root.editSettled = false;
+            root.morphSnap = true;
+            root.morphToNormal = false;
+            morphExitStartTimer.restart();
+        }
+    }
+
+    property bool _layoutReady: false
+    Component.onCompleted: {
+        root.syncFromConfig();
+        Qt.callLater(() => root._layoutReady = true);
+    }
+
+    Connections {
+        target: GlobalConfig.qspanel ? GlobalConfig.qspanel : null
+        ignoreUnknownSignals: true
+        function onQuickTogglesChanged() {
+            if (!root._internalWrite)
+                root.syncFromConfig();
+        }
+    }
+
+    readonly property var defaultTileSchema: [
+        { id: "wifi", enabled: true, colSpan: 2 },
+        { id: "bluetooth", enabled: true, colSpan: 2 },
+        { id: "dnd", enabled: true, colSpan: 2 },
+        { id: "recorder", enabled: true, colSpan: 2 },
+        { id: "nightLight", enabled: true, colSpan: 1 },
+        { id: "mic", enabled: true, colSpan: 1 },
+        { id: "gameMode", enabled: true, colSpan: 1 },
+        { id: "idleInhibit", enabled: true, colSpan: 1 },
+        { id: "powerProfile", enabled: true, colSpan: 2 },
+        { id: "displayProjection", enabled: true, colSpan: 2 },
+        { id: "warp", enabled: true, colSpan: 1 },
+        { id: "airplane", enabled: true, colSpan: 1 },
+        { id: "osk", enabled: true, colSpan: 1 }
+    ]
+
+    readonly property var tileCatalog: [
+        { id: "wifi", category: qsTr("Connectivity"), defaultSpan: 2, hasDialog: true, splitTarget: true },
+        { id: "bluetooth", category: qsTr("Connectivity"), defaultSpan: 2, hasDialog: true, splitTarget: true },
+        { id: "airplane", category: qsTr("Connectivity"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "warp", category: qsTr("Connectivity"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "vpn", category: qsTr("Connectivity"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "dnd", category: qsTr("Display & Audio"), defaultSpan: 2, hasDialog: false, splitTarget: false },
+        { id: "doNotDisturb", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "nightLight", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "mic", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "displayProjection", category: qsTr("Display & Audio"), defaultSpan: 2, hasDialog: true, splitTarget: false },
+        { id: "recorder", category: qsTr("System"), defaultSpan: 2, hasDialog: true, splitTarget: false },
+        { id: "powerProfile", category: qsTr("System"), defaultSpan: 2, hasDialog: true, splitTarget: false },
+        { id: "gameMode", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "idleInhibit", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "osk", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false }
+    ]
+
+    readonly property var categoryGroups: [
+        { name: qsTr("Connectivity"), ids: ["wifi", "bluetooth", "airplane", "warp", "vpn"] },
+        { name: qsTr("Display & Audio"), ids: ["dnd", "doNotDisturb", "nightLight", "mic", "displayProjection"] },
+        { name: qsTr("System"), ids: ["recorder", "powerProfile", "gameMode", "idleInhibit", "osk"] }
+    ]
+
+    function catalogMeta(tileId) {
+        for (let i = 0; i < tileCatalog.length; i++) {
+            if (tileCatalog[i].id === tileId)
+                return tileCatalog[i];
+        }
+        return null;
+    }
+
+    function syncFromConfig() {
+        const raw = GlobalConfig.qspanel?.quickToggles ?? Config.qspanel?.quickToggles;
+        const rawList = [];
+        let hasExpressiveSchema = false;
+        if (raw && raw.length !== undefined) {
+            for (let i = 0; i < raw.length; i++) {
+                const it = raw[i];
+                if (!it)
+                    continue;
+                rawList.push(it);
+                if (it.colSpan !== undefined && it.colSpan !== null)
+                    hasExpressiveSchema = true;
+            }
+        }
+        const source = hasExpressiveSchema ? rawList : defaultTileSchema;
+        const out = [];
+        const seen = new Set();
+        for (let i = 0; i < source.length; i++) {
+            const entry = source[i];
+            if (!entry || entry.enabled === false)
+                continue;
+            const id = String(entry.id || "");
+            if (!id || seen.has(id))
+                continue;
+            const meta = catalogMeta(id);
+            if (!meta)
+                continue;
+            seen.add(id);
+            const rawSpan = Number(entry.colSpan);
+            const span = (rawSpan === 2 || rawSpan === 1) ? rawSpan : meta.defaultSpan;
+            out.push({ id: id, enabled: true, colSpan: span });
+        }
+        root.localTileEntries = out.length > 0 ? out : defaultTileSchema.slice();
+    }
+
+    // Active tile list (synchronous JS state backed by GlobalConfig.qspanel.quickToggles)
+    readonly property var activeTileEntries: {
+        const base = (root.localTileEntries && root.localTileEntries.length > 0)
+            ? root.localTileEntries
+            : root.defaultTileSchema;
+        const hasVpn = GlobalConfig.qspanel?.vpn?.provider?.some(p => typeof p === "object" ? (p.enabled === true) : false);
+        const out = [];
+        for (let i = 0; i < base.length; i++) {
+            const e = base[i];
+            if (e.id === "vpn" && !hasVpn && !root.editMode)
+                continue;
+            out.push(e);
+        }
+        return out.length > 0 ? out : defaultTileSchema.slice();
+    }
+
+    property real _lastSwapMs: 0
+
+    function snapshotActive() {
+        return root.activeTileEntries.map(e => ({
+            id: String(e.id),
+            enabled: true,
+            colSpan: e.colSpan === 2 ? 2 : 1
+        }));
+    }
+
+    function pushUndoSnapshot(snap) {
+        const next = root.undoStack.slice();
+        next.push(snap || snapshotActive());
+        if (next.length > 20)
+            next.shift();
+        root.undoStack = next;
+    }
+
+    function applyTilesInMemory(nextEntries) {
+        const clean = [];
+        for (let i = 0; i < nextEntries.length; i++) {
+            const item = nextEntries[i];
+            const spanVal = Number(item.colSpan) === 2 ? 2 : 1;
+            clean.push({ id: String(item.id), enabled: true, colSpan: spanVal });
+        }
+        // Update local state synchronously first so colSpan/grid reflow commit immediately
+        root.localTileEntries = clean;
+        if (GlobalConfig.qspanel) {
+            root._internalWrite = true;
+            try {
+                GlobalConfig.qspanel.quickToggles = clean;
+            } finally {
+                root._internalWrite = false;
+            }
+        }
+    }
+
+    function persistTiles(nextEntries, recordUndo) {
+        if (recordUndo !== false)
+            pushUndoSnapshot(snapshotActive());
+        applyTilesInMemory(nextEntries);
+        if (GlobalConfig.qspanel)
+            GlobalConfig.save();
+    }
+
+    function undoTileEdit() {
+        if (root.undoStack.length === 0)
+            return;
+        const nextStack = root.undoStack.slice();
+        const prev = nextStack.pop();
+        root.undoStack = nextStack;
+        root.selectedTileId = "";
+        persistTiles(prev, false);
+    }
+
+    function commitTileSpan(tileId, newSpan) {
+        const cur = root.activeTileEntries;
+        const next = [];
+        for (let i = 0; i < cur.length; i++) {
+            const e = cur[i];
+            next.push({ id: e.id, enabled: true, colSpan: e.id === tileId ? (newSpan === 2 ? 2 : 1) : e.colSpan });
+        }
+        persistTiles(next);
+    }
+
+    function moveSelectedTile(delta) {
+        if (!selectedTileId)
+            return;
+        const cur = root.activeTileEntries.slice();
+        const idx = cur.findIndex(e => e.id === selectedTileId);
+        if (idx < 0)
+            return;
+        const target = idx + delta;
+        if (target < 0 || target >= cur.length)
+            return;
+        const tmp = cur[idx];
+        cur[idx] = cur[target];
+        cur[target] = tmp;
+        persistTiles(cur);
+    }
+
+    function removeTileById(tileId) {
+        if (!tileId || root.activeTileEntries.length <= 1)
+            return;
+        const next = root.activeTileEntries.filter(e => e.id !== tileId);
+        if (root.selectedTileId === tileId)
+            root.selectedTileId = "";
+        persistTiles(next);
+    }
+
+    function removeSelectedTile() {
+        removeTileById(root.selectedTileId);
+    }
+
+    function addTileById(tileId) {
+        if (isTileActive(tileId))
+            return;
+        const meta = catalogMeta(tileId);
+        if (!meta)
+            return;
+        const next = root.activeTileEntries.slice();
+        next.push({ id: tileId, enabled: true, colSpan: meta.defaultSpan });
+        persistTiles(next);
+        selectedTileId = tileId;
+        const pg = pageIndexFor(tileId);
+        if (pg >= 0)
+            root.editPage = pg;
+    }
+
+    function resetTilesToDefault() {
+        selectedTileId = "";
+        persistTiles(defaultTileSchema);
+    }
+
+    function beginTileDrag(tileId) {
+        root.draggingTileId = tileId;
+        root.selectedTileId = tileId;
+        root._dragInitialSnapshot = snapshotActive();
+        root._dragDidSwap = false;
+        root._lastSwapMs = 0;
+    }
+
+    function reorderDraggedTile(tileId, centerX, centerY, cW, cH, gap) {
+        const now = Date.now();
+        if (now - root._lastSwapMs < 160)
+            return;
+        const pg = root.editPages[Math.min(root.editPage, Math.max(0, root.editPages.length - 1))];
+        const items = pg ? pg.items : [];
+        let targetId = "";
+        let bestDist = 1e12;
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            const rx = it.col * (cW + gap);
+            const ry = it.row * (cH + gap);
+            const rw = it.colSpan === 2 ? (cW * 2 + gap) : cW;
+            if (centerX >= rx && centerX <= rx + rw && centerY >= ry && centerY <= ry + cH) {
+                targetId = it.id;
+                break;
+            }
+            const cx = rx + rw / 2;
+            const cy = ry + cH / 2;
+            const d = (centerX - cx) * (centerX - cx) + (centerY - cy) * (centerY - cy);
+            if (d < bestDist) {
+                bestDist = d;
+                targetId = it.id;
+            }
+        }
+        if (!targetId || targetId === tileId)
+            return;
+        const cur = root.activeTileEntries.slice();
+        const fromIdx = cur.findIndex(e => e.id === tileId);
+        const toIdx = cur.findIndex(e => e.id === targetId);
+        if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx)
+            return;
+        const moved = cur.splice(fromIdx, 1)[0];
+        cur.splice(toIdx, 0, moved);
+        root._dragDidSwap = true;
+        root._lastSwapMs = now;
+        applyTilesInMemory(cur);
+    }
+
+    function endTileDrag() {
+        if (root._dragDidSwap && root._dragInitialSnapshot) {
+            pushUndoSnapshot(root._dragInitialSnapshot);
+            if (GlobalConfig.qspanel)
+                GlobalConfig.save();
+        }
+        root.draggingTileId = "";
+        root._dragInitialSnapshot = null;
+        root._dragDidSwap = false;
+    }
+
+    function isTileActive(tileId) {
+        const cur = root.activeTileEntries;
+        for (let i = 0; i < cur.length; i++) {
+            if (cur[i].id === tileId)
+                return true;
+        }
+        return false;
+    }
+
+    // ── Warp Background Processes (gated while QS panel is open) ────────────
+    readonly property bool warpTilePresent: isTileActive("warp")
+    property bool warpConnecting: false
+
+    Timer {
+        id: warpSyncGuardTimer
+        interval: 1500
+        repeat: false
+        onTriggered: {
+            if (root.isPanelOpen && root.warpTilePresent && !warpStatusProc.running)
+                warpStatusProc.running = true;
+        }
+    }
+
+    Timer {
+        id: warpPollTimer
+        interval: root.warpConnecting ? 700 : 3000
+        repeat: true
+        running: root.isPanelOpen && root.warpTilePresent
+        onTriggered: {
+            if (!warpStatusProc.running && !warpActionProc.running)
+                warpStatusProc.running = true;
+        }
+    }
+
+    Timer {
+        id: warpOpenDeferTimer
+        interval: 380
+        repeat: false
+        onTriggered: {
+            if (root.isPanelOpen && root.warpTilePresent && !warpStatusProc.running && !warpActionProc.running)
+                warpStatusProc.running = true;
+        }
+    }
+
+    Process {
+        id: warpStatusProc
+        command: ["/usr/bin/warp-cli", "status"]
+        running: false
+        stdout: SplitParser {
+            onRead: line => {
+                const lower = line.toLowerCase();
+                if (lower.includes("disconnected")) {
+                    if (!warpSyncGuardTimer.running) {
+                        root.warpConnected = false;
+                        root.warpConnecting = false;
+                    }
+                } else if (lower.includes("connecting")) {
+                    root.warpConnected = true;
+                    root.warpConnecting = true;
+                } else if (lower.includes("connected")) {
+                    root.warpConnected = true;
+                    root.warpConnecting = false;
+                }
+            }
+        }
+    }
+
+    Process {
+        id: warpActionProc
+        onExited: code => {
+            if (root.isPanelOpen && root.warpTilePresent && !warpStatusProc.running)
+                warpStatusProc.running = true;
+        }
+    }
+
+    // ── Toast Helper ────────────────────────────────────────────────────────
+    Timer {
+        id: toastResetTimer
+        interval: 1800
+        onTriggered: root.toastMessage = ""
+    }
+
+    function flashCompactToast(label, isOn) {
+        toastMessage = `${label} • ${isOn ? qsTr("On") : qsTr("Off")}`;
+        toastResetTimer.restart();
+    }
+
+    function toggleAirplaneMode() {
+        const next = !airplaneEnabled;
+        if (next) {
+            _savedWifiBeforeAirplane = Boolean(Nmcli.wifiEnabled);
+            _savedBtBeforeAirplane = Boolean(Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled);
+            if (Nmcli.hasWifiHw && Nmcli.wifiEnabled)
+                Nmcli.toggleWifi();
+            if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled)
+                Bluetooth.defaultAdapter.enabled = false;
+        } else {
+            if (Nmcli.hasWifiHw && _savedWifiBeforeAirplane && !Nmcli.wifiEnabled)
+                Nmcli.toggleWifi();
+            if (Bluetooth.defaultAdapter && _savedBtBeforeAirplane)
+                Bluetooth.defaultAdapter.enabled = true;
+        }
+        airplaneEnabled = next;
+    }
+
+    // ── Live Tile Resolver (binds reactively to Olvex singletons) ───────────
+    function resolveTileState(tileId) {
+        switch (tileId) {
+        case "wifi": {
+            const hasHw = Nmcli.hasWifiHw || Nmcli.hasEthernetHw;
+            const ethConn = Boolean(Nmcli.activeEthernet && Nmcli.activeEthernet.connected);
+            const active = (Nmcli.hasWifiHw && Nmcli.wifiEnabled) || (Nmcli.hasEthernetHw && ethConn);
+            let sub = qsTr("Off");
+            if (!hasHw)
+                sub = qsTr("No hardware");
+            else if (ethConn)
+                sub = (Nmcli.activeEthernet.connection && Nmcli.activeEthernet.connection.length > 0)
+                    ? Nmcli.activeEthernet.connection
+                    : qsTr("Ethernet");
+            else if (Nmcli.wifiEnabled)
+                sub = (Nmcli.active && Nmcli.active.ssid) ? Nmcli.active.ssid : qsTr("On");
+            return {
+                title: qsTr("Internet"),
+                subtitle: sub,
+                icon: ethConn ? "settings_ethernet" : "wifi",
+                active: active,
+                disabled: !hasHw,
+                deviceConnected: false,
+                wifiStrength: (typeof Nmcli !== "undefined" && Nmcli.active) ? (Nmcli.active.strength / 100.0) : 1.0,
+                expansionKey: "network"
+            };
+        }
+        case "bluetooth": {
+            const adapter = Bluetooth.defaultAdapter;
+            const enabled = Boolean(adapter && adapter.enabled);
+            const devs = (enabled && Bluetooth.devices && Bluetooth.devices.values) ? [...Bluetooth.devices.values] : [];
+            const connected = devs.filter(d => d.connected);
+            let sub = enabled ? qsTr("On") : qsTr("Off");
+            if (connected.length === 1) {
+                const d = connected[0];
+                sub = d.name || d.address || (d.batteryAvailable ? `${Math.round(d.battery * 100)}%` : qsTr("Connected"));
+            } else if (connected.length > 1) {
+                sub = qsTr("%1 connected").arg(connected.length);
+            }
+            return {
+                title: qsTr("Bluetooth"),
+                subtitle: sub,
+                icon: "bluetooth",
+                active: enabled,
+                disabled: false,
+                deviceConnected: connected.length > 0,
+                wifiStrength: 1.0,
+                expansionKey: "bluetooth"
+            };
+        }
+        case "dnd": {
+            const soundsEnabled = (GlobalConfig.services && GlobalConfig.services.uiSounds && GlobalConfig.services.uiSounds.enabled !== undefined)
+                ? GlobalConfig.services.uiSounds.enabled
+                : true;
+            const soundVol = (GlobalConfig.services && GlobalConfig.services.uiSounds && typeof GlobalConfig.services.uiSounds.volume === "number")
+                ? GlobalConfig.services.uiSounds.volume
+                : 0.8;
+            const silent = !soundsEnabled || soundVol <= 0.001;
+            return {
+                title: qsTr("Silent"),
+                subtitle: silent ? qsTr("On") : qsTr("Off"),
+                icon: silent ? "notifications_off" : "notifications",
+                active: silent,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        }
+        case "doNotDisturb":
+            return {
+                title: qsTr("Do Not Disturb"),
+                subtitle: Notifs.dnd ? qsTr("On") : qsTr("Off"),
+                icon: Notifs.dnd ? "do_not_disturb_on" : "do_not_disturb_off",
+                active: Boolean(Notifs.dnd),
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "recorder": {
+            const active = Recorder.running || Recorder.selecting;
+            let sub = qsTr("Ready");
+            if (Recorder.selecting) {
+                sub = qsTr("Selecting area");
+            } else if (Recorder.running) {
+                const elapsed = Math.floor(Recorder.elapsed || 0);
+                const mins = Math.floor(elapsed / 60);
+                const secs = (elapsed % 60).toString().padStart(2, "0");
+                sub = Recorder.paused ? qsTr("Paused • %1:%2").arg(mins).arg(secs) : qsTr("Rec • %1:%2").arg(mins).arg(secs);
+            }
+            return {
+                title: qsTr("Recorder"),
+                subtitle: sub,
+                icon: active ? "stop_circle" : "screen_record",
+                active: active,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: "recorder"
+            };
+        }
+        case "nightLight":
+            return {
+                title: qsTr("Night Light"),
+                subtitle: NightLight.enabled ? `${NightLight.temperature}K` : qsTr("Off"),
+                icon: NightLight.enabled ? "nightlight" : "bedtime",
+                active: Boolean(NightLight.enabled),
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "mic":
+            return {
+                title: qsTr("Microphone"),
+                subtitle: !Audio.sourceMuted ? qsTr("Active") : qsTr("Muted"),
+                icon: !Audio.sourceMuted ? "mic" : "mic_off",
+                active: !Audio.sourceMuted,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "gameMode":
+            return {
+                title: qsTr("Game Mode"),
+                subtitle: GameMode.enabled ? qsTr("Active") : qsTr("Off"),
+                icon: "gamepad",
+                active: Boolean(GameMode.enabled),
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "idleInhibit":
+            return {
+                title: qsTr("Keep Awake"),
+                subtitle: IdleInhibitor.enabled ? qsTr("Awake") : qsTr("Off"),
+                icon: "coffee",
+                active: Boolean(IdleInhibitor.enabled),
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "powerProfile": {
+            const p = PowerProfiles.profile;
+            const pLabel = p === PowerProfile.PowerSaver
+                ? qsTr("Power Saver")
+                : (p === PowerProfile.Performance ? qsTr("Performance") : qsTr("Balanced"));
+            const pIcon = p === PowerProfile.PowerSaver
+                ? "energy_savings_leaf"
+                : (p === PowerProfile.Performance ? "rocket_launch" : "balance");
+            return {
+                title: qsTr("Power"),
+                subtitle: pLabel,
+                icon: pIcon,
+                active: p !== PowerProfile.Balanced,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: "powerprofile"
+            };
+        }
+        case "displayProjection": {
+            const mode = DisplayProjection.activeProjection;
+            const labelMap = {
+                "primary": qsTr("PC screen"),
+                "secondary": qsTr("Second screen"),
+                "mirror": qsTr("Duplicate")
+            };
+            const iconMap = {
+                "primary": "laptop",
+                "secondary": "tv",
+                "mirror": "sync"
+            };
+            return {
+                title: qsTr("Displays"),
+                subtitle: labelMap[mode] || qsTr("Extend"),
+                icon: iconMap[mode] || "splitscreen",
+                active: mode !== "expand",
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: "displayprojection"
+            };
+        }
+        case "warp":
+            return {
+                title: qsTr("1.1.1.1"),
+                subtitle: root.warpConnecting ? qsTr("Connecting...") : (root.warpConnected ? qsTr("Connected") : qsTr("Off")),
+                icon: "vpn_lock",
+                active: root.warpConnected,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "vpn": {
+            const on = VPN.connected && VPN.status.state !== "needs-auth" && VPN.status.state !== "error";
+            return {
+                title: qsTr("VPN"),
+                subtitle: on ? qsTr("Connected") : qsTr("Off"),
+                icon: "vpn_key",
+                active: on,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        }
+        case "airplane":
+            return {
+                title: qsTr("Airplane"),
+                subtitle: root.airplaneEnabled ? qsTr("On") : qsTr("Off"),
+                icon: root.airplaneEnabled ? "airplanemode_active" : "airplanemode_inactive",
+                active: root.airplaneEnabled,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        case "osk":
+            return {
+                title: qsTr("Keyboard"),
+                subtitle: root.visibilities.osk ? qsTr("Visible") : qsTr("Off"),
+                icon: "keyboard",
+                active: Boolean(root.visibilities.osk),
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        default:
+            return {
+                title: tileId,
+                subtitle: "",
+                icon: "widgets",
+                active: false,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        }
+    }
+
+    function executeTileToggle(tileId) {
+        const before = resolveTileState(tileId);
+        let nextActive = !before.active;
+        switch (tileId) {
+        case "wifi":
+            if (Nmcli.hasWifiHw) Nmcli.toggleWifi();
+            else if (Nmcli.hasEthernetHw) Nmcli.toggleEthernet();
+            break;
+        case "bluetooth": {
+            const a = Bluetooth.defaultAdapter;
+            if (a) a.enabled = !a.enabled;
+            break;
+        }
+        case "dnd": {
+            if (GlobalConfig.services && GlobalConfig.services.uiSounds) {
+                const currentlySilent = !GlobalConfig.services.uiSounds.enabled
+                    || (typeof GlobalConfig.services.uiSounds.volume === "number" && GlobalConfig.services.uiSounds.volume <= 0.001);
+                if (currentlySilent) {
+                    GlobalConfig.services.uiSounds.enabled = true;
+                    if (typeof GlobalConfig.services.uiSounds.volume === "number" && GlobalConfig.services.uiSounds.volume <= 0.001)
+                        GlobalConfig.services.uiSounds.volume = 0.8;
+                    nextActive = false;
+                } else {
+                    GlobalConfig.services.uiSounds.enabled = false;
+                    nextActive = true;
+                }
+                GlobalConfig.save();
+            }
+            break;
+        }
+        case "doNotDisturb":
+            Notifs.dnd = !Notifs.dnd;
+            nextActive = Notifs.dnd;
+            break;
+        case "recorder":
+            if (Recorder.running || Recorder.selecting) Recorder.stop();
+            else {
+                const recArgs = ["-f", root.props.recordingFps || "60"];
+                if (root.props.recordingRegion)
+                    recArgs.push("-r");
+                if (root.props.recordingDeviceAudio)
+                    recArgs.push("-a");
+                if (root.props.recordingMicAudio)
+                    recArgs.push("-m");
+                const qKey = root.props.recordingQuality || "high";
+                const qMap = { low: "medium", medium: "high", high: "very_high", highest: "ultra" };
+                recArgs.push("-q", qMap[qKey] || "very_high");
+                if (qKey !== "highest" && root.props.recordingLastRes)
+                    recArgs.push("-w", root.props.recordingLastRes);
+                Recorder.start(recArgs);
+                root.visibilities.qspanel = false;
+            }
+            break;
+        case "nightLight":
+            NightLight.toggle();
+            break;
+        case "mic": {
+            const src = Audio.source;
+            if (src && src.ready && src.audio)
+                src.audio.muted = !src.audio.muted;
+            break;
+        }
+        case "gameMode":
+            GameMode.enabled = !GameMode.enabled;
+            break;
+        case "idleInhibit":
+            IdleInhibitor.enabled = !IdleInhibitor.enabled;
+            break;
+        case "powerProfile": {
+            const p = PowerProfiles.profile;
+            PowerProfiles.profile = p === PowerProfile.Balanced
+                ? PowerProfile.Performance
+                : (p === PowerProfile.Performance ? PowerProfile.PowerSaver : PowerProfile.Balanced);
+            break;
+        }
+        case "displayProjection": {
+            const modes = ["expand", "mirror", "primary", "secondary"];
+            const idx = modes.indexOf(DisplayProjection.activeProjection);
+            DisplayProjection.applyProjection(modes[(idx + 1) % modes.length]);
+            break;
+        }
+        case "warp": {
+            const target = !root.warpConnected;
+            root.warpConnected = target;
+            root.warpConnecting = target;
+            warpSyncGuardTimer.restart();
+            if (warpActionProc.running)
+                warpActionProc.running = false;
+            warpActionProc.command = ["/usr/bin/warp-cli", target ? "connect" : "disconnect"];
+            warpActionProc.running = true;
+            break;
+        }
+        case "vpn":
+            VPN.toggle();
+            break;
+        case "airplane":
+            toggleAirplaneMode();
+            break;
+        case "osk": {
+            const willOpen = !root.visibilities.osk;
+            root.visibilities.osk = willOpen;
+            if (willOpen)
+                root.visibilities.qspanel = false;
+            break;
+        }
+        }
+        return { label: before.title, nextActive: nextActive };
+    }
+
+    function openTileDialog(tileId, sourceItem) {
+        const info = resolveTileState(tileId);
+        if (!info.expansionKey || !sourceItem)
+            return;
+        const pos = sourceItem.mapToItem(null, 0, 0);
+        const localPos = root.contentRoot ? sourceItem.mapToItem(root.contentRoot, 0, 0) : Qt.point(pos.x, pos.y);
+        root.props.expansionSource = Qt.rect(pos.x, pos.y, sourceItem.width, sourceItem.height);
+        root.props.expansionLocalSource = Qt.point(localPos.x, localPos.y);
+        root.props.expansionSourceItem = sourceItem;
+        root.props.expansionActive = info.expansionKey;
+    }
+
+    function openSliderDialog(key, sourceItem) {
+        if (!sourceItem)
+            return;
+        const pos = sourceItem.mapToItem(null, 0, 0);
+        const localPos = root.contentRoot ? sourceItem.mapToItem(root.contentRoot, 0, 0) : Qt.point(pos.x, pos.y);
+        root.props.expansionSource = Qt.rect(pos.x, pos.y, sourceItem.width, sourceItem.height);
+        root.props.expansionLocalSource = Qt.point(localPos.x, localPos.y);
+        root.props.expansionSourceItem = sourceItem;
+        root.props.expansionActive = key;
+    }
+
+    // ── Bin-Packing 4-Column Reflow Calculator (Greedy 1x1 Backfill) ────────
+    readonly property int gridCols: 4
+    readonly property int maxRowsPerPage: 4
+    readonly property real cellGap: Tokens.spacing.small
+    readonly property real cellH: 62
+    readonly property real cellW: Math.max(58, (((gridPagerClip && gridPagerClip.width > 0) ? gridPagerClip.width : mainLayout.width) - cellGap * (gridCols - 1)) / gridCols)
+
+    function computePages(entries, cols, maxRows, cellW, cellH, gap) {
+        const result = [];
+        let pageItems = [];
+        let grid = [];
+
+        function ensureRow(r) {
+            while (grid.length <= r)
+                grid.push(new Array(cols).fill(false));
+        }
+
+        function findSlot(span) {
+            let r = 0;
+            while (maxRows <= 0 || r < maxRows) {
+                ensureRow(r);
+                for (let c = 0; c <= cols - span; c++) {
+                    let free = true;
+                    for (let k = 0; k < span; k++) {
+                        if (grid[r][c + k]) {
+                            free = false;
+                            break;
+                        }
+                    }
+                    if (free)
+                        return { row: r, col: c };
+                }
+                r++;
+            }
+            return null;
+        }
+
+        for (let i = 0; i < entries.length; i++) {
+            const t = entries[i];
+            const span = Math.min(cols, Math.max(1, t.colSpan || 1));
+            let slot = findSlot(span);
+            if (!slot) {
+                result.push({ items: pageItems, rows: Math.max(1, grid.length) });
+                pageItems = [];
+                grid = [];
+                slot = findSlot(span);
+            }
+            ensureRow(slot.row);
+            for (let k = 0; k < span; k++)
+                grid[slot.row][slot.col + k] = true;
+            pageItems.push({
+                id: t.id,
+                colSpan: span,
+                col: slot.col,
+                row: slot.row,
+                x: slot.col * (cellW + gap),
+                y: slot.row * (cellH + gap)
+            });
+        }
+        if (pageItems.length > 0)
+            result.push({ items: pageItems, rows: Math.max(1, grid.length) });
+        if (result.length === 0)
+            result.push({ items: [], rows: 1 });
+        return result;
+    }
+
+    readonly property real editCellW: Math.max(52, (((editCanvasHost && editCanvasHost.width > 0) ? editCanvasHost.width : (mainLayout.width - Tokens.padding.normal * 2)) - cellGap * (gridCols - 1)) / gridCols)
+    readonly property var pages: computePages(root.activeTileEntries, root.gridCols, root.maxRowsPerPage, root.cellW, root.cellH, root.cellGap)
+    readonly property var editPages: computePages(root.activeTileEntries, root.gridCols, root.maxRowsPerPage, root.editCellW, root.cellH, root.cellGap)
+
+    function pageIndexFor(tileId) {
+        for (let p = 0; p < root.editPages.length; p++) {
+            const items = root.editPages[p].items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].id === tileId)
+                    return p;
+            }
+        }
+        return -1;
+    }
+
+    function editPosFor(tileId) {
+        const pg = root.editPages[Math.min(root.editPage, Math.max(0, root.editPages.length - 1))];
+        const items = pg ? pg.items : [];
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].id === tileId)
+                return items[i];
+        }
+        return null;
+    }
+    readonly property int maxPageRows: {
+        let m = 2;
+        for (let i = 0; i < pages.length; i++)
+            m = Math.max(m, pages[i].rows);
+        return Math.min(maxRowsPerPage, m);
+    }
+
+    onPagesChanged: {
+        if (currentPage >= pages.length)
+            currentPage = Math.max(0, pages.length - 1);
+    }
+    onEditPagesChanged: {
+        if (editPage >= editPages.length)
+            editPage = Math.max(0, editPages.length - 1);
+        if (editMode && selectedTileId) {
+            const targetPg = pageIndexFor(selectedTileId);
+            if (targetPg >= 0 && targetPg !== editPage)
+                editPage = targetPg;
+        }
+    }
+
+    // ── Brightness Monitor Lookup ───────────────────────────────────────────
+    readonly property var activeMonitor: {
+        const mon = Brightness.monitors && Brightness.monitors.length > 0 ? Brightness.getMonitor("active") : null;
+        return mon ? mon : (Brightness.monitors && Brightness.monitors.length > 0 ? Brightness.monitors[0] : null);
+    }
+    readonly property bool hasBrightnessSupport: {
+        if (!activeMonitor)
+            return false;
+        const b = activeMonitor.brightness;
+        return typeof b === "number" && !isNaN(b) && isFinite(b) && b >= 0;
+    }
+
+    // ── Root Card Shell (Clean M3 Tonal Surface, Zero Borders/Gradients) ───
+    Layout.fillWidth: true
+    implicitHeight: (root.editMode ? editView.implicitHeight : normalView.implicitHeight) + mainLayout.anchors.margins * 2
+    clip: true
+    radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
+    color: Colours.tileGlassStrong
+    border.width: 0
+    border.color: "transparent"
+
+    Behavior on implicitHeight {
+        enabled: root._layoutReady
+        Anim { type: Anim.DefaultSpatial }
+    }
+
+    Item {
+        id: mainLayout
+        anchors.fill: parent
+        anchors.margins: Tokens.padding.large
+
+        // ════════════════════════════════════════════════════════════════════
+        // NORMAL EXPRESSIVE QS VIEW
+        // ════════════════════════════════════════════════════════════════════
+        ColumnLayout {
+            id: normalView
+            anchors.left: parent.left
+            anchors.right: parent.right
+            spacing: Tokens.spacing.normal
+            opacity: root.editMode ? 0 : 1
+            visible: opacity > 0.01
+            enabled: !root.editMode
+
+            Behavior on opacity {
+                Anim { type: Anim.FastEffects }
+            }
+
+            // ── ZONE 2: Paginated 4-Col Reflow Tile Grid ────────────────────
+            Item {
+                id: gridPagerClip
+                opacity: root.tilesInEdit ? 0 : 1
+
+                Behavior on opacity {
+                    Anim { type: Anim.FastEffects }
+                }
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.maxPageRows * root.cellH + Math.max(0, root.maxPageRows - 1) * root.cellGap
+                clip: true
+
+                Timer {
+                    id: gridWheelCooldown
+                    interval: 180
+                    repeat: false
+                }
+
+                WheelHandler {
+                    enabled: !root.editMode && root.pages.length > 1
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        if (gridWheelCooldown.running)
+                            return;
+                        const d = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y)
+                            ? event.angleDelta.x
+                            : event.angleDelta.y;
+                        if (d < -10 && root.currentPage < root.pages.length - 1) {
+                            root.currentPage++;
+                            gridWheelCooldown.restart();
+                            event.accepted = true;
+                        } else if (d > 10 && root.currentPage > 0) {
+                            root.currentPage--;
+                            gridWheelCooldown.restart();
+                            event.accepted = true;
+                        }
+                    }
+                }
+
+                ListView {
+                    id: gridPager
+                    anchors.fill: parent
+                    orientation: ListView.Horizontal
+                    snapMode: ListView.NoSnap
+                    highlightRangeMode: ListView.NoHighlightRange
+                    flickDeceleration: 5000
+                    maximumFlickVelocity: 2400
+                    boundsBehavior: Flickable.DragAndOvershootBounds
+                    boundsMovement: Flickable.FollowBoundsBehavior
+                    rebound: Transition {
+                        NumberAnimation {
+                            properties: "x"
+                            duration: Tokens.anim.durations.expressiveDefaultSpatial
+                            easing: Tokens.anim.expressiveDefaultSpatial
+                        }
+                    }
+                    clip: true
+                    interactive: root.pages.length > 1
+                    model: root.pages
+
+                    property int _dragStartPage: 0
+
+                    NumberAnimation {
+                        id: gridSnapAnim
+                        target: gridPager
+                        property: "contentX"
+                        duration: Tokens.anim.durations.expressiveDefaultSpatial
+                        easing: Tokens.anim.expressiveDefaultSpatial
+                    }
+
+                    function animateToPage(pg: int): void {
+                        if (width <= 0 || count <= 0)
+                            return;
+                        const clamped = Math.max(0, Math.min(count - 1, pg));
+                        gridSnapAnim.stop();
+                        gridSnapAnim.to = clamped * width;
+                        gridSnapAnim.restart();
+                    }
+
+                    function snapFromContent(): void {
+                        if (width <= 0 || count <= 0)
+                            return;
+                        const delta = contentX - (_dragStartPage * width);
+                        let target = _dragStartPage;
+                        if (delta > width * 0.18)
+                            target = Math.min(count - 1, _dragStartPage + 1);
+                        else if (delta < -width * 0.18)
+                            target = Math.max(0, _dragStartPage - 1);
+                        else
+                            target = Math.max(0, Math.min(count - 1, Math.round(contentX / width)));
+                        if (root.currentPage !== target)
+                            root.currentPage = target;
+                        else
+                            animateToPage(target);
+                    }
+
+                    onDragStarted: {
+                        gridSnapAnim.stop();
+                        _dragStartPage = root.currentPage;
+                    }
+                    onDraggingChanged: {
+                        if (!dragging && !flicking)
+                            snapFromContent();
+                    }
+                    onFlickingChanged: {
+                        if (!flicking && !dragging)
+                            snapFromContent();
+                    }
+                    onWidthChanged: {
+                        if (!dragging && !flicking && !gridSnapAnim.running && width > 0)
+                            contentX = root.currentPage * width;
+                    }
+
+                    Connections {
+                        target: root
+                        function onCurrentPageChanged(): void {
+                            if (!gridPager.dragging && !gridPager.flicking)
+                                gridPager.animateToPage(root.currentPage);
+                        }
+                    }
+
+                    delegate: Item {
+                        id: pageContainer
+                        required property var modelData
+                        width: gridPager.width
+                        height: gridPager.height
+
+                        readonly property real squeezePx: root.editMode ? 0 : 8
+                        property int pressedIndex: -1
+                        property int pressedRow: -1
+                        property int pressedColStart: -1
+                        property int pressedColEnd: -1
+                        property bool pressedHasLeft: false
+                        property bool pressedHasRight: false
+
+                        function setPressedTile(idx, item) {
+                            const items = pageContainer.modelData ? pageContainer.modelData.items : [];
+                            pressedIndex = idx;
+                            pressedRow = item.row;
+                            pressedColStart = item.col;
+                            pressedColEnd = item.col + item.colSpan - 1;
+                            pressedHasLeft = items.some(t => t.row === item.row && (t.col + t.colSpan) === item.col);
+                            pressedHasRight = items.some(t => t.row === item.row && t.col === (item.col + item.colSpan));
+                        }
+
+                        function clearPressedTile() {
+                            pressedIndex = -1;
+                            pressedRow = -1;
+                            pressedColStart = -1;
+                            pressedColEnd = -1;
+                            pressedHasLeft = false;
+                            pressedHasRight = false;
+                        }
+
+                        Connections {
+                            target: root
+                            function onEditModeChanged() { pageContainer.clearPressedTile(); }
+                            function onCurrentPageChanged() { pageContainer.clearPressedTile(); }
+                            function onIsPanelOpenChanged() { if (!root.isPanelOpen) pageContainer.clearPressedTile(); }
+                        }
+
+                        Repeater {
+                            model: modelData.items
+                            delegate: ExpressiveTile {
+                                id: gridTile
+                                required property int index
+                                required property var modelData
+                                readonly property var resolved: root.resolveTileState(modelData.id)
+
+                                tileId: modelData.id
+                                colSpan: modelData.colSpan
+                                cellW: root.cellW
+                                cellH: root.cellH
+                                gap: root.cellGap
+                                slotX: modelData.x
+                                slotY: modelData.y
+
+                                readonly property bool inSqueezeRow: !root.editMode
+                                    && pageContainer.pressedIndex !== -1
+                                    && modelData.row === pageContainer.pressedRow
+                                readonly property bool isPressedTile: inSqueezeRow && index === pageContainer.pressedIndex
+                                readonly property bool isLeftNeighbor: inSqueezeRow && (modelData.col + modelData.colSpan) === pageContainer.pressedColStart
+                                readonly property bool isRightNeighbor: inSqueezeRow && modelData.col === (pageContainer.pressedColEnd + 1)
+
+                                squeezeWTarget: {
+                                    if (isPressedTile)
+                                        return (pageContainer.pressedHasLeft ? pageContainer.squeezePx / 2 : 0)
+                                             + (pageContainer.pressedHasRight ? pageContainer.squeezePx / 2 : 0);
+                                    if (isLeftNeighbor || isRightNeighbor)
+                                        return -pageContainer.squeezePx / 2;
+                                    return 0;
+                                }
+                                squeezeXTarget: {
+                                    if (isPressedTile)
+                                        return pageContainer.pressedHasLeft ? -pageContainer.squeezePx / 2 : 0;
+                                    if (isRightNeighbor)
+                                        return pageContainer.squeezePx / 2;
+                                    return 0;
+                                }
+
+                                title: resolved.title
+                                subtitle: resolved.subtitle
+                                icon: resolved.icon
+                                active: resolved.active
+                                disabled: resolved.disabled
+                                deviceConnected: resolved.deviceConnected
+                                wifiStrength: resolved.wifiStrength
+                                splitTarget: {
+                                    const meta = root.catalogMeta(modelData.id);
+                                    return meta ? meta.splitTarget : false;
+                                }
+                                hasDialog: {
+                                    const meta = root.catalogMeta(modelData.id);
+                                    return meta ? meta.hasDialog : false;
+                                }
+                                isExpanding: root.hiddenTileId !== "" && root.hiddenTileId === modelData.id
+                                isPanelVisible: root.isPanelOpen
+
+                                onPressStateChanged: isPressed => {
+                                    if (isPressed)
+                                        pageContainer.setPressedTile(index, modelData);
+                                    else if (pageContainer.pressedIndex === index)
+                                        pageContainer.clearPressedTile();
+                                }
+                                onToggled: {
+                                    const res = root.executeTileToggle(modelData.id);
+                                    if (modelData.colSpan === 1)
+                                        root.flashCompactToast(res.label, res.nextActive);
+                                }
+                                onDetailRequested: root.openTileDialog(modelData.id, gridTile)
+                                onTappedCompact: _labelText => {}
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── ZONE 3: Meta Strip (Page Dots) ─────────────────────────────
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.pages.length > 1
+                spacing: Tokens.spacing.small
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                // Morphing Page Indicator Dots
+                Row {
+                    spacing: 6
+                    Layout.alignment: Qt.AlignVCenter
+
+                    Repeater {
+                        model: root.pages.length
+                        delegate: StyledRect {
+                            required property int index
+                            readonly property bool isCurrent: root.currentPage === index
+                            width: isCurrent ? 18 : 6
+                            height: 6
+                            radius: 3
+                            color: isCurrent ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
+                            border.width: 0
+                            border.color: "transparent"
+
+                            Behavior on width {
+                                Anim { type: Anim.FastSpatial }
+                            }
+                            Behavior on color {
+                                CAnim {}
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -4
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.currentPage = index
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
+
+            // ── ZONE 4: Dual Expandable M3 Expressive Segmented Sliders ─────
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small
+
+                ExpressiveSliderRow {
+                    id: brightnessSliderRow
+                    visible: root.hasBrightnessSupport
+                    iconMode: "brightness"
+                    from: 0.0
+                    to: 1.0
+                    value: root.activeMonitor ? root.activeMonitor.brightness : 0.75
+                    buttonActive: Boolean(NightLight.enabled)
+                    buttonIcon: NightLight.enabled ? "nightlight" : "bedtime"
+                    buttonMode: "material"
+                    expandable: typeof NightLight !== "undefined" && NightLight !== null
+                    expanded: root.props.expansionActive === "brightness"
+                    isExpanding: root.expansionTileHidden && root.activeDialogTileId === "__slider_brightness__"
+                    onExpandToggled: root.openSliderDialog("brightness", brightnessSliderRow.trackPill)
+                    onMoved: newVal => {
+                        if (root.activeMonitor)
+                            root.activeMonitor.setBrightness(newVal);
+                    }
+                    onToggleClicked: NightLight.toggle()
+                }
+
+                ExpressiveSliderRow {
+                    id: audioSliderRow
+                    iconMode: "volume"
+                    from: 0.0
+                    to: 1.0
+                    sliderEnabled: Boolean(Audio.sink && Audio.sink.ready && Audio.sink.audio)
+                    value: Audio.volume
+                    buttonActive: !Audio.muted
+                    buttonMode: "volume"
+                    expandable: true
+                    expanded: root.props.expansionActive === "audio"
+                    isExpanding: root.expansionTileHidden && root.activeDialogTileId === "__slider_audio__"
+                    onExpandToggled: root.openSliderDialog("audio", audioSliderRow.trackPill)
+                    onMoved: newVal => Audio.setVolume(newVal)
+                    onToggleClicked: {
+                        if (Audio.sink && Audio.sink.ready && Audio.sink.audio)
+                            Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                    }
+                }
+            }
+
+            // ── ZONE 5: Footer Bar (Edit + Settings + Power Actions) ────────
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                IconButton {
+                    type: IconButton.Tonal
+                    icon: "edit"
+                    onClicked: {
+                        root.selectedTileId = "";
+                        root.editPage = Math.max(0, Math.min(root.editPages.length - 1, root.currentPage));
+                        root.editMode = true;
+                    }
+                }
+
+                IconButton {
+                    type: IconButton.Tonal
+                    icon: "settings"
+                    onClicked: {
+                        root.visibilities.qspanel = false;
+                        WindowFactory.create();
+                    }
+                }
+
+                IconButton {
+                    type: IconButton.Filled
+                    icon: "power_settings_new"
+                    onClicked: {
+                        root.visibilities.qspanel = false;
+                        root.visibilities.powermenu = !root.visibilities.powermenu;
+                    }
+                }
+            }
+        }
+
+        // ════════════════════════════════════════════════════════════════════
+        // SHARED TILE MORPH LAYER (enter/exit transition between grid & edit)
+        // ════════════════════════════════════════════════════════════════════
+        Item {
+            id: tileLayer
+            anchors.fill: parent
+            z: 5
+            opacity: (root.tilesInEdit && !root.editSettled) ? 1 : 0
+            visible: root.tilesInEdit && !root.editSettled
+            enabled: false
+
+            Repeater {
+                model: root.tileCatalog
+                delegate: ExpressiveTile {
+                    id: morphTile
+                    required property var modelData
+                    readonly property var pos: root.editPosFor(modelData.id)
+                    readonly property var resolved: root.resolveTileState(modelData.id)
+                    readonly property var nGeom: root.normalGeom(modelData.id)
+                    readonly property bool useNormal: root.morphToNormal && nGeom !== null
+
+                    visible: pos !== null && !(root.morphToNormal && nGeom === null)
+                    enabled: false
+                    snapPos: root.morphSnap
+                    tileId: modelData.id
+                    colSpan: pos ? pos.colSpan : modelData.defaultSpan
+                    cellW: root.editCellW
+                    cellH: root.cellH
+                    gap: root.cellGap
+                    slotX: useNormal ? nGeom.x : (pos ? root.editOriginX + pos.x : 0)
+                    slotY: useNormal ? nGeom.y : (pos ? root.editOriginY + pos.y : 0)
+                    morphWidth: useNormal ? nGeom.w : -1
+
+                    title: resolved.title
+                    subtitle: colSpan === 2 ? qsTr("2×1 tile") : qsTr("1×1 tile")
+                    icon: resolved.icon
+                    active: resolved.active
+                    editMode: !root.morphToNormal
+                    selected: root.editMode && root.selectedTileId === modelData.id
+                }
+            }
+        }
+
+        // ════════════════════════════════════════════════════════════════════
+        // EDIT MODE VIEW (Live Grid Reflow + Handle Resize + Available Tray)
+        // ════════════════════════════════════════════════════════════════════
+        ColumnLayout {
+            id: editView
+            anchors.left: parent.left
+            anchors.right: parent.right
+            spacing: Tokens.spacing.normal
+            opacity: root.editMode ? 1 : 0
+            visible: opacity > 0.01
+            enabled: root.editMode
+
+            Behavior on opacity {
+                Anim { type: Anim.FastEffects }
+            }
+
+            // ── Edit Mode Action Bar ────────────────────────────────────────
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small - 2
+
+                IconButton {
+                    type: IconButton.Text
+                    icon: "arrow_back"
+                    onClicked: {
+                        root.selectedTileId = "";
+                        root.editMode = false;
+                    }
+                }
+
+                StyledText {
+                    text: qsTr("Edit tiles")
+                    textPointSize: Tokens.font.size.normal + 1
+                    font.weight: Font.DemiBold
+                    color: Colours.palette.m3onSurface
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+
+                IconButton {
+                    type: IconButton.Text
+                    icon: "undo"
+                    disabled: root.undoStack.length === 0
+                    onClicked: root.undoTileEdit()
+                }
+
+                IconButton {
+                    type: IconButton.Text
+                    icon: "restart_alt"
+                    onClicked: root.resetTilesToDefault()
+                }
+
+                StyledRect {
+                    id: removeBtn
+                    readonly property bool canRemove: root.selectedTileId !== "" && root.activeTileEntries.length > 1
+                    visible: root.selectedTileId !== ""
+                    implicitWidth: removeRow.implicitWidth + Tokens.padding.normal * 2
+                    implicitHeight: 34
+                    radius: height / 2
+                    color: canRemove ? Colours.palette.m3errorContainer : root.inactiveTileColor
+                    border.width: 0
+                    border.color: "transparent"
+
+                    StateLayer {
+                        anchors.fill: parent
+                        radius: removeBtn.radius
+                        disabled: !removeBtn.canRemove
+                        color: Colours.palette.m3onErrorContainer
+                        onClicked: root.removeSelectedTile()
+                    }
+
+                    RowLayout {
+                        id: removeRow
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        MaterialIcon {
+                            text: "delete"
+                            iconPointSize: Tokens.font.size.small + 2
+                            color: removeBtn.canRemove ? Colours.palette.m3onErrorContainer : Qt.alpha(Colours.palette.m3onSurface, 0.38)
+                        }
+                        StyledText {
+                            text: qsTr("Remove")
+                            textPointSize: Tokens.font.size.small - 1
+                            font.weight: Font.DemiBold
+                            color: removeBtn.canRemove ? Colours.palette.m3onErrorContainer : Qt.alpha(Colours.palette.m3onSurface, 0.38)
+                        }
+                    }
+                }
+            }
+
+            // ── Outlined Active Grid Box (Strict 3-Row Paginated, Zero Overflow) ─
+            StyledRect {
+                id: editBoxFrame
+                Layout.fillWidth: true
+                readonly property real exactGridH: root.maxRowsPerPage * root.cellH + Math.max(0, root.maxRowsPerPage - 1) * root.cellGap
+                Layout.preferredHeight: exactGridH + Tokens.padding.normal * 2
+                radius: Tokens.rounding.large
+                color: Qt.alpha(Colours.palette.m3surfaceContainerLowest, 0.45)
+                border.width: 1.5
+                border.color: (root.selectedTileId !== "" || root.draggingTileId !== "") ? Colours.palette.m3primary : Colours.palette.m3outline
+                clip: true
+
+                Behavior on border.color {
+                    CAnim {}
+                }
+
+                Item {
+                    id: editCanvasHost
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.normal
+                    clip: true
+
+                    Timer {
+                        id: editWheelCooldown
+                        interval: 180
+                        repeat: false
+                    }
+
+                    WheelHandler {
+                        enabled: root.editSettled && root.editPages.length > 1 && root.draggingTileId === ""
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: event => {
+                            if (editWheelCooldown.running)
+                                return;
+                            const d = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y)
+                                ? event.angleDelta.x
+                                : event.angleDelta.y;
+                            if (d < -10 && root.editPage < root.editPages.length - 1) {
+                                root.editPage++;
+                                editWheelCooldown.restart();
+                                event.accepted = true;
+                            } else if (d > 10 && root.editPage > 0) {
+                                root.editPage--;
+                                editWheelCooldown.restart();
+                                event.accepted = true;
+                            }
+                        }
+                    }
+
+                    ListView {
+                        id: editPager
+                        anchors.fill: parent
+                        orientation: ListView.Horizontal
+                        snapMode: ListView.NoSnap
+                        highlightRangeMode: ListView.NoHighlightRange
+                        flickDeceleration: 5000
+                        maximumFlickVelocity: 2400
+                        boundsBehavior: Flickable.DragAndOvershootBounds
+                        boundsMovement: Flickable.FollowBoundsBehavior
+                        rebound: Transition {
+                            NumberAnimation {
+                                properties: "x"
+                                duration: Tokens.anim.durations.expressiveDefaultSpatial
+                                easing: Tokens.anim.expressiveDefaultSpatial
+                            }
+                        }
+                        clip: true
+                        visible: root.editSettled
+                        interactive: root.editPages.length > 1 && root.draggingTileId === ""
+                        model: root.editPages
+
+                        property int _dragStartPage: 0
+
+                        NumberAnimation {
+                            id: editSnapAnim
+                            target: editPager
+                            property: "contentX"
+                            duration: Tokens.anim.durations.expressiveDefaultSpatial
+                            easing: Tokens.anim.expressiveDefaultSpatial
+                        }
+
+                        function animateToPage(pg: int): void {
+                            if (width <= 0 || count <= 0)
+                                return;
+                            const clamped = Math.max(0, Math.min(count - 1, pg));
+                            editSnapAnim.stop();
+                            editSnapAnim.to = clamped * width;
+                            editSnapAnim.restart();
+                        }
+
+                        function snapFromContent(): void {
+                            if (width <= 0 || count <= 0)
+                                return;
+                            const delta = contentX - (_dragStartPage * width);
+                            let target = _dragStartPage;
+                            if (delta > width * 0.18)
+                                target = Math.min(count - 1, _dragStartPage + 1);
+                            else if (delta < -width * 0.18)
+                                target = Math.max(0, _dragStartPage - 1);
+                            else
+                                target = Math.max(0, Math.min(count - 1, Math.round(contentX / width)));
+                            if (root.editPage !== target)
+                                root.editPage = target;
+                            else
+                                animateToPage(target);
+                        }
+
+                        onDragStarted: {
+                            editSnapAnim.stop();
+                            _dragStartPage = root.editPage;
+                        }
+                        onDraggingChanged: {
+                            if (!dragging && !flicking)
+                                snapFromContent();
+                        }
+                        onFlickingChanged: {
+                            if (!flicking && !dragging)
+                                snapFromContent();
+                        }
+                        onWidthChanged: {
+                            if (!dragging && !flicking && !editSnapAnim.running && width > 0)
+                                contentX = root.editPage * width;
+                        }
+                        onVisibleChanged: {
+                            if (visible && width > 0) {
+                                editSnapAnim.stop();
+                                contentX = root.editPage * width;
+                            }
+                        }
+
+                        Connections {
+                            target: root
+                            function onEditPageChanged(): void {
+                                if (editPager.visible && !editPager.dragging && !editPager.flicking)
+                                    editPager.animateToPage(root.editPage);
+                            }
+                        }
+
+                        delegate: Item {
+                            id: editPageContainer
+                            required property var modelData
+                            width: editPager.width
+                            height: editPager.height
+
+                            Repeater {
+                                model: modelData.items
+                                delegate: ExpressiveTile {
+                                    required property var modelData
+                                    readonly property var resolved: root.resolveTileState(modelData.id)
+
+                                    tileId: modelData.id
+                                    colSpan: modelData.colSpan
+                                    cellW: root.editCellW
+                                    cellH: root.cellH
+                                    gap: root.cellGap
+                                    slotX: modelData.x
+                                    slotY: modelData.y
+
+                                    title: resolved.title
+                                    subtitle: colSpan === 2 ? qsTr("2×1 tile") : qsTr("1×1 tile")
+                                    icon: resolved.icon
+                                    active: resolved.active
+                                    editMode: true
+                                    selected: root.selectedTileId === modelData.id
+
+                                    onSelectRequested: {
+                                        root.selectedTileId = (root.selectedTileId === modelData.id) ? "" : modelData.id;
+                                    }
+                                    onRemoveRequested: {
+                                        root.removeTileById(modelData.id);
+                                    }
+                                    onColSpanCommitted: newSpan => {
+                                        root.commitTileSpan(modelData.id, newSpan);
+                                    }
+                                    onDragReorderStarted: {
+                                        root.beginTileDrag(modelData.id);
+                                    }
+                                    onDragReorderMoved: (centerX, centerY) => {
+                                        root.reorderDraggedTile(modelData.id, centerX, centerY, root.editCellW, root.cellH, root.cellGap);
+                                    }
+                                    onDragReorderEnded: {
+                                        root.endTileDrag();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Helper Hint & Edit Page Navigation Strip (< 1 / 2 >) ───────
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small - 2
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: qsTr("Drag to move • Tap to resize")
+                    textPointSize: Tokens.font.size.smaller
+                    color: Colours.palette.m3onSurfaceVariant
+                    elide: Text.ElideRight
+                }
+
+                IconButton {
+                    type: IconButton.Text
+                    icon: "chevron_left"
+                    disabled: root.editPage <= 0
+                    onClicked: root.editPage = Math.max(0, root.editPage - 1)
+                }
+
+                StyledText {
+                    text: `${Math.min(root.editPage + 1, root.editPages.length)} / ${root.editPages.length}`
+                    textPointSize: Tokens.font.size.smaller
+                    font.family: Tokens.font.family.mono
+                    color: Colours.palette.m3onSurfaceVariant
+                }
+
+                IconButton {
+                    type: IconButton.Text
+                    icon: "chevron_right"
+                    disabled: root.editPage >= root.editPages.length - 1
+                    onClicked: root.editPage = Math.min(root.editPages.length - 1, root.editPage + 1)
+                }
+            }
+
+            Flickable {
+                id: trayFlick
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(340, trayCol.implicitHeight)
+                contentWidth: width
+                contentHeight: trayCol.implicitHeight
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+
+                ColumnLayout {
+                    id: trayCol
+                    width: trayFlick.width
+                    spacing: Tokens.spacing.small
+
+                    Repeater {
+                        model: root.categoryGroups
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.small - 2
+
+                            StyledText {
+                                text: modelData.name
+                                textPointSize: Tokens.font.size.small - 1
+                                font.weight: Font.DemiBold
+                                color: Colours.palette.m3primary
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: Tokens.spacing.small
+                                rowSpacing: Tokens.spacing.small - 2
+
+                                Repeater {
+                                    model: modelData.ids
+                                    delegate: Item {
+                                        required property string modelData
+                                        readonly property bool alreadyAdded: root.isTileActive(modelData)
+                                        readonly property var info: root.resolveTileState(modelData)
+
+                                        Layout.fillWidth: true
+                                        implicitHeight: 50
+                                        opacity: alreadyAdded ? 0.38 : 1.0
+
+                                        StyledRect {
+                                            anchors.fill: parent
+                                            radius: Tokens.rounding.normal
+                                            color: root.inactiveTileColor
+                                            border.width: 0
+                                            border.color: "transparent"
+
+                                            StateLayer {
+                                                anchors.fill: parent
+                                                radius: parent.radius
+                                                disabled: alreadyAdded
+                                                preventStealing: false
+                                                color: Colours.palette.m3onSurface
+                                                onClicked: root.addTileById(modelData)
+                                            }
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: Tokens.padding.normal
+                                                anchors.rightMargin: Tokens.padding.normal
+                                                spacing: Tokens.spacing.small
+
+                                                MaterialIcon {
+                                                    text: info.icon
+                                                    iconPointSize: Tokens.font.size.normal + 1
+                                                    color: Colours.palette.m3onSurface
+                                                }
+
+                                                StyledText {
+                                                    Layout.fillWidth: true
+                                                    text: info.title
+                                                    textPointSize: Tokens.font.size.small
+                                                    font.weight: Font.Medium
+                                                    color: Colours.palette.m3onSurface
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                        }
+
+                                        // Circular '+' badge for tiles available to add
+                                        StyledRect {
+                                            visible: !alreadyAdded
+                                            anchors.top: parent.top
+                                            anchors.right: parent.right
+                                            anchors.topMargin: -4
+                                            anchors.rightMargin: -4
+                                            width: 20
+                                            height: 20
+                                            radius: 10
+                                            color: Colours.palette.m3primary
+                                            border.width: 0
+                                            border.color: "transparent"
+
+                                            MaterialIcon {
+                                                anchors.centerIn: parent
+                                                text: "add"
+                                                iconPointSize: 13
+                                                color: Colours.palette.m3onPrimary
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
