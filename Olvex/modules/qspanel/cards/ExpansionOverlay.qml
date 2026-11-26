@@ -174,8 +174,14 @@ Item {
     readonly property color inactiveWellColor: Colours.light
         ? Colours.palette.m3secondaryContainer
         : Colours.opaqueDarkContainer(4)
+    readonly property color rowCardColor: Colours.light
+        ? Colours.opaqueLightContainer(4)
+        : Colours.opaqueDarkContainer(3)
+    readonly property color activeRowCardColor: Colours.palette.m3primaryContainer
 
-    readonly property color targetDialogColor: Colours.palette.m3surfaceContainerHigh
+    readonly property color targetDialogColor: Colours.light
+        ? Colours.palette.m3surfaceContainerHigh
+        : Colours.palette.m3surfaceContainer
     readonly property color liveSourceColor: {
         if (root.capturedIsSplit || root.capturedIsPowerSlider || root.capturedIsSlider)
             return root.inactiveTileColor;
@@ -325,18 +331,25 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        enabled: root.active
+        anchors.margins: -Tokens.padding.large
+        enabled: root.active || root.isMorphing
+        acceptedButtons: Qt.AllButtons
         hoverEnabled: true
+        preventStealing: true
         propagateComposedEvents: false
 
         onPressed: mouse => {
             mouse.accepted = true;
         }
 
+        onWheel: wheel => {
+            wheel.accepted = true;
+        }
+
         onClicked: mouse => {
             mouse.accepted = true;
             root.dismissWifiPassword();
-            const cardRect = card.mapToItem(root, 0, 0, card.width, card.height);
+            const cardRect = card.mapToItem(this, 0, 0, card.width, card.height);
             if (mouse.x < cardRect.x || mouse.x > cardRect.x + cardRect.width
                 || mouse.y < cardRect.y || mouse.y > cardRect.y + cardRect.height) {
                 root.props.expansionActive = "";
@@ -365,7 +378,19 @@ Item {
         MouseArea {
             anchors.fill: parent
             z: -1
-            onClicked: root.dismissWifiPassword()
+            acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            preventStealing: true
+            onPressed: mouse => {
+                mouse.accepted = true;
+            }
+            onWheel: wheel => {
+                wheel.accepted = true;
+            }
+            onClicked: mouse => {
+                mouse.accepted = true;
+                root.dismissWifiPassword();
+            }
         }
 
         // ── Layer A: Outgoing Tile Ghost (Fixed source dimensions, 0..35% fade) ──
@@ -835,7 +860,7 @@ Item {
                 Layout.fillWidth: true
                 implicitHeight: brightSheetCol.implicitHeight + 32
                 radius: 20
-                color: Colours.palette.m3surfaceContainerHigh
+                color: root.rowCardColor
                 border.width: 0
                 border.color: "transparent"
 
@@ -1038,7 +1063,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: audioHubInner.implicitHeight + 32
                     radius: 20
-                    color: Colours.palette.m3surfaceContainerHigh
+                    color: root.rowCardColor
                     border.width: 0
                     border.color: "transparent"
                     visible: Config.bar.quickOrb.showMediaVolume || Config.bar.quickOrb.showUiSounds || Config.bar.quickOrb.showMicrophone
@@ -1345,7 +1370,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: devSwitchCol.implicitHeight + Tokens.padding.normal * 2
                     radius: Tokens.rounding.large
-                    color: root.inactiveTileColor
+                    color: root.rowCardColor
                     border.width: 0
                     border.color: "transparent"
                     visible: Config.bar.quickOrb.showDeviceSwitchers && ((Audio.sinks && Audio.sinks.length > 1) || (Audio.sources && Audio.sources.length > 1))
@@ -1501,7 +1526,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: appVolCol.implicitHeight + 32
                     radius: 20
-                    color: Colours.palette.m3surfaceContainerHigh
+                    color: root.rowCardColor
                     border.width: 0
                     border.color: "transparent"
                     visible: Audio.streams && Audio.streams.length > 0
@@ -1704,8 +1729,8 @@ Item {
     component PowerProfileItem: StyledRect {
         id: itemRoot
         Layout.fillWidth: true
-        Layout.preferredHeight: 64
-        radius: Tokens.rounding.large
+        Layout.preferredHeight: 60
+        radius: Tokens.rounding.normal
 
         required property int profile
         required property string icon
@@ -1714,9 +1739,11 @@ Item {
 
         readonly property bool isActive: PowerProfiles.profile === profile
 
-        color: isActive ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 2) : (Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh)
+        color: isActive ? root.activeRowCardColor : root.rowCardColor
         border.width: 0
         border.color: "transparent"
+
+        Behavior on color { CAnim {} }
 
         RowLayout {
             anchors.fill: parent
@@ -1724,11 +1751,19 @@ Item {
             anchors.rightMargin: Tokens.padding.normal
             spacing: Tokens.spacing.normal
 
-            MaterialIcon {
-                text: itemRoot.icon
-                color: itemRoot.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                iconPointSize: Tokens.font.size.large
-                Layout.alignment: Qt.AlignVCenter
+            StyledRect {
+                implicitWidth: 38
+                implicitHeight: 38
+                radius: Tokens.rounding.small
+                color: itemRoot.isActive ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.08)
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: itemRoot.icon
+                    fill: itemRoot.isActive ? 1 : 0
+                    color: itemRoot.isActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                    iconPointSize: Tokens.font.size.normal + 2
+                }
             }
 
             ColumnLayout {
@@ -1738,32 +1773,35 @@ Item {
 
                 StyledText {
                     text: itemRoot.title
-                    font.weight: itemRoot.isActive ? Font.DemiBold : Font.Medium
-                    color: itemRoot.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                    textPointSize: Tokens.font.size.normal
+                    font.weight: Font.DemiBold
+                    color: itemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    textPointSize: Tokens.font.size.small
                     Layout.fillWidth: true
                 }
 
-                MarqueeText {
+                StyledText {
                     Layout.fillWidth: true
                     text: itemRoot.description
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: itemRoot.isActive ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.82) : Colours.palette.m3onSurfaceVariant
                     textPointSize: Tokens.font.size.smaller - 1
+                    elide: Text.ElideRight
                 }
             }
 
             MaterialIcon {
                 visible: itemRoot.isActive
                 text: "check_circle"
+                fill: 1
                 color: Colours.palette.m3primary
-                iconPointSize: Tokens.font.size.normal
+                iconPointSize: Tokens.font.size.normal + 2
                 Layout.alignment: Qt.AlignVCenter
             }
         }
 
         StateLayer {
             anchors.fill: parent
-            color: itemRoot.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurface
+            radius: parent.radius
+            color: itemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
             onClicked: PowerProfiles.profile = itemRoot.profile
         }
     }
@@ -1807,8 +1845,8 @@ Item {
     component DisplayProjectionItem: StyledRect {
         id: projItemRoot
         Layout.fillWidth: true
-        Layout.preferredHeight: 64
-        radius: Tokens.rounding.large
+        Layout.preferredHeight: 60
+        radius: Tokens.rounding.normal
 
         required property string mode
         required property string icon
@@ -1817,7 +1855,7 @@ Item {
 
         readonly property bool isActive: DisplayProjection.activeProjection === mode
 
-        color: isActive ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 2) : (Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh)
+        color: isActive ? root.activeRowCardColor : root.rowCardColor
         border.width: 0
         border.color: "transparent"
 
@@ -1837,11 +1875,19 @@ Item {
             anchors.rightMargin: Tokens.padding.normal
             spacing: Tokens.spacing.normal
 
-            MaterialIcon {
-                text: projItemRoot.icon
-                color: projItemRoot.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                iconPointSize: Tokens.font.size.large
-                Layout.alignment: Qt.AlignVCenter
+            StyledRect {
+                implicitWidth: 38
+                implicitHeight: 38
+                radius: Tokens.rounding.small
+                color: projItemRoot.isActive ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.08)
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: projItemRoot.icon
+                    fill: projItemRoot.isActive ? 1 : 0
+                    color: projItemRoot.isActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                    iconPointSize: Tokens.font.size.normal + 2
+                }
             }
 
             ColumnLayout {
@@ -1851,25 +1897,27 @@ Item {
 
                 StyledText {
                     text: projItemRoot.title
-                    font.weight: projItemRoot.isActive ? Font.DemiBold : Font.Medium
-                    color: projItemRoot.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                    textPointSize: Tokens.font.size.normal
+                    font.weight: Font.DemiBold
+                    color: projItemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                    textPointSize: Tokens.font.size.small
                     Layout.fillWidth: true
                 }
 
-                MarqueeText {
+                StyledText {
                     Layout.fillWidth: true
                     text: projItemRoot.description
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: projItemRoot.isActive ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.82) : Colours.palette.m3onSurfaceVariant
                     textPointSize: Tokens.font.size.smaller - 1
+                    elide: Text.ElideRight
                 }
             }
 
             MaterialIcon {
                 visible: projItemRoot.isActive
                 text: "check_circle"
+                fill: 1
                 color: Colours.palette.m3primary
-                iconPointSize: Tokens.font.size.normal
+                iconPointSize: Tokens.font.size.normal + 2
                 Layout.alignment: Qt.AlignVCenter
             }
         }
@@ -1877,7 +1925,8 @@ Item {
         StateLayer {
             id: projMa
             anchors.fill: parent
-            color: projItemRoot.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurface
+            radius: parent.radius
+            color: projItemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
             preventStealing: false
             onClicked: DisplayProjection.applyProjection(projItemRoot.mode)
         }

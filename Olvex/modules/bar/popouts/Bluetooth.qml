@@ -34,7 +34,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: offBtCol.implicitHeight + Tokens.padding.large * 2
         radius: Tokens.rounding.large
-        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
         ColumnLayout {
             id: offBtCol
@@ -122,7 +122,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: 64
                     radius: Tokens.rounding.normal
-                    color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+                    color: Colours.palette.m3primaryContainer
 
                     readonly property bool loading: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
@@ -292,7 +292,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: 52
                         radius: Tokens.rounding.normal
-                        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+                        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
                         readonly property bool loading: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
@@ -419,7 +419,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: 52
                         radius: Tokens.rounding.normal
-                        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+                        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
                         readonly property bool loading: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
@@ -551,7 +551,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 46
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
         RowLayout {
             anchors.fill: parent

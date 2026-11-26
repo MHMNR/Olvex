@@ -18,8 +18,8 @@ Item {
 
     readonly property Sidebar.Props sidebarProps: Sidebar.Props {}
 
-    implicitWidth: layout.implicitWidth
-    implicitHeight: layout.implicitHeight
+    implicitWidth: Tokens.sizes.qspanel.width
+    implicitHeight: (qsCard.editMode ? 48 : 110) + Tokens.spacing.normal + qsCard.implicitHeight
 
     readonly property bool needsKeyboard: expansionOverlay.needsKeyboard
 
@@ -27,25 +27,24 @@ Item {
         id: contentContainer
         anchors.fill: parent
 
-        ColumnLayout {
+        Item {
             id: layout
 
             anchors.fill: parent
-            spacing: Tokens.spacing.normal
+            readonly property bool togglesOnTop: Boolean(Config.qspanel && Config.qspanel.togglesPosition === "top")
+            readonly property real gap: Tokens.spacing.normal
+            readonly property real minNotifH: qsCard.editMode ? 48 : 110
 
-            // Notification tile grows to fill free space above Expressive QS Card
+            // Notification tile grows to fill free space above/below Expressive QS Card
             StyledRect {
                 id: notifWrapper
 
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: qsCard.editMode ? 48 : 110
+                x: 0
+                y: layout.togglesOnTop ? (qsCard.height + layout.gap) : 0
+                width: layout.width
+                height: Math.max(layout.minNotifH, layout.height - qsCard.height - layout.gap)
                 visible: true
                 clip: true
-
-                Behavior on Layout.minimumHeight {
-                    Anim { type: Anim.DefaultSpatial }
-                }
 
                 color: Colours.tileSurface
                 radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
@@ -66,8 +65,10 @@ Item {
 
             ExpressiveQsCard {
                 id: qsCard
-                Layout.fillWidth: true
-                Layout.fillHeight: false
+                x: 0
+                y: layout.togglesOnTop ? 0 : (layout.height - height)
+                width: layout.width
+                height: implicitHeight
                 props: root.props
                 visibilities: root.visibilities
                 popouts: root.popouts

@@ -10,6 +10,7 @@ SettingsMasterList {
 
     sections: [
         { id: "dashboard", label: qsTr("Dashboard"), icon: "dashboard" },
-        { id: "launcher", label: qsTr("Launcher"), icon: "search" }
+        { id: "launcher", label: qsTr("Launcher"), icon: "search" },
+        { id: "qspanel", label: qsTr("Quick Settings"), icon: "tune" }
     ]
 }

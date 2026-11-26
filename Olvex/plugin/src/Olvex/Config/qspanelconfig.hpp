@@ -55,6 +55,13 @@ class QspanelConfig : public ConfigObject {
     CONFIG_PROPERTY(int, maxToasts, 8)
     // Drag distance from top-right corner to open QS utilities panel
     CONFIG_PROPERTY(int, dragThreshold, 40)
+    CONFIG_PROPERTY(int, gridCols, 4)
+    CONFIG_PROPERTY(int, gridRows, 4)
+    CONFIG_PROPERTY(bool, showSliders, true)
+    CONFIG_PROPERTY(bool, showBrightnessSlider, true)
+    CONFIG_PROPERTY(bool, showVolumeSlider, true)
+    CONFIG_PROPERTY(QString, sliderPosition, u"bottom"_s)
+    CONFIG_PROPERTY(QString, togglesPosition, u"bottom"_s)
     CONFIG_GLOBAL_PROPERTY(bool, keepAwake, true)
     CONFIG_SUBOBJECT(UtilitiesToasts, toasts)
     CONFIG_SUBOBJECT(UtilitiesVpn, vpn)

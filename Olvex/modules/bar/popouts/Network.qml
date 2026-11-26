@@ -79,7 +79,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 56
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
         RowLayout {
             anchors.fill: parent
@@ -158,7 +158,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 56
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
         RowLayout {
             anchors.fill: parent
@@ -214,7 +214,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 56
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
         RowLayout {
             anchors.fill: parent
@@ -371,49 +371,6 @@ ColumnLayout {
                 width: wifiScroll.width
                 implicitHeight: wifiContent.implicitHeight
 
-                property Item hoveredItem: null
-
-                Timer {
-                    id: clearWifiHoverTimer
-                    interval: 75
-                    onTriggered: wifiScrollContent.hoveredItem = null
-                }
-
-                // Sliding hover highlight marker
-                StyledRect {
-                    id: wifiPopoutHoverHighlight
-                    z: 0
-                    visible: opacity > 0.001
-                    opacity: (wifiScrollContent.hoveredItem !== null && !wifiScrollContent.hoveredItem.isActive && !wifiScrollContent.hoveredItem.isEditing) ? 0.08 : 0
-                    color: Colours.palette.m3onSurface
-                    radius: Tokens.rounding.normal
-
-                    x: wifiScrollContent.hoveredItem ? wifiScrollContent.hoveredItem.mapToItem(wifiScrollContent, 0, 0).x : x
-                    y: wifiScrollContent.hoveredItem ? wifiScrollContent.hoveredItem.mapToItem(wifiScrollContent, 0, 0).y : y
-                    width: wifiScrollContent.hoveredItem ? wifiScrollContent.hoveredItem.width : width
-                    height: wifiScrollContent.hoveredItem ? wifiScrollContent.hoveredItem.height : height
-
-                    Behavior on x {
-                        enabled: wifiPopoutHoverHighlight.opacity > 0
-                        SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
-                    }
-                    Behavior on y {
-                        enabled: wifiPopoutHoverHighlight.opacity > 0
-                        SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
-                    }
-                    Behavior on width {
-                        enabled: wifiPopoutHoverHighlight.opacity > 0
-                        SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
-                    }
-                    Behavior on height {
-                        enabled: wifiPopoutHoverHighlight.opacity > 0
-                        SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
-                    }
-                    Behavior on opacity {
-                        NumberAnimation { duration: 150 }
-                    }
-                }
-
                 ColumnLayout {
                     id: wifiContent
                     anchors.fill: parent
@@ -506,9 +463,9 @@ ColumnLayout {
                         implicitHeight: networkItem.isEditing ? 108 : 56
                         radius: Tokens.rounding.normal
                         color: {
-                            if (networkItem.isEditing) return Colours.light ? Colours.tintContainer(Colours.containerAtLevel(3), 0.18) : Colours.opaqueDarkContainer(3);
-                            if (networkItem.isActive) return Colours.layer(Colours.palette.m3surfaceContainerHigh, 2);
-                            return Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh;
+                            if (networkItem.isEditing) return Colours.light ? Qt.tint(Colours.opaqueLightContainer(4), Qt.alpha(Colours.palette.m3primary, 0.08)) : Colours.opaqueDarkContainer(4);
+                            if (networkItem.isActive) return Colours.palette.m3primaryContainer;
+                            return Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3);
                         }
                         border.width: 0
                         border.color: "transparent"
@@ -906,17 +863,9 @@ ColumnLayout {
                         StateLayer {
                             anchors.fill: parent
                             color: networkItem.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-                            showHoverBackground: false
                             preventStealing: false
                             interactive: !networkItem.isConnecting && !networkItem.isActive
                             disabled: networkItem.isConnecting || !Nmcli.wifiEnabled || networkItem.isActive
-                            onEntered: {
-                                clearWifiHoverTimer.stop();
-                                wifiScrollContent.hoveredItem = networkItem;
-                            }
-                            onExited: {
-                                clearWifiHoverTimer.restart();
-                            }
 
                             onClicked: {
                                 if (root.editingSsid !== "") {
@@ -978,7 +927,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 46
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.tintContainer(Colours.containerAtLevel(2), 0.14) : Colours.palette.m3surfaceContainerHigh
+        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
 
         RowLayout {
             anchors.fill: parent

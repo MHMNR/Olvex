@@ -42,6 +42,7 @@ Item {
                 switch(root.activeSection) {
                     case "launcher": return "PanelsLauncher.qml";
                     case "dashboard": return "PanelsDashboard.qml";
+                    case "qspanel": return "PanelsQsPanel.qml";
                     case "sidebar": return "PanelsSidebar.qml";
                     case "utilities": return "PanelsSidebar.qml";
                     case "session": return "PanelsSession.qml";

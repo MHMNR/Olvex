@@ -370,7 +370,9 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: 50
                 radius: Tokens.rounding.normal
-                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                color: root.embedded
+                    ? (Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3))
+                    : Colours.layer(Colours.palette.m3surfaceContainer, 2)
                 border.width: 0
                 border.color: "transparent"
 
@@ -406,7 +408,9 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: 50
                 radius: Tokens.rounding.normal
-                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                color: root.embedded
+                    ? (Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3))
+                    : Colours.layer(Colours.palette.m3surfaceContainer, 2)
                 border.width: 0
                 border.color: "transparent"
 
@@ -442,7 +446,9 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: 50
                 radius: Tokens.rounding.normal
-                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                color: root.embedded
+                    ? (Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3))
+                    : Colours.layer(Colours.palette.m3surfaceContainer, 2)
                 border.width: 0
                 border.color: "transparent"
 
@@ -483,7 +489,9 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: 50
                 radius: Tokens.rounding.normal
-                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                color: root.embedded
+                    ? (Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3))
+                    : Colours.layer(Colours.palette.m3surfaceContainer, 2)
                 border.width: 0
                 border.color: "transparent"
 
@@ -527,7 +535,9 @@ StyledRect {
             radius: Tokens.rounding.full
             color: showRecState.containsMouse
                 ? Colours.palette.m3secondaryContainer
-                : Colours.layer(Colours.palette.m3surfaceContainer, 2)
+                : (root.embedded
+                    ? (Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3))
+                    : Colours.layer(Colours.palette.m3surfaceContainer, 2))
             border.width: 0
             border.color: "transparent"
 

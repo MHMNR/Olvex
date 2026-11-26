@@ -99,6 +99,16 @@ StyledRect {
     property bool _layoutReady: false
     Component.onCompleted: Qt.callLater(() => root._layoutReady = true)
 
+    onEditModeChanged: {
+        if (!editMode) {
+            isDraggingReorder = false;
+            dragWidthOverride = -1;
+            morphWidth = -1;
+            selected = false;
+            fullState.dragMoved = false;
+        }
+    }
+
     signal toggled
     signal detailRequested
     signal selectRequested
@@ -113,7 +123,7 @@ StyledRect {
     // ── Outer Box Geometry & Morph Physics ──────────────────────────────────
     x: root.isDraggingReorder ? root.dragX : (root.slotX + root.squeezeXOffset)
     y: root.isDraggingReorder ? root.dragY : root.slotY
-    z: root.isDraggingReorder ? 50 : (root.isTilePressed ? 10 : (root.selected ? 20 : 1))
+    z: root.isDraggingReorder ? 100 : (root.isTilePressed ? 10 : (root.selected ? 20 : 1))
     width: root.isResizing ? root.dragWidthOverride : (root.morphWidth >= 0 ? root.morphWidth : (root.targetW + root.squeezeWOffset))
     height: root.cellH
     opacity: root.isDraggingReorder ? 0.92 : (root.isExpanding ? 0 : 1)
@@ -123,7 +133,7 @@ StyledRect {
         : root.baseRadius
 
     scale: root.isDraggingReorder
-        ? 1.05
+        ? 1.04
         : (root.editMode
             ? (root.selected ? 1.0 : (fullState.pressed ? 0.94 : 1.0))
             : 1.0)
@@ -145,13 +155,8 @@ StyledRect {
         : Qt.tint(Colours.opaqueDarkContainer(4), Qt.alpha(Colours.palette.m3onSurface, 0.08))
 
     color: {
-        if (root.editMode) {
-            if (root.disabled)
-                return Colours.palette.m3surfaceContainer;
-            return root.active
-                ? Qt.tint(root.inactiveTileColor, Qt.alpha(Colours.palette.m3primary, 0.22))
-                : root.inactiveTileColor;
-        }
+        if (root.editMode)
+            return Colours.palette.m3surfaceContainerHigh;
         if (root.isSplit || root.isPowerSlider)
             return root.inactiveTileColor;
         if (root.disabled)
@@ -173,11 +178,11 @@ StyledRect {
     }
     Behavior on x {
         enabled: root._layoutReady && (root.editMode || root.morphWidth >= 0) && !root.isDraggingReorder && !root.snapPos
-        Anim { type: Anim.DefaultSpatial }
+        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
     }
     Behavior on y {
         enabled: root._layoutReady && !root.isDraggingReorder && !root.snapPos
-        Anim { type: Anim.DefaultSpatial }
+        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
     }
     Behavior on width {
         enabled: root._layoutReady && (root.editMode || root.morphWidth >= 0) && !root.isResizing && !root.snapPos
@@ -188,7 +193,7 @@ StyledRect {
         Anim { type: Anim.DefaultSpatial }
     }
     Behavior on scale {
-        Anim { type: Anim.FastEffects }
+        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
     Behavior on color {
         enabled: root._layoutReady && !root.snapPos
@@ -298,7 +303,7 @@ StyledRect {
             const pt = mapToItem(root.parent, mouse.x, mouse.y);
             const dx = pt.x - pressParentX;
             const dy = pt.y - pressParentY;
-            if (!dragMoved && (dx * dx + dy * dy) > 64) {
+            if (!dragMoved && (dx * dx + dy * dy) > 100) {
                 dragMoved = true;
                 root.dragX = startSlotX + dx;
                 root.dragY = startSlotY + dy;
@@ -499,6 +504,8 @@ StyledRect {
             return root.active ? MaterialShape.Arrow : MaterialShape.Circle;
         case "nightLight":
             return root.active ? MaterialShape.Sunny : MaterialShape.Circle;
+        case "themeMode":
+            return root.active ? MaterialShape.VerySunny : MaterialShape.Circle;
         case "doNotDisturb":
             return root.active ? MaterialShape.SemiCircle : MaterialShape.Circle;
         case "bluetooth":
@@ -698,7 +705,7 @@ StyledRect {
         anchors.left: innerWell.right
         anchors.leftMargin: root.isSplit ? 8 : 4
         anchors.right: parent.right
-        anchors.rightMargin: (root.editMode && root.selected) ? 20 : (root.editMode ? 16 : 12)
+        anchors.rightMargin: (root.editMode && root.selected) ? 22 : (root.editMode ? 18 : 12)
         anchors.verticalCenter: parent.verticalCenter
         height: textCol.implicitHeight
         clip: root.spanProgress > 0 && root.spanProgress < 1
@@ -730,43 +737,6 @@ StyledRect {
                 textPointSize: Math.max(10, Tokens.font.size.smaller)
                 elide: Text.ElideRight
             }
-        }
-    }
-
-    // ── Edit Mode Circular Quick-Remove Badge ('−' when unselected) ─────────
-    StyledRect {
-        id: removeBadge
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.topMargin: -4
-        anchors.rightMargin: -4
-        width: 20
-        height: 20
-        radius: 10
-        z: 18
-        color: Colours.palette.m3surfaceContainerHighest
-        border.width: 0
-        border.color: "transparent"
-        opacity: (root.editMode && !root.selected && !root.isDraggingReorder) ? 1 : 0
-        visible: opacity > 0.01
-
-        Behavior on opacity {
-            Anim { type: Anim.FastEffects }
-        }
-
-        StateLayer {
-            anchors.fill: parent
-            radius: 10
-            preventStealing: true
-            color: Colours.palette.m3onSurface
-            onClicked: root.removeRequested()
-        }
-
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "remove"
-            iconPointSize: 13
-            color: Colours.palette.m3onSurface
         }
     }
 

@@ -27,6 +27,9 @@ StyledRect {
     property bool expandable: false
     property bool expanded: false
     property bool isExpanding: false
+    property string tooltipText: ""
+    property string expandTooltipText: ""
+    property string buttonTooltipText: ""
     readonly property alias trackPill: root
 
     property bool _layoutReady: false
@@ -57,6 +60,47 @@ StyledRect {
     opacity: root.isExpanding ? 0 : 1
     border.width: 0
     border.color: "transparent"
+
+    Item {
+        anchors.fill: parent
+        z: 10
+
+        HoverHandler {
+            id: rowHover
+        }
+    }
+
+    Item {
+        id: rowTooltipTarget
+        readonly property real pointerX: slider.pressed
+            ? (slider.x + slider.visualPosition * slider.width)
+            : rowHover.point.position.x
+        x: Math.max(16, Math.min(root.width - 16, pointerX))
+        y: 0
+        width: 1
+        height: root.height
+        readonly property bool hovered: (rowHover.hovered || slider.pressed) && !chevronState.containsMouse && !btnState.containsMouse && root.tooltipText !== ""
+        onXChanged: {
+            if (sliderRowTooltip.visible)
+                sliderRowTooltip.updatePosition(true);
+        }
+
+        Behavior on x {
+            enabled: sliderRowTooltip.visible
+            SmoothedAnimation {
+                velocity: 2400
+            }
+        }
+    }
+
+    Tooltip {
+        id: sliderRowTooltip
+        target: rowTooltipTarget
+        side: Tooltip.Top
+        delay: 450
+        bgColor: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
+        text: root.tooltipText
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -179,6 +223,20 @@ StyledRect {
                 onClicked: root.expandToggled()
             }
 
+            Item {
+                id: chevronTooltipTarget
+                anchors.fill: parent
+                readonly property bool hovered: chevronState.containsMouse && root.expandTooltipText !== ""
+            }
+
+            Tooltip {
+                target: chevronTooltipTarget
+                side: Tooltip.Top
+                delay: 450
+                bgColor: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
+                text: root.expandTooltipText
+            }
+
             MaterialIcon {
                 anchors.centerIn: parent
                 text: "expand_more"
@@ -235,6 +293,20 @@ StyledRect {
                 radius: actionBtn.radius
                 color: root.buttonActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
                 onClicked: root.toggleClicked()
+            }
+
+            Item {
+                id: btnTooltipTarget
+                anchors.fill: parent
+                readonly property bool hovered: btnState.containsMouse && root.buttonTooltipText !== ""
+            }
+
+            Tooltip {
+                target: btnTooltipTarget
+                side: Tooltip.Top
+                delay: 450
+                bgColor: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
+                text: root.buttonTooltipText
             }
 
             Loader {
