@@ -78,6 +78,10 @@ QtObject {
         Olvex.WallpapersOlvex.ensureCatalog();
     }
 
+    function reloadCatalog(): void {
+        Olvex.WallpapersOlvex.reloadCatalog();
+    }
+
     function query(search: string): var {
         return Olvex.WallpapersOlvex.query(search);
     }

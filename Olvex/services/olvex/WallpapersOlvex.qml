@@ -108,6 +108,14 @@ Searcher {
         }
     }
 
+    function reloadCatalog(): void {
+        catalogReady = false;
+        Qt.callLater(() => {
+            catalogReady = true;
+            scanVideos();
+        });
+    }
+
     function isVideoPath(path: string): bool {
         const lower = (path || "").toLowerCase();
         return validVideoExtensions.some(ext => lower.endsWith(`.${ext}`));
