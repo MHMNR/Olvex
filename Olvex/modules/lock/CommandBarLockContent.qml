@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Services.UPower
+import M3Shapes
 import Olvex.Config
 import qs.components
 import qs.components.containers
@@ -13,6 +14,7 @@ import qs.components.images
 import qs.components.widgets
 import qs.services
 import qs.utils
+import "cat"
 
 Item {
     id: root
@@ -24,6 +26,8 @@ Item {
     required property var screen
 
     readonly property string userName: Paths.home.split("/").pop() || "user"
+    readonly property bool hasActiveMedia: !!Players.active && Players.active.playbackStatus !== "Stopped"
+    readonly property bool isPlaying: Players.active !== null && Players.activeIsPlaying
     readonly property real elementOpacity: {
         const v = GlobalConfig.lock.minimalOpacity;
         if (v === undefined || v === null || Number.isNaN(v))
@@ -47,10 +51,19 @@ Item {
     property real morphScale: 1.0
 
     function executePower(cmd) {
-        if (Array.isArray(cmd) && cmd.length > 0)
-            Quickshell.execDetached(cmd);
-        else if (typeof cmd === "string" && cmd.length > 0)
-            Quickshell.execDetached(["sh", "-c", cmd]);
+        if (!cmd)
+            return;
+        if (typeof cmd === "string") {
+            if (cmd.trim().length > 0)
+                Quickshell.execDetached(["sh", "-c", cmd]);
+            return;
+        }
+        if (cmd.length !== undefined && cmd.length > 0) {
+            const args = [];
+            for (let i = 0; i < cmd.length; i++)
+                args.push(String(cmd[i]));
+            Quickshell.execDetached(args);
+        }
     }
 
     function prepareClockMorph() {
@@ -132,8 +145,12 @@ Item {
         required property var command
         property bool destructive: false
 
-        implicitWidth: pRow.implicitWidth + Tokens.padding.normal * 2
-        implicitHeight: 28
+        implicitWidth: pHov.hovered ? pRow.implicitWidth + 20 : 30
+        implicitHeight: 30
+
+        Behavior on implicitWidth {
+            NumberAnimation { duration: 400; easing.type: Easing.OutQuint }
+        }
 
         StyledRect {
             anchors.fill: parent
@@ -142,14 +159,16 @@ Item {
                 if (pBtn.destructive && pHov.hovered)
                     return Colours.palette.m3errorContainer;
                 if (pHov.hovered)
-                    return Colours.palette.m3surfaceContainerHigh;
-                return Colours.palette.m3surfaceContainer;
+                    return Colours.palette.m3primary;
+                return Qt.alpha(Colours.palette.m3onSurface, 0.08);
             }
             Behavior on color { CAnim {} }
 
             StateLayer {
                 radius: parent.radius
-                color: (pBtn.destructive && pHov.hovered) ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                color: (pBtn.destructive && pHov.hovered)
+                    ? Colours.palette.m3onErrorContainer
+                    : (pHov.hovered ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface)
                 onClicked: root.executePower(pBtn.command)
             }
 
@@ -161,27 +180,45 @@ Item {
             Row {
                 id: pRow
                 anchors.centerIn: parent
-                spacing: 5
+                spacing: pHov.hovered ? 6 : 0
+
+                Behavior on spacing {
+                    NumberAnimation { duration: 350; easing.type: Easing.OutQuint }
+                }
 
                 MaterialIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: pBtn.iconName
-                    iconPointSize: 14
+                    iconPointSize: 15
                     color: (pBtn.destructive && pHov.hovered)
                         ? Colours.palette.m3onErrorContainer
-                        : (pHov.hovered ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
+                        : (pHov.hovered ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant)
                     Behavior on color { CAnim {} }
                 }
 
-                StyledText {
+                Item {
+                    width: pHov.hovered ? pLabel.implicitWidth : 0
+                    height: 30
                     anchors.verticalCenter: parent.verticalCenter
-                    text: pBtn.label
-                    textPointSize: Math.max(10, Tokens.font.size.small - 1)
-                    font.weight: Font.Medium
-                    color: (pBtn.destructive && pHov.hovered)
-                        ? Colours.palette.m3onErrorContainer
-                        : (pHov.hovered ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
-                    Behavior on color { CAnim {} }
+                    clip: true
+
+                    Behavior on width {
+                        NumberAnimation { duration: 350; easing.type: Easing.OutQuint }
+                    }
+
+                    StyledText {
+                        id: pLabel
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: pBtn.label
+                        textPointSize: Math.max(10, Tokens.font.size.small - 1)
+                        font.weight: pHov.hovered ? Font.Bold : Font.DemiBold
+                        color: (pBtn.destructive && pHov.hovered)
+                            ? Colours.palette.m3onErrorContainer
+                            : Colours.palette.m3onPrimary
+                        opacity: pHov.hovered ? 1.0 : 0.0
+                        Behavior on opacity { NumberAnimation { duration: 220 } }
+                    }
                 }
             }
         }
@@ -202,9 +239,9 @@ Item {
     Keys.onPressed: event => {
         if (root.lock && root.lock.unlocking)
             return;
-        if (event.key === Qt.Key_Escape && (notifDrawer.visible || mediaPill.expanded)) {
+        if (event.key === Qt.Key_Escape && (notifDrawer.visible || mediaOverlay.active)) {
             root.showNotifDrawer = false;
-            mediaPill.expanded = false;
+            mediaOverlay.close(cmdMiniMediaPill, commandBar);
             return;
         }
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return)
@@ -236,7 +273,7 @@ Item {
         function onUnlockingChanged() {
             if (root.lock && root.lock.unlocking) {
                 root.showNotifDrawer = false;
-                mediaPill.expanded = false;
+                mediaOverlay.close(cmdMiniMediaPill, commandBar);
                 entranceAnim.stop();
                 root.prepareClockMorph();
                 exitAnim.start();
@@ -251,8 +288,6 @@ Item {
                 cmdTrans.y = 0;
                 commandBar.opacity = 1;
                 commandBar.scale = 1;
-                mediaTrans.y = 0;
-                mediaSlot.opacity = 1;
             }
         }
     }
@@ -282,35 +317,19 @@ Item {
             PauseAnimation { duration: 70 }
             ParallelAnimation {
                 NumberAnimation {
-                    target: cmdTrans; property: "y"; from: 28; to: 0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    target: cmdTrans; property: "y"; from: 32; to: 0
+                    duration: 500
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
-                    target: commandBar; property: "scale"; from: 0.94; to: 1.0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    target: commandBar; property: "scale"; from: 0.92; to: 1.0
+                    duration: 500
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
                     target: commandBar; property: "opacity"; from: 0; to: 1
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standardDecel
-                }
-            }
-        }
-
-        SequentialAnimation {
-            PauseAnimation { duration: 120 }
-            ParallelAnimation {
-                NumberAnimation {
-                    target: mediaTrans; property: "y"; from: 36; to: 0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
-                    easing: Tokens.anim.expressiveDefaultSpatial
-                }
-                NumberAnimation {
-                    target: mediaSlot; property: "opacity"; from: 0; to: 1
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standardDecel
+                    duration: 320
+                    easing: Tokens.anim.emphasizedDecel
                 }
             }
         }
@@ -339,32 +358,19 @@ Item {
 
         ParallelAnimation {
             NumberAnimation {
-                target: cmdTrans; property: "y"; to: 28
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standardAccel
+                target: cmdTrans; property: "y"; to: 26
+                duration: 320
+                easing: Tokens.anim.emphasizedAccel
             }
             NumberAnimation {
                 target: commandBar; property: "scale"; to: 0.94
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standardAccel
+                duration: 320
+                easing: Tokens.anim.emphasizedAccel
             }
             NumberAnimation {
                 target: commandBar; property: "opacity"; to: 0
-                duration: Tokens.anim.durations.small
-                easing: Tokens.anim.standardAccel
-            }
-        }
-
-        ParallelAnimation {
-            NumberAnimation {
-                target: mediaTrans; property: "y"; to: 36
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standardAccel
-            }
-            NumberAnimation {
-                target: mediaSlot; property: "opacity"; to: 0
-                duration: Tokens.anim.durations.small
-                easing: Tokens.anim.standardAccel
+                duration: 240
+                easing: Tokens.anim.emphasizedAccel
             }
         }
     }
@@ -372,6 +378,7 @@ Item {
     // Subtle Wallpaper Scrim
     Rectangle {
         anchors.fill: parent
+        visible: GlobalConfig.lock.dimWallpaper
         color: Qt.alpha(Colours.palette.m3scrim, 0.30)
     }
 
@@ -379,10 +386,10 @@ Item {
     MouseArea {
         anchors.fill: parent
         z: 10
-        enabled: root.showNotifDrawer || mediaPill.expanded
+        enabled: root.showNotifDrawer || mediaOverlay.active
         onClicked: {
             root.showNotifDrawer = false;
-            mediaPill.expanded = false;
+            mediaOverlay.close(cmdMiniMediaPill, commandBar);
         }
     }
 
@@ -466,10 +473,11 @@ Item {
                 id: cmdInputRow
                 Layout.fillWidth: true
                 implicitHeight: 54
-                radius: 20
+                radius: height / 2
                 color: passInputHover.hovered
-                    ? Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.88 : 0.98)
-                    : Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.78 : 0.94)
+                    ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.72) : Math.min(1.0, root.elementOpacity * 0.92))
+                    : Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.58) : Math.min(1.0, root.elementOpacity * 0.85))
+                Behavior on color { CAnim {} }
 
                 HoverHandler {
                     id: passInputHover
@@ -483,16 +491,16 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Tokens.padding.small
-                    anchors.rightMargin: Tokens.padding.small
-                    spacing: Tokens.spacing.small
+                    anchors.leftMargin: 9
+                    anchors.rightMargin: 9
+                    spacing: Tokens.spacing.smaller
 
                     // Inline User Chip
                     StyledRect {
-                        Layout.preferredHeight: 34
-                        Layout.preferredWidth: chipRow.implicitWidth + Tokens.padding.small * 2
+                        Layout.preferredHeight: 36
+                        Layout.preferredWidth: chipRow.implicitWidth + Tokens.padding.smaller * 2
                         radius: height / 2
-                        color: Colours.palette.m3surfaceContainerHigh
+                        color: Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? 0.68 : 0.92)
 
                         RowLayout {
                             id: chipRow
@@ -541,18 +549,19 @@ Item {
 
                     // Fingerprint / Verify Button
                     StyledRect {
-                        Layout.preferredWidth: 36
-                        Layout.preferredHeight: 36
-                        radius: 18
-                        color: fpHov.hovered ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainer
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        radius: 16
+                        color: "transparent"
 
                         HoverHandler {
                             id: fpHov
-                            cursorShape: Qt.PointingHandCursor
+                            cursorShape: root.pam.fprint.available ? Qt.PointingHandCursor : Qt.ArrowCursor
                         }
 
                         StateLayer {
-                            radius: 18
+                            radius: 16
+                            interactive: root.pam.fprint.available
                             color: Colours.palette.m3primary
                             onClicked: {
                                 if (root.pam.fprint.available)
@@ -696,24 +705,181 @@ Item {
                     }
                 }
 
-                Item { Layout.fillWidth: true }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+
+                    // Mini Cat Peek (when no media active)
+                    StyledClippingRect {
+                        anchors.centerIn: parent
+                        visible: !root.hasActiveMedia
+                        width: Math.min(220, Math.max(80, parent.width - 8))
+                        height: 34
+                        radius: 17
+                        color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? 0.55 : 0.80)
+
+                        Loader {
+                            anchors.fill: parent
+                            active: !root.hasActiveMedia
+                            sourceComponent: Component {
+                                CatScene {
+                                    lock: root.lock
+                                    layout: "peek"
+                                    running: !root.lock || (root.lock.contentReady && !root.lock.unlocking)
+                                }
+                            }
+                        }
+                    }
+
+                    // Normal Media Pill (thumbnail, title, 3 buttons, visualizer; morphs via mediaOverlay)
+                    StyledClippingRect {
+                        id: cmdMiniMediaPill
+                        anchors.centerIn: parent
+                        visible: root.hasActiveMedia
+                        width: Math.min(248, Math.max(160, parent.width - 8))
+                        height: 34
+                        radius: 17
+                        color: root.barSurfaceColor
+                        border.width: 0
+                        opacity: mediaOverlay.morphProgress > 0.001 ? 0 : 1
+
+                        Behavior on color { CAnim {} }
+
+                        // Thumbnail Ambient Glow (matches expanded card)
+                        ShaderEffect {
+                            anchors.fill: parent
+                            z: 0
+                            visible: root.hasActiveMedia
+                            property color uAccentColor: Players.musicVisualizerAccent
+                            property vector2d uLightPos: Qt.vector2d(17, 17)
+                            property vector2d uSize: Qt.vector2d(cmdMiniMediaPill.width, cmdMiniMediaPill.height)
+                            property real uRadius: cmdMiniMediaPill.radius
+                            fragmentShader: Quickshell.shellPath("assets/shaders/music_pill_glow.frag.qsb")
+                        }
+
+                        // Background Neon Wave Visualizer
+                        Loader {
+                            anchors.fill: parent
+                            z: 1
+                            active: root.hasActiveMedia && mediaOverlay.morphProgress <= 0.001
+                            opacity: 0.65
+                            sourceComponent: Component {
+                                NeonWaveVisualizer {
+                                    anchors.fill: parent
+                                    accentColor: Players.musicVisualizerAccent
+                                    numBands: 18
+                                    maxHeightRatio: 0.65
+                                    topFadeRatio: 0.15
+                                    valueMultiplier: 1.25
+                                    active: root.hasActiveMedia && (!root.lock || (root.lock.contentReady && !root.lock.unlocking))
+                                    frameInterval: 33
+                                    externallyDriven: false
+                                }
+                            }
+                        }
+
+                        HoverHandler {
+                            id: cmdMediaHover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        StateLayer {
+                            z: 2
+                            radius: 17
+                            color: Players.musicOnSurfaceColor
+                            onClicked: mediaOverlay.toggle(cmdMiniMediaPill, commandBar)
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 5
+                            anchors.rightMargin: 5
+                            z: 3
+                            spacing: 6
+
+                            StyledClippingRect {
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                radius: 12
+                                color: Qt.alpha(Players.musicOnSurfaceColor, 0.12)
+
+                                Image {
+                                    id: cmdArt
+                                    anchors.fill: parent
+                                    source: root.hasActiveMedia ? Players.getArtUrl(Players.active) : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: false
+                                    sourceSize: Qt.size(48, 48)
+                                    opacity: status === Image.Ready && source !== "" ? 1 : 0
+                                }
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    visible: cmdArt.status !== Image.Ready
+                                    text: "music_note"
+                                    iconPointSize: 13
+                                    color: Players.musicOnSurfaceColor
+                                }
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: Players.active ? (Players.active.trackTitle || qsTr("Playing")) : ""
+                                color: Players.musicOnSurfaceColor
+                                textPointSize: Tokens.font.size.small - 1
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                            }
+
+                            Row {
+                                spacing: 2
+
+                                MorphControlButton {
+                                    width: 24
+                                    height: 24
+                                    elevated: false
+                                    iconSize: 13
+                                    iconName: "skip_previous"
+                                    balancedSkipIcon: true
+                                    secondaryShape: MaterialShape.Circle
+                                    secondaryProgress: 1
+                                    onClicked: Players.previous()
+                                }
+
+                                MorphControlButton {
+                                    width: 24
+                                    height: 24
+                                    emphasized: true
+                                    elevated: false
+                                    iconSize: 13
+                                    iconName: root.isPlaying ? "pause" : "play_arrow"
+                                    onClicked: Players.togglePlaying()
+                                }
+
+                                MorphControlButton {
+                                    width: 24
+                                    height: 24
+                                    elevated: false
+                                    iconSize: 13
+                                    iconName: "skip_next"
+                                    balancedSkipIcon: true
+                                    secondaryShape: MaterialShape.Circle
+                                    secondaryProgress: 1
+                                    onClicked: Players.next()
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Row {
                     spacing: 8
 
-                    readonly property bool isError: root.pam.state === "error" || root.pam.state === "fail"
-                        || root.pam.fprintState === "error" || root.pam.fprintState === "fail"
-                    readonly property string statusStr: {
-                        if (root.pam.isVerifying) return qsTr("VERIFYING...");
-                        if (root.pam.fprintState === "error") return qsTr("FP ERROR");
-                        if (root.pam.state === "error") return qsTr("AUTH ERROR");
-                        if (root.pam.lockMessage) return root.pam.lockMessage.toUpperCase();
-                        if (root.pam.state === "fail") return qsTr("WRONG PASSWORD");
-                        if (root.pam.fprintState === "fail") return qsTr("RETRY FINGER");
-                        if (UPower.displayDevice.isLaptopBattery)
-                            return `${Math.round(UPower.displayDevice.percentage * 100)}%`;
-                        return "";
-                    }
+                    readonly property string statusStr: UPower.displayDevice.isLaptopBattery
+                        ? `${Math.round(UPower.displayDevice.percentage * 100)}%`
+                        : ""
 
                     StyledText {
                         id: footerStatusTxt
@@ -723,19 +889,7 @@ Item {
                         textPointSize: Math.max(10, Tokens.font.size.small - 1)
                         font.family: Tokens.font.family.mono
                         font.weight: Font.Medium
-                        color: parent.isError ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
-
-                        Connections {
-                            target: root.pam
-                            function onFlashMsg() { footerFlash.restart() }
-                        }
-
-                        SequentialAnimation {
-                            id: footerFlash
-                            loops: 2
-                            NumberAnimation { target: footerStatusTxt; property: "opacity"; to: 0.25; duration: 80 }
-                            NumberAnimation { target: footerStatusTxt; property: "opacity"; to: 1.0; duration: 80 }
-                        }
+                        color: Colours.palette.m3onSurfaceVariant
                     }
 
                     // Animated Bluetooth Icon(s)
@@ -849,27 +1003,15 @@ Item {
         }
     }
 
-    // ── Bottom-Left MediaMorphOverlay-Matched Music Pill -> Card ──────────────
-    Item {
-        id: mediaSlot
-        z: 20
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.bottomMargin: Tokens.padding.large * 2
-        anchors.leftMargin: Tokens.padding.large * 2
-        width: mediaPill.width
-        height: mediaPill.height
-        visible: opacity > 0.01
-        opacity: 0
-        transform: Translate { id: mediaTrans; y: 36 }
-
-        LockMediaMorphPill {
-            id: mediaPill
-            lock: root.lock
-            elementOpacity: root.elementOpacity
-            blurActive: root.blurActive
-            surfaceColor: root.barSurfaceColor
-            motionOffset: mediaTrans.y
-        }
+    // ── Detached M3 Shared-Element Media Morph Overlay ─────────────────────────
+    DockMediaMorphOverlay {
+        id: mediaOverlay
+        z: 25
+        expandBelow: true
+        lock: root.lock
+        elementOpacity: root.elementOpacity
+        blurActive: root.blurActive
+        sourceColor: root.barSurfaceColor
+        targetColor: root.barSurfaceColor
     }
 }

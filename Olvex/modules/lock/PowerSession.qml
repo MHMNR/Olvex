@@ -15,12 +15,18 @@ ColumnLayout {
     readonly property real totalWeight: rebootBtn.weight + shutdownBtn.weight + sleepBtn.weight + logoutBtn.weight
 
     function execute(cmd) {
-        if (Array.isArray(cmd) && cmd.length > 0) {
-            Quickshell.execDetached(cmd);
-        } else if (typeof cmd === "string" && cmd.length > 0) {
-            Quickshell.execDetached(["sh", "-c", cmd]);
-        } else if (cmd) {
-            Quickshell.execDetached(cmd);
+        if (!cmd)
+            return;
+        if (typeof cmd === "string") {
+            if (cmd.trim().length > 0)
+                Quickshell.execDetached(["sh", "-c", cmd]);
+            return;
+        }
+        if (cmd.length !== undefined && cmd.length > 0) {
+            const args = [];
+            for (let i = 0; i < cmd.length; i++)
+                args.push(String(cmd[i]));
+            Quickshell.execDetached(args);
         }
     }
 

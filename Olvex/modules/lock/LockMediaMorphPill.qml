@@ -8,6 +8,7 @@ import Olvex.Services
 import qs.components
 import qs.components.effects
 import qs.services
+import "cat"
 
 Item {
     id: mediaPill
@@ -24,10 +25,17 @@ Item {
     property real motionOffsetX: 0
     property real motionOffsetY: 0
     property real compactWidthOverride: 0
+    property real compactHeightOverride: 0
     property real expandedWidthOverride: 0
+    property bool useAbsolutePos: false
+    property real startX: 0
+    property real startY: 0
+    property real endX: 0
+    property real endY: 0
 
     property bool expanded: false
     property bool allowTapToggle: true
+    property bool showCatWhenInactive: true
     signal collapseRequested
     property real compactFade: 1.0
     readonly property bool morphAnimating: mediaExpandTrans.running || mediaCollapseTrans.running
@@ -38,20 +46,23 @@ Item {
     property bool visualizerLoaded: hasActiveMedia
 
     // MediaMorphOverlay exact timing & easing tokens
-    readonly property int expandDur: 420
-    readonly property int collapseDur: 380
-    readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
+    readonly property int expandDur: 450
+    readonly property int collapseDur: 360
+    readonly property var spatialEasing: Tokens.anim.expressiveDefaultSpatial
     readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
-    readonly property int contentRevealDelay: 130
-    readonly property int progressRevealDelay: 160
+    readonly property int contentRevealDelay: 110
+    readonly property int progressRevealDelay: 140
 
     readonly property bool showCompactPrev: compactW >= 260
+    readonly property bool showCompactNext: compactW >= 120
     readonly property real titleW: compactWidthOverride > 0
         ? Math.max(40, compactWidthOverride - (showCompactPrev ? 156 : 124))
         : Math.min(compactTitleMetric.implicitWidth, 144)
-    readonly property real autoCompactW: 8 + 28 + 8 + Math.min(compactTitleMetric.implicitWidth, 144) + 8 + 28 + 6 + 28 + 8
+    readonly property real autoCompactW: hasActiveMedia
+        ? (8 + 28 + 8 + Math.min(compactTitleMetric.implicitWidth, 144) + 8 + 28 + 6 + 28 + 8)
+        : 220
     readonly property real compactW: compactWidthOverride > 0 ? compactWidthOverride : autoCompactW
-    readonly property real compactH: 44
+    readonly property real compactH: compactHeightOverride > 0 ? compactHeightOverride : 44
     readonly property real expandedW: expandedWidthOverride > 0 ? expandedWidthOverride : 360
     readonly property real expandedH: 148
     readonly property real controlsStartX: Math.round(100 + Math.max(0, (expandedW - 114 - 128) / 2))
@@ -114,13 +125,11 @@ Item {
 
     clip: false
     visible: opacity > 0.01
-    opacity: hasActiveMedia ? 1 : 0
+    opacity: (hasActiveMedia || showCatWhenInactive) ? 1 : 0
     width: compactW
     height: compactH
     implicitWidth: width
     implicitHeight: height
-    Layout.preferredWidth: width
-    Layout.preferredHeight: height
     property real radius: 22
 
     Behavior on opacity { Anim {} }
@@ -132,18 +141,20 @@ Item {
             name: "compact"
             PropertyChanges {
                 target: mediaPill
+                x: mediaPill.useAbsolutePos ? mediaPill.startX : mediaPill.x
+                y: mediaPill.useAbsolutePos ? mediaPill.startY : mediaPill.y
                 width: mediaPill.compactW
                 height: mediaPill.compactH
-                radius: 22
+                radius: mediaPill.compactH / 2
                 compactFade: 1.0
             }
             PropertyChanges {
                 target: sharedArt
-                x: 8
-                y: 8
-                width: 28
-                height: 28
-                radius: 14
+                x: mediaPill.showCompactNext ? 8 : 4
+                y: Math.round((mediaPill.compactH - (mediaPill.showCompactNext ? 28 : 30)) / 2)
+                width: mediaPill.showCompactNext ? 28 : 30
+                height: mediaPill.showCompactNext ? 28 : 30
+                radius: mediaPill.showCompactNext ? 14 : 15
             }
             PropertyChanges {
                 target: trackInfoCol
@@ -165,11 +176,11 @@ Item {
             }
             PropertyChanges {
                 target: playBtn
-                x: mediaPill.compactW - 70
-                y: 8
-                width: 28
-                height: 28
-                iconSize: 16
+                x: mediaPill.showCompactNext ? (mediaPill.compactW - 70) : (mediaPill.compactW - 34)
+                y: Math.round((mediaPill.compactH - (mediaPill.showCompactNext ? 28 : 30)) / 2)
+                width: mediaPill.showCompactNext ? 28 : 30
+                height: mediaPill.showCompactNext ? 28 : 30
+                iconSize: mediaPill.showCompactNext ? 16 : 14
             }
             PropertyChanges {
                 target: nextBtn
@@ -178,12 +189,15 @@ Item {
                 width: 28
                 height: 28
                 iconSize: 15
+                opacity: mediaPill.showCompactNext ? 1 : 0
             }
         },
         State {
             name: "expanded"
             PropertyChanges {
                 target: mediaPill
+                x: mediaPill.useAbsolutePos ? mediaPill.endX : mediaPill.x
+                y: mediaPill.useAbsolutePos ? mediaPill.endY : mediaPill.y
                 width: mediaPill.expandedW
                 height: mediaPill.expandedH
                 radius: 25
@@ -311,8 +325,7 @@ Item {
                     targets: [mediaPill, sharedArt, prevBtn, playBtn, nextBtn]
                     properties: "x,y,width,height"
                     duration: mediaPill.collapseDur
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 0.55
+                    easing: Tokens.anim.emphasized
                 }
                 NumberAnimation {
                     targets: [prevBtn, playBtn, nextBtn]
@@ -336,6 +349,13 @@ Item {
                     target: prevBtn
                     property: "opacity"
                     to: mediaPill.showCompactPrev ? 1 : 0
+                    duration: Math.round(mediaPill.collapseDur * 0.32)
+                    easing: mediaPill.spatialEasing
+                }
+                NumberAnimation {
+                    target: nextBtn
+                    property: "opacity"
+                    to: mediaPill.showCompactNext ? 1 : 0
                     duration: Math.round(mediaPill.collapseDur * 0.32)
                     easing: mediaPill.spatialEasing
                 }
@@ -467,6 +487,29 @@ Item {
         }
     }
 
+    // Inactive Cat Peek Fallback
+    StyledClippingRect {
+        anchors.fill: parent
+        z: 3
+        radius: mediaPill.radius
+        color: "transparent"
+        visible: opacity > 0.01
+        opacity: (!mediaPill.hasActiveMedia && mediaPill.showCatWhenInactive) ? 1 : 0
+        Behavior on opacity { Anim { type: Anim.DefaultEffects } }
+
+        Loader {
+            anchors.fill: parent
+            active: !mediaPill.hasActiveMedia && mediaPill.showCatWhenInactive
+            sourceComponent: Component {
+                CatScene {
+                    lock: mediaPill.lock
+                    layout: "peek"
+                    running: !mediaPill.lock || (mediaPill.lock.contentReady && !mediaPill.lock.unlocking)
+                }
+            }
+        }
+    }
+
     // Hardware-clipped foreground stage so morphing elements never overflow rounded corners
     StyledClippingRect {
         id: foregroundStage
@@ -474,6 +517,9 @@ Item {
         z: 4
         radius: mediaPill.radius
         color: "transparent"
+        visible: opacity > 0.01
+        opacity: mediaPill.hasActiveMedia ? 1 : 0
+        Behavior on opacity { Anim { type: Anim.DefaultEffects } }
 
     // ── Shared Hero Art (single StyledClippingRect morphing 28x28 -> 72x72, zero FBO mask) ──
     StyledClippingRect {
@@ -520,11 +566,11 @@ Item {
         font.weight: Font.Medium
         elide: Text.ElideRight
         opacity: mediaPill.compactFade
-        visible: opacity > 0.01
+        visible: mediaPill.compactW >= 120 && opacity > 0.01
     }
 
     // ── Expanded Track Info (title + artist) ─────────────────────────
-    ColumnLayout {
+    Column {
         id: trackInfoCol
         z: 5
         x: 100
@@ -535,7 +581,7 @@ Item {
         visible: opacity > 0.01
 
         MarqueeText {
-            Layout.fillWidth: true
+            width: parent.width
             text: mediaPill.hasActiveMedia
                 ? (Players.active && Players.active.trackTitle ? Players.active.trackTitle : qsTr("Unknown Title"))
                 : qsTr("No Active Media")
@@ -548,7 +594,7 @@ Item {
         }
 
         StyledText {
-            Layout.fillWidth: true
+            width: parent.width
             text: mediaPill.hasActiveMedia
                 ? (Players.active && Players.active.trackArtist ? Players.active.trackArtist : qsTr("Unknown Artist"))
                 : ""

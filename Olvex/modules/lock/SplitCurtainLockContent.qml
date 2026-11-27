@@ -45,10 +45,19 @@ Item {
     property real morphScale: 1.0
 
     function executePower(cmd) {
-        if (Array.isArray(cmd) && cmd.length > 0)
-            Quickshell.execDetached(cmd);
-        else if (typeof cmd === "string" && cmd.length > 0)
-            Quickshell.execDetached(["sh", "-c", cmd]);
+        if (!cmd)
+            return;
+        if (typeof cmd === "string") {
+            if (cmd.trim().length > 0)
+                Quickshell.execDetached(["sh", "-c", cmd]);
+            return;
+        }
+        if (cmd.length !== undefined && cmd.length > 0) {
+            const args = [];
+            for (let i = 0; i < cmd.length; i++)
+                args.push(String(cmd[i]));
+            Quickshell.execDetached(args);
+        }
     }
 
     function prepareClockMorph() {
@@ -210,9 +219,8 @@ Item {
     Keys.onPressed: event => {
         if (root.lock && root.lock.unlocking)
             return;
-        if (event.key === Qt.Key_Escape && (root.notifsExpanded || mediaPill.expanded)) {
+        if (event.key === Qt.Key_Escape && root.notifsExpanded) {
             root.notifsExpanded = false;
-            mediaPill.expanded = false;
             return;
         }
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return)
@@ -242,7 +250,6 @@ Item {
         function onUnlockingChanged() {
             if (root.lock && root.lock.unlocking) {
                 root.notifsExpanded = false;
-                mediaPill.expanded = false;
                 entranceAnim.stop();
                 root.prepareClockMorph();
                 exitAnim.start();
@@ -256,7 +263,6 @@ Item {
                 lockClock.scale = 1.0;
                 curtainTrans.x = 0;
                 curtainPanel.opacity = 1;
-                captionLbl.opacity = 1;
             }
         }
     }
@@ -282,24 +288,19 @@ Item {
             }
         }
 
-        NumberAnimation {
-            target: curtainTrans; property: "x"; from: curtainPanel.width; to: 0
-            duration: Tokens.anim.durations.expressiveDefaultSpatial
-            easing: Tokens.anim.expressiveDefaultSpatial
-        }
-
-        NumberAnimation {
-            target: curtainPanel; property: "opacity"; from: 0; to: 1
-            duration: Tokens.anim.durations.normal
-            easing: Tokens.anim.standardDecel
-        }
-
         SequentialAnimation {
-            PauseAnimation { duration: 120 }
-            NumberAnimation {
-                target: captionLbl; property: "opacity"; from: 0; to: 1
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standardDecel
+            PauseAnimation { duration: 40 }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: curtainTrans; property: "x"; from: curtainPanel.width; to: 0
+                    duration: 520
+                    easing: Tokens.anim.emphasizedDecel
+                }
+                NumberAnimation {
+                    target: curtainPanel; property: "opacity"; from: 0; to: 1
+                    duration: 320
+                    easing: Tokens.anim.emphasizedDecel
+                }
             }
         }
     }
@@ -327,26 +328,21 @@ Item {
 
         NumberAnimation {
             target: curtainTrans; property: "x"; to: curtainPanel.width
-            duration: Tokens.anim.durations.normal
-            easing: Tokens.anim.standardAccel
+            duration: 320
+            easing: Tokens.anim.emphasizedAccel
         }
 
         NumberAnimation {
             target: curtainPanel; property: "opacity"; to: 0
-            duration: Tokens.anim.durations.small
-            easing: Tokens.anim.standardAccel
-        }
-
-        NumberAnimation {
-            target: captionLbl; property: "opacity"; to: 0
-            duration: Tokens.anim.durations.small
-            easing: Tokens.anim.standardAccel
+            duration: 240
+            easing: Tokens.anim.emphasizedAccel
         }
     }
 
     // Subtle Wallpaper Scrim
     Rectangle {
         anchors.fill: parent
+        visible: GlobalConfig.lock.dimWallpaper
         color: Qt.alpha(Colours.palette.m3scrim, 0.20)
     }
 
@@ -354,9 +350,8 @@ Item {
     MouseArea {
         anchors.fill: parent
         z: 10
-        enabled: mediaPill.expanded || root.notifsExpanded
+        enabled: root.notifsExpanded
         onClicked: {
-            mediaPill.expanded = false;
             root.notifsExpanded = false;
         }
     }
@@ -411,20 +406,6 @@ Item {
                 shadowBlur: 0.6
             }
         }
-
-        StyledText {
-            id: captionLbl
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: Tokens.padding.large * 2
-            anchors.bottomMargin: Tokens.padding.large * 2
-            text: `OLVEX SHELL // ${(SysInfo.osName || SysInfo.osPrettyName || "ARCH LINUX").toUpperCase()}`
-            color: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.85)
-            font.family: Tokens.font.family.mono
-            textPointSize: Tokens.font.size.small
-            font.letterSpacing: 1.1
-            opacity: 0
-        }
     }
 
     // ── Right Full-Height Frosted Glass Curtain (Zero Border) ────────────────
@@ -474,9 +455,8 @@ Item {
         MouseArea {
             anchors.fill: parent
             z: 0
-            enabled: mediaPill.expanded || root.notifsExpanded
+            enabled: root.notifsExpanded
             onClicked: {
-                mediaPill.expanded = false;
                 root.notifsExpanded = false;
             }
         }
@@ -805,33 +785,87 @@ Item {
                     Layout.fillWidth: true
                     spacing: Tokens.spacing.normal
 
-                    // 96px Tonal Circle Avatar
-                    StyledRect {
+                    // 96px Spinning Cookie Avatar (like Card style)
+                    Item {
+                        id: avatarHost
                         Layout.preferredWidth: 96
                         Layout.preferredHeight: 96
                         Layout.alignment: Qt.AlignHCenter
-                        radius: 48
-                        color: Colours.palette.m3surfaceContainer
+                        implicitWidth: 96
+                        implicitHeight: 96
 
-                        StyledClippingRect {
+                        property real spin: 0
+
+                        Timer {
+                            id: spinTimer
+                            interval: 33
+                            repeat: true
+                            running: root.visible && (!root.lock || (root.lock.contentReady && !root.lock.unlocking)) && !entranceAnim.running && !exitAnim.running
+                            onTriggered: {
+                                avatarHost.spin = (avatarHost.spin <= 0.6) ? 360 : (avatarHost.spin - 0.6);
+                            }
+                        }
+
+                        MaterialShape {
+                            id: avatarRing
                             anchors.fill: parent
-                            anchors.margins: 4
-                            radius: width / 2
-                            color: Colours.palette.m3secondaryContainer
+                            z: 0
+                            implicitSize: 96
+                            shape: MaterialShape.Cookie12Sided
+                            color: Colours.layer(Colours.palette.m3primaryContainer, 1)
+                            rotation: avatarHost.spin
+                        }
+
+                        Item {
+                            id: avatarMaskWrap
+                            anchors.fill: parent
+                            visible: false
+                            z: 0
+                            layer.enabled: true
+
+                            MaterialShape {
+                                anchors.fill: parent
+                                implicitSize: 96
+                                shape: MaterialShape.Cookie12Sided
+                                color: "white"
+                                rotation: avatarHost.spin
+                            }
+                        }
+
+                        Item {
+                            id: avatarFallback
+                            anchors.fill: parent
+                            visible: splitAvatar.status !== Image.Ready
+                            z: 1
+                            layer.enabled: true
+                            layer.effect: Mask {
+                                maskSource: avatarMaskWrap
+                            }
+
+                            MaterialShape {
+                                anchors.centerIn: parent
+                                implicitSize: 72
+                                shape: MaterialShape.Circle
+                                color: Qt.alpha(Colours.palette.m3surface, 0.2)
+                            }
 
                             MaterialIcon {
                                 anchors.centerIn: parent
-                                visible: splitAvatar.status !== Image.Ready
                                 text: "person"
+                                color: Colours.palette.m3onSurfaceVariant
                                 iconPointSize: 36
-                                color: Colours.palette.m3onSecondaryContainer
                             }
+                        }
 
-                            CachingImage {
-                                id: splitAvatar
-                                anchors.fill: parent
-                                path: `${Paths.home}/.face`
-                                sourceSize: Qt.size(192, 192)
+                        CachingImage {
+                            id: splitAvatar
+                            anchors.fill: parent
+                            z: 1
+                            path: `${Paths.home}/.face`
+                            sourceSize: Qt.size(192, 192)
+                            layer.enabled: true
+                            layer.effect: Mask {
+                                maskSource: avatarMaskWrap
                             }
                         }
                     }
@@ -892,8 +926,9 @@ Item {
                     implicitHeight: 50
                     radius: 25
                     color: splitPassHover.hovered
-                        ? Colours.palette.m3surfaceContainerLowest
-                        : Qt.alpha(Colours.palette.m3surfaceContainerLowest, 0.90)
+                        ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.80)
+                        : Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.68)
+                    Behavior on color { CAnim {} }
 
                     HoverHandler {
                         id: splitPassHover
@@ -970,7 +1005,7 @@ Item {
                     implicitWidth: fpRow.implicitWidth + Tokens.padding.normal * 2
                     implicitHeight: 30
                     radius: 15
-                    color: fpChipHov.hovered ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainer
+                    color: fpChipHov.hovered ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainerHigh
 
                     HoverHandler {
                         id: fpChipHov
@@ -1018,19 +1053,20 @@ Item {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 360
                 Layout.alignment: Qt.AlignHCenter
-                spacing: Tokens.spacing.normal
+                spacing: Tokens.spacing.large * 2
 
-                // MediaMorphOverlay-matched Music Pill -> Expanded Card
-                LockMediaMorphPill {
-                    id: mediaPill
-                    Layout.alignment: Qt.AlignHCenter
-                    lock: root.lock
-                    elementOpacity: root.elementOpacity
-                    blurActive: false
-                    showBlurPlate: false
-                    surfaceColor: Colours.palette.m3surfaceContainer
-                    compactWidthOverride: Math.max(280, curtainFooter.width)
-                    expandedWidthOverride: Math.max(280, curtainFooter.width)
+                // Direct Media / Cat Card
+                StyledClippingRect {
+                    id: mediaCard
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 164
+                    radius: 24
+                    color: Qt.alpha(Colours.palette.m3surfaceContainer, root.elementOpacity)
+                    border.width: 0
+
+                    Media {
+                        lock: root.lock
+                    }
                 }
 
                 // 4-Way Power Bar (Card-style accordion + cursor radial glow)

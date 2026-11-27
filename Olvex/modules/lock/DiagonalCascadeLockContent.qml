@@ -49,10 +49,19 @@ Item {
     property real morphScale: 1.0
 
     function executePower(cmd) {
-        if (Array.isArray(cmd) && cmd.length > 0)
-            Quickshell.execDetached(cmd);
-        else if (typeof cmd === "string" && cmd.length > 0)
-            Quickshell.execDetached(["sh", "-c", cmd]);
+        if (!cmd)
+            return;
+        if (typeof cmd === "string") {
+            if (cmd.trim().length > 0)
+                Quickshell.execDetached(["sh", "-c", cmd]);
+            return;
+        }
+        if (cmd.length !== undefined && cmd.length > 0) {
+            const args = [];
+            for (let i = 0; i < cmd.length; i++)
+                args.push(String(cmd[i]));
+            Quickshell.execDetached(args);
+        }
     }
 
     function prepareClockMorph() {
@@ -312,33 +321,33 @@ Item {
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 70 }
+            PauseAnimation { duration: 60 }
             ParallelAnimation {
                 NumberAnimation {
-                    target: topRightTrans; property: "x"; from: 48; to: 0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    target: topRightTrans; property: "x"; from: 40; to: 0
+                    duration: 500
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
                     target: topRightStack; property: "opacity"; from: 0; to: 1
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standardDecel
+                    duration: 320
+                    easing: Tokens.anim.emphasizedDecel
                 }
             }
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 100 }
+            PauseAnimation { duration: 95 }
             ParallelAnimation {
                 NumberAnimation {
-                    target: bottomLeftTrans; property: "y"; from: 48; to: 0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    target: bottomLeftTrans; property: "y"; from: 40; to: 0
+                    duration: 500
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
                     target: bottomLeftStack; property: "opacity"; from: 0; to: 1
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standardDecel
+                    duration: 320
+                    easing: Tokens.anim.emphasizedDecel
                 }
             }
         }
@@ -347,14 +356,14 @@ Item {
             PauseAnimation { duration: 130 }
             ParallelAnimation {
                 NumberAnimation {
-                    target: authTrans; property: "x"; from: 56; to: 0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    target: authTrans; property: "x"; from: 48; to: 0
+                    duration: 520
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
                     target: authStrip; property: "opacity"; from: 0; to: 1
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standardDecel
+                    duration: 320
+                    easing: Tokens.anim.emphasizedDecel
                 }
             }
         }
@@ -383,28 +392,38 @@ Item {
 
         ParallelAnimation {
             NumberAnimation {
-                target: topRightTrans; property: "x"; to: 48
-                duration: Tokens.anim.durations.normal; easing: Tokens.anim.standardAccel
+                target: topRightTrans; property: "x"; to: 36
+                duration: 300; easing: Tokens.anim.emphasizedAccel
             }
             NumberAnimation {
                 target: topRightStack; property: "opacity"; to: 0
-                duration: Tokens.anim.durations.small; easing: Tokens.anim.standardAccel
+                duration: 220; easing: Tokens.anim.emphasizedAccel
             }
-            NumberAnimation {
-                target: bottomLeftTrans; property: "y"; to: 48
-                duration: Tokens.anim.durations.normal; easing: Tokens.anim.standardAccel
+            SequentialAnimation {
+                PauseAnimation { duration: 25 }
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: bottomLeftTrans; property: "y"; to: 36
+                        duration: 300; easing: Tokens.anim.emphasizedAccel
+                    }
+                    NumberAnimation {
+                        target: bottomLeftStack; property: "opacity"; to: 0
+                        duration: 220; easing: Tokens.anim.emphasizedAccel
+                    }
+                }
             }
-            NumberAnimation {
-                target: bottomLeftStack; property: "opacity"; to: 0
-                duration: Tokens.anim.durations.small; easing: Tokens.anim.standardAccel
-            }
-            NumberAnimation {
-                target: authTrans; property: "x"; to: 56
-                duration: Tokens.anim.durations.normal; easing: Tokens.anim.standardAccel
-            }
-            NumberAnimation {
-                target: authStrip; property: "opacity"; to: 0
-                duration: Tokens.anim.durations.small; easing: Tokens.anim.standardAccel
+            SequentialAnimation {
+                PauseAnimation { duration: 45 }
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: authTrans; property: "x"; to: 44
+                        duration: 300; easing: Tokens.anim.emphasizedAccel
+                    }
+                    NumberAnimation {
+                        target: authStrip; property: "opacity"; to: 0
+                        duration: 220; easing: Tokens.anim.emphasizedAccel
+                    }
+                }
             }
         }
     }
@@ -412,6 +431,7 @@ Item {
     // Subtle Wallpaper Scrim
     Rectangle {
         anchors.fill: parent
+        visible: GlobalConfig.lock.dimWallpaper
         color: Qt.alpha(Colours.palette.m3scrim, 0.25)
     }
 
@@ -470,13 +490,14 @@ Item {
     }
 
     // ── Top-Right Bento Stack: Media Card + Expandable Notification Pill ─────
-    ColumnLayout {
+    Column {
         id: topRightStack
         z: 20
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: Tokens.padding.large * 2
         anchors.rightMargin: Tokens.padding.large * 2
+        width: Math.max(mediaPill.width, notifPill.width)
         spacing: Tokens.spacing.small
         opacity: 0
         transform: Translate { id: topRightTrans; x: 48 }
@@ -484,7 +505,7 @@ Item {
         // MediaMorphOverlay-matched Music Pill -> Expanded Card
         LockMediaMorphPill {
             id: mediaPill
-            Layout.alignment: Qt.AlignRight
+            x: topRightStack.width - width
             lock: root.lock
             elementOpacity: root.elementOpacity
             blurActive: root.blurActive
@@ -496,8 +517,10 @@ Item {
         // Expandable Notification Pill
         Item {
             id: notifPill
-            Layout.alignment: Qt.AlignRight
+            x: topRightStack.width - width
             readonly property bool hasNotifs: !GlobalConfig.lock.hideNotifs && Notifs.notClosed.length > 0
+            width: implicitWidth
+            height: implicitHeight
             implicitWidth: root.notifsExpanded ? 320 : notifHeaderRow.implicitWidth + Tokens.padding.normal * 2
             implicitHeight: root.notifsExpanded
                 ? (hasNotifs ? Math.min(280, Math.max(110, Notifs.notClosed.length * 72 + 48)) : 96)
@@ -908,8 +931,9 @@ Item {
                     Layout.preferredHeight: 40
                     radius: 20
                     color: passHover.hovered
-                        ? Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.88 : 0.98)
-                        : Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.76 : 0.92)
+                        ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.72) : Math.min(1.0, root.elementOpacity * 0.92))
+                        : Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.58) : Math.min(1.0, root.elementOpacity * 0.85))
+                    Behavior on color { CAnim {} }
 
                     HoverHandler {
                         id: passHover

@@ -17,6 +17,7 @@ import qs.components.images
 import qs.components.widgets
 import qs.services
 import qs.utils
+import "cat"
 
 Item {
     id: root
@@ -345,6 +346,7 @@ Item {
     // ── Subtle Wallpaper Scrim ───────────────────────────────────────────────
     Rectangle {
         anchors.fill: parent
+        visible: GlobalConfig.lock.dimWallpaper
         color: Qt.alpha(Colours.palette.m3scrim, 0.25)
     }
 
@@ -1173,7 +1175,7 @@ Item {
             readonly property int progressRevealDelay: 150
 
             readonly property real titleW: Math.min(compactTitleMetric.implicitWidth, 144)
-            readonly property real compactW: 8 + 28 + 8 + titleW + 8 + 28 + 6 + 28 + 8
+            readonly property real compactW: hasActiveMedia ? (8 + 28 + 8 + titleW + 8 + 28 + 6 + 28 + 8) : 220
             readonly property real compactH: 44
             readonly property real expandedW: 360
             readonly property real expandedH: 148
@@ -1235,7 +1237,7 @@ Item {
             }
 
             visible: opacity > 0.01
-            opacity: hasActiveMedia ? 1 : 0
+            opacity: 1
             width: compactW
             height: compactH
             property real radius: 22
@@ -1531,6 +1533,29 @@ Item {
                 }
             }
 
+            // Inactive Cat Peek Fallback
+            StyledClippingRect {
+                anchors.fill: parent
+                z: 3
+                radius: mediaPill.radius
+                color: "transparent"
+                visible: opacity > 0.01
+                opacity: !mediaPill.hasActiveMedia ? 1 : 0
+                Behavior on opacity { Anim { type: Anim.DefaultEffects } }
+
+                Loader {
+                    anchors.fill: parent
+                    active: !mediaPill.hasActiveMedia
+                    sourceComponent: Component {
+                        CatScene {
+                            lock: root.lock
+                            layout: "peek"
+                            running: !root.lock || (root.lock.contentReady && !root.lock.unlocking)
+                        }
+                    }
+                }
+            }
+
             // Background tap to toggle expand/collapse
             TapHandler {
                 enabled: mediaPill.hasActiveMedia
@@ -1540,6 +1565,7 @@ Item {
             // ── Shared Hero Art (single StyledClippingRect morphing 28x28 -> 72x72, zero FBO mask) ──
             StyledClippingRect {
                 id: sharedArt
+                visible: mediaPill.hasActiveMedia
                 z: 5
                 x: 8
                 y: 8
@@ -1633,12 +1659,13 @@ Item {
                 elevated: false
                 secondaryShape: MaterialShape.Circle
                 secondaryProgress: 1
-                visible: opacity > 0.01
+                visible: mediaPill.hasActiveMedia && opacity > 0.01
                 onClicked: Players.previous()
             }
 
             MorphControlButton {
                 id: playBtn
+                visible: mediaPill.hasActiveMedia
                 z: 6
                 emphasized: true
                 elevated: mediaPill.expanded
@@ -1648,6 +1675,7 @@ Item {
 
             MorphControlButton {
                 id: nextBtn
+                visible: mediaPill.hasActiveMedia
                 z: 6
                 iconName: "skip_next"
                 balancedSkipIcon: true
@@ -1970,7 +1998,17 @@ Item {
         StateLayer {
             radius: btnBg.radius
             color: hov.hovered ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-            onClicked: Quickshell.execDetached(powerBtnRoot.command)
+            onClicked: {
+                const cmd = powerBtnRoot.command;
+                if (!cmd) return;
+                if (typeof cmd === "string") {
+                    if (cmd.trim().length > 0) Quickshell.execDetached(["sh", "-c", cmd]);
+                } else if (cmd.length !== undefined && cmd.length > 0) {
+                    const args = [];
+                    for (let i = 0; i < cmd.length; i++) args.push(String(cmd[i]));
+                    Quickshell.execDetached(args);
+                }
+            }
         }
 
         HoverHandler {

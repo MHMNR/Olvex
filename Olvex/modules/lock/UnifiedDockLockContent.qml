@@ -11,6 +11,7 @@ import qs.components.images
 import qs.components.widgets
 import qs.services
 import qs.utils
+import "cat"
 
 Item {
     id: root
@@ -39,7 +40,7 @@ Item {
 
     readonly property bool hasActiveMedia: !!Players.active && Players.active.playbackStatus !== "Stopped"
     readonly property bool isPlaying: Players.active !== null && Players.activeIsPlaying
-    property bool mediaExpanded: false
+    readonly property bool mediaExpanded: mediaOverlay.active
     property bool morphReady: false
     property bool entranceStarted: false
     property real morphDx: 0
@@ -47,10 +48,19 @@ Item {
     property real morphScale: 1.0
 
     function executePower(cmd) {
-        if (Array.isArray(cmd) && cmd.length > 0)
-            Quickshell.execDetached(cmd);
-        else if (typeof cmd === "string" && cmd.length > 0)
-            Quickshell.execDetached(["sh", "-c", cmd]);
+        if (!cmd)
+            return;
+        if (typeof cmd === "string") {
+            if (cmd.trim().length > 0)
+                Quickshell.execDetached(["sh", "-c", cmd]);
+            return;
+        }
+        if (cmd.length !== undefined && cmd.length > 0) {
+            const args = [];
+            for (let i = 0; i < cmd.length; i++)
+                args.push(String(cmd[i]));
+            Quickshell.execDetached(args);
+        }
     }
 
     function prepareClockMorph() {
@@ -200,7 +210,7 @@ Item {
         if (root.lock && root.lock.unlocking)
             return;
         if (event.key === Qt.Key_Escape && root.mediaExpanded) {
-            root.mediaExpanded = false;
+            mediaOverlay.close(dockMiniMediaPill, unifiedDock);
             return;
         }
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return)
@@ -229,7 +239,7 @@ Item {
         }
         function onUnlockingChanged() {
             if (root.lock && root.lock.unlocking) {
-                root.mediaExpanded = false;
+                mediaOverlay.close(dockMiniMediaPill, unifiedDock);
                 entranceAnim.stop();
                 root.prepareClockMorph();
                 exitAnim.start();
@@ -243,6 +253,7 @@ Item {
                 lockClock.scale = 1.0;
                 dockTrans.y = 0;
                 unifiedDock.opacity = 1;
+                unifiedDock.scale = 1.0;
             }
         }
     }
@@ -269,17 +280,22 @@ Item {
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 90 }
+            PauseAnimation { duration: 80 }
             ParallelAnimation {
                 NumberAnimation {
-                    target: dockTrans; property: "y"; from: 56; to: 0
-                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    target: dockTrans; property: "y"; from: 42; to: 0
+                    duration: 500
+                    easing: Tokens.anim.expressiveDefaultSpatial
+                }
+                NumberAnimation {
+                    target: unifiedDock; property: "scale"; from: 0.94; to: 1.0
+                    duration: 500
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
                     target: unifiedDock; property: "opacity"; from: 0; to: 1
-                    duration: Tokens.anim.durations.normal
-                    easing: Tokens.anim.standardDecel
+                    duration: 320
+                    easing: Tokens.anim.emphasizedDecel
                 }
             }
         }
@@ -308,14 +324,19 @@ Item {
 
         ParallelAnimation {
             NumberAnimation {
-                target: dockTrans; property: "y"; to: 56
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standardAccel
+                target: dockTrans; property: "y"; to: 36
+                duration: 320
+                easing: Tokens.anim.emphasizedAccel
+            }
+            NumberAnimation {
+                target: unifiedDock; property: "scale"; to: 0.95
+                duration: 320
+                easing: Tokens.anim.emphasizedAccel
             }
             NumberAnimation {
                 target: unifiedDock; property: "opacity"; to: 0
-                duration: Tokens.anim.durations.small
-                easing: Tokens.anim.standardAccel
+                duration: 240
+                easing: Tokens.anim.emphasizedAccel
             }
         }
     }
@@ -323,6 +344,7 @@ Item {
     // Subtle Wallpaper Scrim
     Rectangle {
         anchors.fill: parent
+        visible: GlobalConfig.lock.dimWallpaper
         color: Qt.alpha(Colours.palette.m3scrim, 0.25)
     }
 
@@ -331,7 +353,7 @@ Item {
         anchors.fill: parent
         z: 10
         enabled: root.mediaExpanded
-        onClicked: root.mediaExpanded = false
+        onClicked: mediaOverlay.close(dockMiniMediaPill, unifiedDock)
     }
 
     // ── Upper-Center Standalone SharedClock (Unobstructed Center Vista) ──────
@@ -423,32 +445,14 @@ Item {
         }
     }
 
-    // ── Expanded MediaMorphOverlay Card Overlay Above Dock ───────────────────
-    Item {
-        id: mediaCardWrap
-        z: 22
-        anchors.bottom: dockStatusChip.visible ? dockStatusChip.top : unifiedDock.top
-        anchors.bottomMargin: 12
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: mediaCardOverlay.width
-        height: mediaCardOverlay.height
-        visible: root.hasActiveMedia && opacity > 0.01
-        opacity: (root.mediaExpanded || mediaCardOverlay.morphAnimating) ? 1.0 : 0.0
-
-        Behavior on opacity {
-            NumberAnimation { duration: Tokens.anim.durations.small; easing: Tokens.anim.standardDecel }
-        }
-
-        LockMediaMorphPill {
-            id: mediaCardOverlay
-            lock: root.lock
-            elementOpacity: root.elementOpacity
-            blurActive: root.blurActive
-            surfaceColor: root.dockSurface
-            allowTapToggle: false
-            expanded: root.mediaExpanded
-            onCollapseRequested: root.mediaExpanded = false
-        }
+    // ── Detached M3 Shared-Element Media Morph Overlay ─────────────────────────
+    DockMediaMorphOverlay {
+        id: mediaOverlay
+        lock: root.lock
+        elementOpacity: root.elementOpacity
+        blurActive: root.blurActive
+        sourceColor: root.dockSurface
+        targetColor: root.dockSurface
     }
 
     // ── Bottom-Center Single Unified Floating Dock ───────────────────────────
@@ -539,8 +543,9 @@ Item {
                     Layout.preferredHeight: 38
                     radius: 19
                     color: dockPassHover.hovered
-                        ? Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.88 : 0.98)
-                        : Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.76 : 0.92)
+                        ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.72) : Math.min(1.0, root.elementOpacity * 0.92))
+                        : Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.58) : Math.min(1.0, root.elementOpacity * 0.85))
+                    Behavior on color { CAnim {} }
 
                     HoverHandler {
                         id: dockPassHover
@@ -630,57 +635,100 @@ Item {
             }
 
             Rectangle {
-                visible: root.hasActiveMedia
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 24
                 color: Colours.palette.m3outlineVariant
             }
 
-            // Mini Media Segment (tap art to toggle full MediaMorphOverlay card)
-            RowLayout {
-                visible: root.hasActiveMedia
-                spacing: Tokens.spacing.small
+            // Mini Cat Peek (when no media is active)
+            StyledClippingRect {
+                visible: !root.hasActiveMedia
+                Layout.preferredWidth: 72
+                Layout.preferredHeight: 32
+                radius: 16
+                color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.55)
 
-                StyledClippingRect {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    radius: 16
-                    color: Qt.alpha(Players.musicOnSurfaceColor, 0.12)
-
-                    Image {
-                        id: dockArt
-                        anchors.fill: parent
-                        source: root.hasActiveMedia ? Players.getArtUrl(Players.active) : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        sourceSize: Qt.size(64, 64)
-                        opacity: status === Image.Ready && source !== "" ? 1 : 0
-                    }
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        visible: dockArt.status !== Image.Ready
-                        text: "music_note"
-                        iconPointSize: 16
-                        color: Players.musicOnSurfaceColor
-                    }
-
-                    StateLayer {
-                        radius: 16
-                        color: Players.musicOnSurfaceColor
-                        onClicked: root.mediaExpanded = !root.mediaExpanded
+                Loader {
+                    anchors.fill: parent
+                    active: !root.hasActiveMedia
+                    sourceComponent: Component {
+                        CatScene {
+                            lock: root.lock
+                            layout: "peek"
+                            running: !root.lock || (root.lock.contentReady && !root.lock.unlocking)
+                        }
                     }
                 }
+            }
 
-                MorphControlButton {
-                    width: 32
-                    height: 32
-                    emphasized: true
-                    elevated: false
-                    iconSize: 14
-                    iconName: root.isPlaying ? "pause" : "play_arrow"
-                    onClicked: Players.togglePlaying()
+            // Mini Media Pill (fixed-size static anchor; hides instantaneously while overlay morphs)
+            StyledRect {
+                id: dockMiniMediaPill
+                visible: root.hasActiveMedia
+                Layout.preferredWidth: 74
+                Layout.preferredHeight: 38
+                implicitWidth: 74
+                implicitHeight: 38
+                radius: 19
+                color: miniMediaHover.hovered
+                    ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? 0.72 : 0.92)
+                    : Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? 0.62 : 0.86)
+                border.width: 0
+                opacity: mediaOverlay.morphProgress > 0.001 ? 0 : 1
+
+                Behavior on color { CAnim {} }
+
+                HoverHandler {
+                    id: miniMediaHover
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                StateLayer {
+                    radius: 19
+                    color: Players.musicOnSurfaceColor
+                    onClicked: mediaOverlay.toggle(dockMiniMediaPill, unifiedDock)
+                }
+
+                RowLayout {
+                    id: miniMediaRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    StyledClippingRect {
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
+                        radius: 15
+                        color: Qt.alpha(Players.musicOnSurfaceColor, 0.12)
+
+                        Image {
+                            id: dockArt
+                            anchors.fill: parent
+                            source: root.hasActiveMedia ? Players.getArtUrl(Players.active) : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: false
+                            sourceSize: Qt.size(60, 60)
+                            opacity: status === Image.Ready && source !== "" ? 1 : 0
+                        }
+
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            visible: dockArt.status !== Image.Ready
+                            text: "music_note"
+                            iconPointSize: 15
+                            color: Players.musicOnSurfaceColor
+                        }
+                    }
+
+                    MorphControlButton {
+                        width: 30
+                        height: 30
+                        emphasized: true
+                        elevated: false
+                        iconSize: 14
+                        iconName: root.isPlaying ? "pause" : "play_arrow"
+                        onClicked: Players.togglePlaying()
+                    }
                 }
             }
 
