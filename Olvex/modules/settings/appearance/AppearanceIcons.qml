@@ -1283,31 +1283,12 @@ Item {
                 visible: root.currentTab === 1
                 spacing: Tokens.spacing.normal
 
-                // Loading indicator (Shape-morphing LoadingIndicator from QS Panel)
-        Item {
-            visible: root.marketLoading && root.marketList.length === 0
-            Layout.fillWidth: true
-            Layout.preferredHeight: 180
-
-            ColumnLayout {
-                anchors.centerIn: parent
-                spacing: Tokens.spacing.normal
-
-                LoadingIndicator {
-                    Layout.alignment: Qt.AlignHCenter
-                    implicitSize: 44
-                    color: Colours.palette.m3primary
-                    animated: root.marketLoading && root.marketList.length === 0
-                }
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("Fetching online icon themes from Store...")
-                    color: Colours.palette.m3onSurfaceVariant
-                    textPointSize: Tokens.font.size.normal
-                    font.weight: Font.Medium
-                }
-            }
+        // Skeleton Loading State (initial)
+        StoreSkeletonGrid {
+            active: root.marketLoading && root.marketList.length === 0
+            containerWidth: marketContentCol.width
+            cardHeight: 236
+            rowCount: 2
         }
 
         // Empty / No results state

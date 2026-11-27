@@ -1348,31 +1348,12 @@ Item {
                 spacing: Tokens.spacing.large
                 visible: root.currentTab === 1
 
-                // Loading State (initial)
-                Item {
-                    visible: root.marketLoading && root.marketList.length === 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 260
-
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: Tokens.spacing.normal
-
-                        LoadingIndicator {
-                            Layout.alignment: Qt.AlignHCenter
-                            implicitSize: 44
-                            color: Colours.palette.m3primary
-                            animated: root.marketLoading && root.marketList.length === 0
-                        }
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("Discovering high-resolution wallpapers from Wallhaven…")
-                            color: Colours.palette.m3onSurfaceVariant
-                            textPointSize: Tokens.font.size.normal
-                            font.weight: Font.Medium
-                        }
-                    }
+                // Skeleton Loading State (initial)
+                StoreSkeletonGrid {
+                    active: root.marketLoading && root.marketList.length === 0
+                    containerWidth: marketContentCol.width
+                    cardHeight: 250
+                    rowCount: 2
                 }
 
                 // Empty / No Results State
