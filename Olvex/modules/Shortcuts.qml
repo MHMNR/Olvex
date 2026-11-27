@@ -255,7 +255,14 @@ Scope {
             if (SetupFactory.active) return;
             const props = {};
             if (page) props.active = page;
-            if (section) props.activeSection = section;
+            if (section) {
+                if (section === "wallpapers:store") {
+                    props.activeSection = "wallpapers";
+                    props.wallpapersTab = 1;
+                } else {
+                    props.activeSection = section;
+                }
+            }
             WindowFactory.create(null, props);
         }
 

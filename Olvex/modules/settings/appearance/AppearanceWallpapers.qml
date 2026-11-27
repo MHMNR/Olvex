@@ -27,6 +27,9 @@ Item {
     Component.onCompleted: {
         revealAnim.start();
         Wallpapers.ensureCatalog();
+        if (root.session && root.session.wallpapersTab > 0) {
+            root.currentTab = root.session.wallpapersTab;
+        }
         if (Wallpapers.isVideoPath(Wallpapers.actualCurrent)) {
             root.wallpaperMode = "live";
         } else if (GlobalConfig.background && GlobalConfig.background.liveWallpaper && GlobalConfig.background.liveWallpaper.enabled && Wallpapers.liveEntryObjects && Wallpapers.liveEntryObjects.length > 0) {
@@ -44,6 +47,27 @@ Item {
 
     // ── Tab state ──
     property int currentTab: 0 // 0: Local (My Wallpapers), 1: Store (Wallhaven)
+
+    onCurrentTabChanged: {
+        if (currentTab === 1 && marketList.length === 0) {
+            refreshMarket();
+        }
+    }
+
+    onSessionChanged: {
+        if (root.session && root.session.wallpapersTab > 0) {
+            root.currentTab = root.session.wallpapersTab;
+        }
+    }
+
+    Connections {
+        target: root.session ?? null
+        function onWallpapersTabChanged() {
+            if (root.session && root.session.wallpapersTab >= 0) {
+                root.currentTab = root.session.wallpapersTab;
+            }
+        }
+    }
 
     // ── Local Wallpaper Mode ──
     property string wallpaperMode: Wallpapers.isVideoPath(Wallpapers.actualCurrent) ? "live" : "static"

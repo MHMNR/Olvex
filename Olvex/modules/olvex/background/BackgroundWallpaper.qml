@@ -1,7 +1,10 @@
 
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Effects
 import QtMultimedia
+import Quickshell
+import Olvex
 import Olvex.Config
 import qs.components
 import qs.components.filedialog
@@ -16,6 +19,30 @@ Item {
 
     property string source: Wallpapers.perMonitorWallpaper ? (Wallpapers.monitorWallpapers[screen?.name ?? ""] ?? Wallpapers.actualCurrent) : Wallpapers.actualCurrent
     readonly property bool sourceIsVideo: Wallpapers.isVideoPath(source)
+    property bool _sourceFileMissing: false
+    readonly property bool showMissingWallpaper: !root.source || root._sourceFileMissing || (!root.sourceIsVideo && root.currentImage && root.currentImage.status === Image.Error)
+
+    function refreshSourceMissing(): void {
+        if (!root.source) {
+            root._sourceFileMissing = true;
+            return;
+        }
+        if (typeof CUtils !== "undefined" && typeof CUtils.fileExists === "function") {
+            root._sourceFileMissing = !CUtils.fileExists(root.source);
+        } else {
+            root._sourceFileMissing = false;
+        }
+    }
+
+    Connections {
+        target: Wallpapers
+        function onListChanged() {
+            root.refreshSourceMissing();
+        }
+        function onImageEntriesChanged() {
+            root.refreshSourceMissing();
+        }
+    }
     property bool immediateVideo: false
     property bool startupReady: false
     Timer {
@@ -216,6 +243,7 @@ Item {
     }
 
     onSourceChanged: {
+        refreshSourceMissing();
         const isVid = Wallpapers.isVideoPath(source);
         if (isVid)
             lastVideoSource = encodeFileUrl(source);
@@ -248,6 +276,7 @@ Item {
 
     Component.onCompleted: {
         debug(`component completed initialSource=${source}`);
+        refreshSourceMissing();
         if (immediateVideo)
             handleSourceChange();
         else
@@ -257,63 +286,147 @@ Item {
     Loader {
         asynchronous: true
         anchors.fill: parent
-        active: !root.source
+        active: root.showMissingWallpaper
+        z: 10
 
         sourceComponent: StyledRect {
             color: Colours.palette.m3surfaceContainer
+
+            FileDialog {
+                id: dialog
+
+                title: qsTr("Select wallpaper media")
+                filterLabel: qsTr("Image/video files")
+                filters: Images.validWallpaperExtensions
+                onAccepted: path => Wallpapers.setWallpaper(path, true)
+            }
 
             Row {
                 anchors.centerIn: parent
                 spacing: Tokens.spacing.large
 
-                MaterialIcon {
-                    text: "sentiment_stressed"
-                    color: Colours.palette.m3onSurfaceVariant
-                    iconPointSize: Tokens.font.size.extraLarge * 5
+                StyledRect {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 88
+                    height: 88
+                    radius: Tokens.rounding.full
+                    color: Colours.palette.m3primaryContainer
+                    border.width: 0
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: "folder_off"
+                        color: Colours.palette.m3onPrimaryContainer
+                        iconPointSize: 44
+                    }
                 }
 
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(640, Math.max(320, root.width - 280))
                     spacing: Tokens.spacing.small
 
                     StyledText {
-                        text: qsTr("Wallpaper missing?")
-                        color: Colours.palette.m3onSurfaceVariant
-                        textPointSize: Tokens.font.size.extraLarge * 2
+                        width: parent.width
+                        text: qsTr("No wallpaper found")
+                        color: Colours.palette.m3onSurface
+                        textPointSize: Tokens.font.size.extraLarge * 1.6
                         font.bold: true
+                        wrapMode: Text.WordWrap
                     }
 
-                    StyledRect {
-                        implicitWidth: selectWallText.implicitWidth + Tokens.padding.large * 2
-                        implicitHeight: selectWallText.implicitHeight + Tokens.padding.small * 2
-                        radius: Tokens.rounding.full
-                        color: Colours.palette.m3primary
+                    StyledText {
+                        width: parent.width
+                        text: qsTr("Check your Wallpapers folder (%1) and verify that the folder exists and contains wallpapers.").arg(Paths.shortenHome(Paths.wallsdir))
+                        color: Colours.palette.m3onSurfaceVariant
+                        textPointSize: Tokens.font.size.normal * 1.15
+                        wrapMode: Text.WordWrap
+                    }
 
-                        FileDialog {
-                            id: dialog
+                    StyledText {
+                        width: parent.width
+                        text: qsTr("Place your wallpapers in that folder, or download wallpapers directly from the Store.")
+                        color: Colours.palette.m3onSurfaceVariant
+                        textPointSize: Tokens.font.size.normal * 1.15
+                        wrapMode: Text.WordWrap
+                    }
 
-                            title: qsTr("Select wallpaper media")
-                            filterLabel: qsTr("Image/video files")
-                            filters: Images.validWallpaperExtensions
-                            onAccepted: path => Wallpapers.setWallpaper(path)
-                        }
+                    Item {
+                        width: 1
+                        height: Tokens.spacing.small
+                    }
 
-                        StateLayer {
-                            function onClicked(): void {
-                                dialog.open();
+                    Row {
+                        spacing: Tokens.spacing.normal
+
+                        StyledRect {
+                            implicitWidth: selectRow.implicitWidth + Tokens.padding.large * 2
+                            implicitHeight: Math.max(44, selectRow.implicitHeight + Tokens.padding.normal * 2)
+                            radius: Tokens.rounding.full
+                            color: Colours.palette.m3secondaryContainer
+                            border.width: 0
+
+                            StateLayer {
+                                radius: parent.radius
+                                color: Colours.palette.m3onSecondaryContainer
+                                onClicked: dialog.open()
                             }
 
-                            radius: parent.radius
-                            color: Colours.palette.m3onPrimary
+                            Row {
+                                id: selectRow
+                                anchors.centerIn: parent
+                                spacing: Tokens.spacing.small
+
+                                MaterialIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "folder_open"
+                                    color: Colours.palette.m3onSecondaryContainer
+                                    iconPointSize: 20
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: qsTr("Select file")
+                                    color: Colours.palette.m3onSecondaryContainer
+                                    textPointSize: Tokens.font.size.normal
+                                    font.weight: Font.Medium
+                                }
+                            }
                         }
 
-                        StyledText {
-                            id: selectWallText
+                        StyledRect {
+                            implicitWidth: storeRow.implicitWidth + Tokens.padding.large * 2
+                            implicitHeight: Math.max(44, storeRow.implicitHeight + Tokens.padding.normal * 2)
+                            radius: Tokens.rounding.full
+                            color: Colours.palette.m3primary
+                            border.width: 0
 
-                            anchors.centerIn: parent
-                            text: qsTr("Set it now!")
-                            color: Colours.palette.m3onPrimary
-                            textPointSize: Tokens.font.size.large
+                            StateLayer {
+                                radius: parent.radius
+                                color: Colours.palette.m3onPrimary
+                                onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "settings", "open", "appearance", "wallpapers:store"])
+                            }
+
+                            Row {
+                                id: storeRow
+                                anchors.centerIn: parent
+                                spacing: Tokens.spacing.small
+
+                                MaterialIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "storefront"
+                                    color: Colours.palette.m3onPrimary
+                                    iconPointSize: 20
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: qsTr("Open Store")
+                                    color: Colours.palette.m3onPrimary
+                                    textPointSize: Tokens.font.size.normal
+                                    font.weight: Font.Medium
+                                }
+                            }
                         }
                     }
                 }

@@ -32,6 +32,7 @@ Singleton {
             property alias navExpanded: cc.navExpanded
             property alias currentId: cc.currentId
             property alias activeSection: cc.activeSection
+            property alias wallpapersTab: cc.wallpapersTab
 
             // Transparent window background for glass transparency + Hyprland blur
             color: "transparent"

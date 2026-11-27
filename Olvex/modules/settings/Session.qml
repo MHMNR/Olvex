@@ -20,6 +20,7 @@ QtObject {
     property string currentId: "" // "" → home
     property string pageId: ""
     property string activeSection: ""
+    property int wallpapersTab: 0
     property string query: ""
     property rect srcRect: Qt.rect(0, 0, 0, 0)
     property bool modalActive: false

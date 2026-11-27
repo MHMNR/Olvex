@@ -25,6 +25,7 @@ Item {
     property alias navExpanded: session.navExpanded
     property alias currentId: session.currentId
     property alias activeSection: session.activeSection
+    property alias wallpapersTab: session.wallpapersTab
 
     readonly property bool initialOpeningComplete: true
     readonly property Session session: Session {
