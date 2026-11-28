@@ -280,6 +280,48 @@ Singleton {
         }
     }
 
+    property PwNode _swellStream: null
+    property real _swellTargetVol: 1.0
+    property real _swellFactor: 1.0
+
+    on_SwellFactorChanged: {
+        if (_swellStream && _swellStream.ready && _swellStream.audio && !_swellStream.audio.muted) {
+            _swellStream.audio.volume = Math.max(0, Math.min(GlobalConfig.services.maxVolume, _swellTargetVol * _swellFactor));
+        }
+    }
+
+    NumberAnimation {
+        id: unlockSwellAnim
+        target: root
+        property: "_swellFactor"
+        from: 0.88
+        to: 1.0
+        duration: 300
+        easing.type: Easing.OutCubic
+        onFinished: {
+            root._swellStream = null;
+            root._swellFactor = 1.0;
+        }
+    }
+
+    function swellActiveMediaOnUnlock(): void {
+        const active = root.streams.find(s => s && s.ready && s.audio && !s.audio.muted && s.audio.volume > 0.05);
+        if (!active)
+            return;
+        unlockSwellAnim.stop();
+        root._swellStream = active;
+        root._swellTargetVol = active.audio.volume;
+        root._swellFactor = 0.88;
+        unlockSwellAnim.restart();
+    }
+
+    Connections {
+        target: LockState
+        function onDesktopReveal(style, originNorm) {
+            root.swellActiveMediaOnUnlock();
+        }
+    }
+
     IpcHandler {
         function cycleOutput(): void {
             root.cycleNextAudioOutput();

@@ -49,6 +49,36 @@ Item {
     visible: width > 0
     implicitWidth: fullscreen ? 0 : safeBorder.thickness
 
+    property real unlockSlideX: 0
+    transform: Translate {
+        x: root.unlockSlideX
+    }
+
+    NumberAnimation {
+        id: unlockSlideAnim
+        target: root
+        property: "unlockSlideX"
+        to: 0
+        duration: 520
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+    }
+
+    Connections {
+        target: LockState
+        function onLockedChanged() {
+            if (LockState.locked) {
+                unlockSlideAnim.stop();
+                root.unlockSlideX = -20;
+            }
+        }
+        function onDesktopReveal(style, originNorm) {
+            unlockSlideAnim.stop();
+            root.unlockSlideX = -20;
+            unlockSlideAnim.restart();
+        }
+    }
+
     states: State {
         name: "visible"
         when: root.shouldBeVisible

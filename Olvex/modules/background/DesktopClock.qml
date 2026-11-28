@@ -15,6 +15,13 @@ Item {
     required property real absY
 
     opacity: (LockState.locked && LockState.lockClockVisible) ? 0 : 1
+    Behavior on opacity {
+        enabled: !LockState.lockClockVisible && !LockState.unlocking
+        NumberAnimation {
+            duration: 200
+            easing.type: Easing.OutCubic
+        }
+    }
 
     readonly property bool desktopOccluded: {
         const _dep = Hypr.toplevelUpdateCounter + Hypr.activeWsId;
@@ -31,7 +38,7 @@ Item {
             width: layout.width,
             height: layout.height,
             scale: root.clockScale,
-            visible: root.visible && layout.width > 0 && layout.height > 0
+            visible: root.visible && !root.desktopOccluded && layout.width > 0 && layout.height > 0
         });
     }
 
@@ -39,6 +46,7 @@ Item {
     onAbsYChanged: reportRect()
     onClockScaleChanged: reportRect()
     onVisibleChanged: reportRect()
+    onDesktopOccludedChanged: reportRect()
     Component.onCompleted: Qt.callLater(reportRect)
 
     property real uiScale: 1.0

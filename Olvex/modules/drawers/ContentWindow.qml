@@ -178,6 +178,7 @@ StyledWindow {
     readonly property bool fullscreenOverlayActive: (visibilities.powermenu && (Config.powermenu.enabled ?? true))
                                                  || panels.powermenu.visible
                                                  || chargingRippleOverlay.active
+                                                 || unlockPortalVeil.active
                                                  || appLaunchMorphId.visible
                                                  || root.borderThickness > 0
 
@@ -290,6 +291,12 @@ StyledWindow {
         }
     }
 
+    // Wallpaper-over-wallpaper optical bridge for Lockscreen → Desktop window reveal (below Bar/Panels)
+    UnlockPortalVeil {
+        id: unlockPortalVeil
+        screen: root.screen
+    }
+
     readonly property real shellBlobAlpha: Colours.transparencyEnabled ? Colours.transparencyBase : 1.0
 
     Item {
@@ -309,8 +316,9 @@ StyledWindow {
             opacity: root.isVisible ? 1 : 0
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 200
-                    easing.type: Easing.OutCubic
+                    duration: root.isVisible ? 380 : 200
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
                 }
             }
 
@@ -509,8 +517,9 @@ StyledWindow {
         opacity: isVisible ? 1 : 0
 
         Behavior on opacity {
+            enabled: !root.isVisible
             NumberAnimation {
-                duration: 250
+                duration: 180
                 easing.type: Easing.OutCubic
             }
         }
@@ -588,11 +597,12 @@ StyledWindow {
                 enabled: !visibilities.powermenu
                 visible: opacity > 0
 
-                // Smooth entrance for bar
+                // Smooth entrance for bar (instant opacity on unlock so BarWrapper track glide shines)
                 opacity: visibilities.powermenu ? 0 : (root.isVisible ? 1 : 0)
                 Behavior on opacity {
+                    enabled: visibilities.powermenu || !root.isVisible
                     NumberAnimation {
-                        duration: 250
+                        duration: 200
                         easing.type: Easing.OutCubic
                     }
                 }

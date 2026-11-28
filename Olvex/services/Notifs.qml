@@ -20,6 +20,7 @@ Singleton {
 
     // ── Bar Notification Pill State ──
     property NotifData currentBarNotif: null
+    property NotifData _queuedUnlockNotif: null
     property bool barNotifPopping: false
     readonly property bool hasBarNotif: (currentBarNotif !== null && !currentBarNotif.closed) || (barQueue && barQueue.some(n => n && !n.closed)) || barNotifPopping
     property var barQueue: []
@@ -214,8 +215,12 @@ Singleton {
             });
             root.list = [comp, ...root.list];
             if (root.shouldShowPopup()) {
-                root.showInBar(comp);
-                UiSounds.playNotification(notif.urgency);
+                if (LockState.locked) {
+                    root._queuedUnlockNotif = comp;
+                } else {
+                    root.showInBar(comp);
+                    UiSounds.playNotification(notif.urgency);
+                }
             }
         }
     }
@@ -283,6 +288,30 @@ Singleton {
         }
 
         target: "notifs"
+    }
+
+    Timer {
+        id: unlockNotifTimer
+        interval: 420
+        onTriggered: {
+            const pending = root._queuedUnlockNotif;
+            root._queuedUnlockNotif = null;
+            if (pending && !pending.closed && !LockState.locked) {
+                root.showInBar(pending);
+                if (pending.notification)
+                    UiSounds.playNotification(pending.notification.urgency);
+            }
+        }
+    }
+
+    Connections {
+        target: LockState
+        function onDesktopReveal(style, originNorm) {
+            if (root._queuedUnlockNotif && !root._queuedUnlockNotif.closed)
+                unlockNotifTimer.restart();
+            else
+                root._queuedUnlockNotif = null;
+        }
     }
 
     Component {

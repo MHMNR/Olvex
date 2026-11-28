@@ -129,6 +129,18 @@ Singleton {
             play(GlobalConfig.services.uiSounds.toastSound || "toast.mp3");
     }
 
+    property real _lastUnlockSoundTime: 0
+
+    function playUnlock() {
+        if (!GlobalConfig.services.uiSounds.enabled)
+            return;
+        const now = Date.now();
+        if (now - _lastUnlockSoundTime < 500)
+            return;
+        _lastUnlockSoundTime = now;
+        play(GlobalConfig.services.uiSounds.toastSound || "toast.mp3", 0.35);
+    }
+
     function playWarning() {
         _lastHardwareSoundTime = Date.now();
         if (GlobalConfig.services.uiSounds.enabled && GlobalConfig.services.uiSounds.warnings)

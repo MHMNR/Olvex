@@ -720,6 +720,48 @@ Item {
         opacity: root.secondaryPanelVisible ? 1 : 0
         y: root.secondaryPanelVisible ? safeParentHeight + root.bottomMargin - height : safeParentHeight + root.bottomMargin
 
+        property real unlockSlideY: 0
+        transform: Translate {
+            y: secondaryPanel.unlockSlideY
+        }
+
+        NumberAnimation {
+            id: unlockDockAnim
+            target: secondaryPanel
+            property: "unlockSlideY"
+            to: 0
+            duration: 520
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+        }
+
+        Timer {
+            id: unlockDockDelay
+            interval: (LockState.lastUnlockedStyle === "unified-dock" || LockState.lastUnlockedStyle === "command-bar") ? 0 : 30
+            onTriggered: unlockDockAnim.restart()
+        }
+
+        Connections {
+            target: LockState
+            function onLockedChanged() {
+                if (LockState.locked) {
+                    unlockDockDelay.stop();
+                    unlockDockAnim.stop();
+                    secondaryPanel.unlockSlideY = 24;
+                }
+            }
+            function onDesktopReveal(style, originNorm) {
+                if (root.secondaryPanelEnabled && root.secondaryPanelVisible) {
+                    unlockDockAnim.stop();
+                    secondaryPanel.unlockSlideY = 24;
+                    unlockDockDelay.interval = (style === "unified-dock" || style === "command-bar") ? 0 : 30;
+                    unlockDockDelay.restart();
+                } else {
+                    secondaryPanel.unlockSlideY = 0;
+                }
+            }
+        }
+
         Behavior on opacity {
             NumberAnimation {
                 duration: 300

@@ -352,8 +352,15 @@ ColumnLayout {
             }
         }
 
-        property real entryXOffset: -50
+        readonly property int cascadeDelay: {
+            const bottomUp = LockState.lastUnlockedStyle === "unified-dock" || LockState.lastUnlockedStyle === "command-bar";
+            const idx = bottomUp ? Math.max(0, root.barEntries.length - 1 - wrapperItem.index) : wrapperItem.index;
+            return idx * 14;
+        }
+
+        property real entryXOffset: -24
         opacity: 0
+        scale: 1.0
         transform: [
             Translate { x: wrapperItem.entryXOffset },
             Translate { y: wrapperItem.animatedShiftY }
@@ -365,9 +372,30 @@ ColumnLayout {
             }
         }
 
+        Connections {
+            target: LockState
+            function onLockedChanged() {
+                if (LockState.locked) {
+                    entryAnim.stop();
+                    wrapperItem.entryXOffset = 0;
+                    wrapperItem.scale = 0.94;
+                    wrapperItem.opacity = 0;
+                }
+            }
+            function onDesktopReveal(style, originNorm) {
+                if (wrapperItem.enabled) {
+                    entryAnim.stop();
+                    wrapperItem.entryXOffset = 0;
+                    wrapperItem.scale = 0.94;
+                    wrapperItem.opacity = 0;
+                    entryAnim.restart();
+                }
+            }
+        }
+
         SequentialAnimation {
             id: entryAnim
-            PauseAnimation { duration: wrapperItem.index * 45 }
+            PauseAnimation { duration: wrapperItem.cascadeDelay }
             ParallelAnimation {
                 NumberAnimation {
                     target: wrapperItem
@@ -378,10 +406,19 @@ ColumnLayout {
                 }
                 NumberAnimation {
                     target: wrapperItem
+                    property: "scale"
+                    to: 1.0
+                    duration: 380
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+                }
+                NumberAnimation {
+                    target: wrapperItem
                     property: "opacity"
                     to: 1
-                    duration: Tokens.anim.durations.expressiveDefaultEffects
-                    easing: Tokens.anim.expressiveDefaultEffects
+                    duration: 380
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
                 }
             }
         }
@@ -403,8 +440,14 @@ ColumnLayout {
             }
         }
 
-        property real entryXOffset: -50
+        readonly property int cascadeDelay: {
+            const bottomUp = LockState.lastUnlockedStyle === "unified-dock" || LockState.lastUnlockedStyle === "command-bar";
+            return bottomUp ? 0 : (root.barEntries.length * 14);
+        }
+
+        property real entryXOffset: -24
         opacity: 0
+        scale: 1.0
         transform: [
             Translate { x: osIconWrapper.entryXOffset },
             Translate { y: osIconWrapper.animatedShiftY }
@@ -414,9 +457,28 @@ ColumnLayout {
             entryAnim.start();
         }
 
+        Connections {
+            target: LockState
+            function onLockedChanged() {
+                if (LockState.locked) {
+                    entryAnim.stop();
+                    osIconWrapper.entryXOffset = 0;
+                    osIconWrapper.scale = 0.94;
+                    osIconWrapper.opacity = 0;
+                }
+            }
+            function onDesktopReveal(style, originNorm) {
+                entryAnim.stop();
+                osIconWrapper.entryXOffset = 0;
+                osIconWrapper.scale = 0.94;
+                osIconWrapper.opacity = 0;
+                entryAnim.restart();
+            }
+        }
+
         SequentialAnimation {
             id: entryAnim
-            PauseAnimation { duration: root.barEntries.length * 45 }
+            PauseAnimation { duration: osIconWrapper.cascadeDelay }
             ParallelAnimation {
                 NumberAnimation {
                     target: osIconWrapper
@@ -427,10 +489,19 @@ ColumnLayout {
                 }
                 NumberAnimation {
                     target: osIconWrapper
+                    property: "scale"
+                    to: 1.0
+                    duration: 380
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+                }
+                NumberAnimation {
+                    target: osIconWrapper
                     property: "opacity"
                     to: 1
-                    duration: Tokens.anim.durations.expressiveDefaultEffects
-                    easing: Tokens.anim.expressiveDefaultEffects
+                    duration: 380
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
                 }
             }
         }

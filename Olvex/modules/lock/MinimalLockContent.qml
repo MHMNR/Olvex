@@ -48,10 +48,11 @@ Item {
     readonly property int authOffset: 48
     readonly property bool isTransitioning: entranceAnim.running || exitAnim.running
     property bool morphReady: false
+    property bool canMorphClock: false
     property bool entranceStarted: false
     property real morphDx: 0
-    property real morphDy: -24
-    property real morphScale: 1.0
+    property real morphDy: -20
+    property real morphScale: 0.95
 
     function prepareClockMorph() {
         const scr = root.screen ? root.screen.name : (root.lock && root.lock.screen ? root.lock.screen.name : "");
@@ -74,8 +75,8 @@ Item {
             }
         }
         root.morphDx = 0;
-        root.morphDy = -24;
-        root.morphScale = 1.0;
+        root.morphDy = -20;
+        root.morphScale = 0.95;
         return false;
     }
 
@@ -87,6 +88,7 @@ Item {
             minimalClock.y = root.morphDy;
             minimalClock.scale = root.morphScale;
             root.morphReady = true;
+            root.canMorphClock = true;
             LockState.lockClockVisible = true;
         }
     }
@@ -158,13 +160,22 @@ Item {
     function startLockEntrance() {
         if (!root.lock || !root.lock.contentReady || root.entranceStarted)
             return;
-        root.prepareClockMorph();
-        minimalClock.x = root.morphDx;
-        minimalClock.y = root.morphDy;
-        minimalClock.scale = root.morphScale;
-        root.morphReady = true;
+        root.canMorphClock = root.prepareClockMorph();
+        if (root.canMorphClock) {
+            minimalClock.x = root.morphDx;
+            minimalClock.y = root.morphDy;
+            minimalClock.scale = root.morphScale;
+            minimalClock.opacity = 1.0;
+            LockState.lockClockVisible = true;
+        } else {
+            minimalClock.x = 0;
+            minimalClock.y = -20;
+            minimalClock.scale = 0.95;
+            minimalClock.opacity = 0.0;
+            LockState.lockClockVisible = false;
+        }
+        root.morphReady = root.canMorphClock;
         root.entranceStarted = true;
-        LockState.lockClockVisible = true;
         entranceAnim.start();
     }
 
@@ -179,16 +190,18 @@ Item {
                 statusPill.expanded = false;
                 mediaPill.expanded = false;
                 entranceAnim.stop();
-                root.prepareClockMorph();
+                root.canMorphClock = root.prepareClockMorph();
                 exitAnim.start();
             } else if (root.lock && root.lock.locked) {
                 exitAnim.stop();
                 root.morphReady = false;
+                root.canMorphClock = false;
                 root.entranceStarted = false;
                 LockState.lockClockVisible = false;
                 minimalClock.x = 0;
                 minimalClock.y = 0;
                 minimalClock.scale = 1.0;
+                minimalClock.opacity = 1.0;
                 topBarTrans.y = 0;
                 authTrans.y = 0;
                 bottomBarTrans.y = 0;
@@ -237,6 +250,13 @@ Item {
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
                 }
+                NumberAnimation {
+                    target: minimalClock
+                    property: "opacity"
+                    to: 1.0
+                    duration: 260
+                    easing.type: Easing.OutCubic
+                }
             }
         }
 
@@ -282,38 +302,43 @@ Item {
             target: topBarTrans
             property: "y"
             to: -root.vOffset
-            duration: Tokens.anim.durations.normal
-            easing: Tokens.anim.standardAccel
+            duration: 280
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
         }
 
         // Clock reverse-morphs back to desktop clock
-        SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            ParallelAnimation {
-                NumberAnimation {
-                    target: minimalClock
-                    property: "x"
-                    to: root.morphDx
-                    duration: 780
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-                }
-                NumberAnimation {
-                    target: minimalClock
-                    property: "y"
-                    to: root.morphDy
-                    duration: 780
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-                }
-                NumberAnimation {
-                    target: minimalClock
-                    property: "scale"
-                    to: root.morphScale
-                    duration: 780
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-                }
+        ParallelAnimation {
+            NumberAnimation {
+                target: minimalClock
+                property: "x"
+                to: root.morphDx
+                duration: 300
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: minimalClock
+                property: "y"
+                to: root.morphDy
+                duration: 300
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: minimalClock
+                property: "scale"
+                to: root.morphScale
+                duration: 300
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: minimalClock
+                property: "opacity"
+                to: root.canMorphClock ? 1.0 : 0.0
+                duration: 220
+                easing.type: Easing.OutCubic
             }
         }
 
@@ -322,15 +347,16 @@ Item {
                 target: authTrans
                 property: "y"
                 to: root.authOffset
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standardAccel
+                duration: 280
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
             }
             NumberAnimation {
                 target: authCapsule
                 property: "opacity"
                 to: 0
-                duration: Tokens.anim.durations.small
-                easing: Tokens.anim.standardAccel
+                duration: 210
+                easing.type: Easing.OutCubic
             }
         }
 
@@ -338,16 +364,10 @@ Item {
             target: bottomBarTrans
             property: "y"
             to: root.vOffset
-            duration: Tokens.anim.durations.normal
-            easing: Tokens.anim.standardAccel
+            duration: 280
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
         }
-    }
-
-    // ── Subtle Wallpaper Scrim ───────────────────────────────────────────────
-    Rectangle {
-        anchors.fill: parent
-        visible: GlobalConfig.lock.dimWallpaper
-        color: Qt.alpha(Colours.palette.m3scrim, 0.25)
     }
 
     // ── Dismissal Layer (collapses expanded pills on background tap) ─────────

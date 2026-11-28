@@ -46,44 +46,56 @@ WlSessionLockSurface {
     // ── Wallpaper with optional blur/dim ─────────────────────────────────────
     readonly property alias wallpaperItem: wallpaper
 
-    OlvexBg.BackgroundWallpaper {
-        id: wallpaper
+    property real wallBlurStrength: 0.0
+    property real wallDimStrength: 0.0
+
+    readonly property bool wallEffectActive: (GlobalConfig.lock.blurBackground && wallBlurStrength > 0.001) || (GlobalConfig.lock.dimWallpaper && wallDimStrength > 0.001)
+
+    Item {
+        id: wallStage
         anchors.fill: parent
-        screen: root.screen
-        immediateVideo: true
         z: -2
+        clip: true
         scale: 1.0
-    }
 
-    readonly property bool wallEffectActive: GlobalConfig.lock.blurBackground || GlobalConfig.lock.dimWallpaper
+        OlvexBg.BackgroundWallpaper {
+            id: wallpaper
+            anchors.fill: parent
+            screen: root.screen
+            immediateVideo: true
+            z: 0
+            scale: 1.0
+            opacity: 1.0
+        }
 
-    ShaderEffectSource {
-        id: wallBlurSource
-        anchors.fill: parent
-        sourceItem: root.wallEffectActive ? wallpaper : null
-        live: root.wallEffectActive
-        visible: false
-        textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
-        smooth: true
-    }
+        ShaderEffectSource {
+            id: wallBlurSource
+            anchors.fill: parent
+            sourceItem: root.wallEffectActive ? wallpaper : null
+            live: root.wallEffectActive
+            visible: false
+            textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+            smooth: true
+        }
 
-    MultiEffect {
-        id: wallEffect
-        anchors.fill: parent
-        z: -1
-        source: wallBlurSource
-        visible: root.wallEffectActive
-        autoPaddingEnabled: false
-        blurEnabled: GlobalConfig.lock.blurBackground
-        blur: GlobalConfig.lock.blurBackground ? 1.0 : 0.0
-        blurMax: Math.max(1, Math.min(64, GlobalConfig.lock.blurRadius || 48))
-        saturation: GlobalConfig.lock.blurBackground ? -0.15 : 0.0
-        contrast: GlobalConfig.lock.blurBackground ? 0.05 : 0.0
-        colorizationColor: "black"
-        colorization: GlobalConfig.lock.dimWallpaper ? 0.40 : 0.0
-        layer.enabled: root.wallEffectActive
-        layer.smooth: true
-        layer.textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+        MultiEffect {
+            id: wallEffect
+            anchors.fill: parent
+            z: 1
+            source: wallBlurSource
+            visible: root.wallEffectActive
+            autoPaddingEnabled: false
+            blurEnabled: GlobalConfig.lock.blurBackground && root.wallBlurStrength > 0.001
+            blur: root.wallBlurStrength
+            blurMax: Math.max(1, Math.min(64, GlobalConfig.lock.blurRadius || 48))
+            saturation: GlobalConfig.lock.blurBackground ? -0.15 * root.wallBlurStrength : 0.0
+            contrast: GlobalConfig.lock.blurBackground ? 0.05 * root.wallBlurStrength : 0.0
+            colorizationColor: "black"
+            colorization: root.wallDimStrength
+            layer.enabled: root.wallEffectActive
+            layer.smooth: true
+            layer.textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+        }
     }
 
     // ── Shared Card Backdrop Blur Buffer ────────────────────────────────────
@@ -137,8 +149,10 @@ WlSessionLockSurface {
         if (root.contentReady || root.width <= 0 || root.height <= 0 || content.status !== Loader.Ready)
             return;
         Qt.callLater(() => {
-            if (!root.contentReady && root.width > 0 && root.height > 0 && content.status === Loader.Ready)
+            if (!root.contentReady && root.width > 0 && root.height > 0 && content.status === Loader.Ready) {
                 root.contentReady = true;
+                wallLockBloomAnim.start();
+            }
         });
     }
 
@@ -148,6 +162,10 @@ WlSessionLockSurface {
     Component.onCompleted: {
         lockContent.opacity = 1
         statusBar.opacity = 1
+        wallpaper.opacity = 1
+        wallStage.scale = 1.0
+        wallBlurStrength = 0.0
+        wallDimStrength = 0.0
         backdropFadeIn.start()
         if (root.cardBlurActive)
             cardBlurSource.scheduleUpdate()
@@ -160,14 +178,6 @@ WlSessionLockSurface {
         from: 0; to: 1
         duration: 400
         easing.type: Easing.OutCubic
-    }
-
-    NumberAnimation {
-        id: backdropFadeOut
-        target: solidBackdrop; property: "opacity"
-        from: 1; to: 0
-        duration: 400
-        easing.type: Easing.InCubic
     }
 
     function useCardFallback() {
@@ -185,35 +195,111 @@ WlSessionLockSurface {
         function onStyleChanged() { root.effectiveStyle = root.configuredStyle }
     }
 
-    // ── EXIT: fire wallpaper zoom-out, wait for cards+zoom to finish, unlock ──
+    // ── ENTER: smooth bloom into lock blur/dim/depth ────────────────────────
+    ParallelAnimation {
+        id: wallLockBloomAnim
+
+        NumberAnimation {
+            target: wallStage
+            property: "scale"
+            from: 1.0
+            to: 1.032
+            duration: 500
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
+        }
+        NumberAnimation {
+            target: root
+            property: "wallBlurStrength"
+            from: 0.0
+            to: GlobalConfig.lock.blurBackground ? 1.0 : 0.0
+            duration: 500
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
+        }
+        NumberAnimation {
+            target: root
+            property: "wallDimStrength"
+            from: 0.0
+            to: GlobalConfig.lock.dimWallpaper ? 0.40 : 0.0
+            duration: 500
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
+        }
+    }
+
+    // ── EXIT: melt blur/dim, zoom-out cleanly to 1.00 before unmap ──────────
+    ParallelAnimation {
+        id: wallMeltAnim
+
+        NumberAnimation {
+            target: root
+            property: "wallBlurStrength"
+            to: 0.0
+            duration: 300
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "wallDimStrength"
+            to: 0.0
+            duration: 280
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: wallStage
+            property: "scale"
+            to: 1.0
+            duration: 310
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1, 1]
+        }
+    }
+
     SequentialAnimation {
         id: unlockAnim
 
         ScriptAction {
             script: {
+                wallLockBloomAnim.stop();
+                LockState.lastUnlockedStyle = root.effectiveStyle;
+                if (!LockState.authOriginSet) {
+                    if (root.effectiveStyle === "command-bar" || root.effectiveStyle === "unified-dock")
+                        LockState.authOriginNorm = Qt.point(0.5, 0.84);
+                    else if (root.effectiveStyle === "split-curtain")
+                        LockState.authOriginNorm = Qt.point(0.76, 0.56);
+                    else if (root.effectiveStyle === "diagonal-cascade")
+                        LockState.authOriginNorm = Qt.point(0.75, 0.72);
+                    else
+                        LockState.authOriginNorm = Qt.point(0.5, 0.52);
+                }
                 LockState.unlocking = true;
-                backdropFadeOut.start();
+                LockState.parkWorkspaceForUnlock();
+                UiSounds.playUnlock();
+                wallMeltAnim.start();
             }
         }
 
-        // Wait for all staggered card exits + reverse clock morph to finish (~860ms)
-        PauseAnimation { duration: 860 }
+        // Wait for overlapped card exits + clock morph (~300ms)
+        PauseAnimation { duration: 300 }
 
-        // Reveal DesktopClock on the desktop layer before unmapping LockSurface
-        // so the compositor swaps seamlessly with zero blink.
+        // Pre-arm desktop wallpaper bridge + reveal DesktopClock before surface unmap
         ScriptAction {
             script: {
+                LockState.portalArmed = true;
                 LockState.lockClockVisible = false;
             }
         }
 
-        PauseAnimation { duration: 35 }
+        PauseAnimation { duration: 20 }
 
         ScriptAction {
             script: {
                 root.lock.locked = false;
                 LockState.locked = false;
                 LockState.unlocking = false;
+                LockState.revealWorkspaceOnUnlock();
+                LockState.desktopReveal(LockState.lastUnlockedStyle, LockState.authOriginNorm);
             }
         }
     }

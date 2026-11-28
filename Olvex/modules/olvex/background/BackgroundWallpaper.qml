@@ -22,6 +22,11 @@ Item {
     property bool _sourceFileMissing: false
     readonly property bool showMissingWallpaper: !root.source || root._sourceFileMissing || (!root.sourceIsVideo && root.currentImage && root.currentImage.status === Image.Error)
 
+    function pulseUnlockVelocity(): void {
+        if (liveWallpaperLoader.item && liveWallpaperLoader.item.pulseUnlockVelocity)
+            liveWallpaperLoader.item.pulseUnlockVelocity();
+    }
+
     function refreshSourceMissing(): void {
         if (!root.source) {
             root._sourceFileMissing = true;
@@ -865,6 +870,21 @@ Item {
                         player.pause();
                     }
                 }
+            }
+
+            NumberAnimation {
+                id: unlockVelocityPulse
+                target: liveRoot.currentPlayer
+                property: "playbackRate"
+                from: 1.65
+                to: 1.0
+                duration: 420
+                easing.type: Easing.OutCubic
+            }
+
+            function pulseUnlockVelocity(): void {
+                if (playbackActive && currentPlayer && "playbackRate" in currentPlayer)
+                    unlockVelocityPulse.restart();
             }
 
             function promotePlayer(player: var): void {

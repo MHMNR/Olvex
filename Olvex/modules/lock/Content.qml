@@ -135,9 +135,9 @@ RowLayout {
     // Exit is reverse: R2 → R1 → L4 → L3 → L2 → L1
 
     readonly property bool isTransitioning: entranceAnim.running || exitAnim.running
-    readonly property int stagger: 70    // ms between each card
+    readonly property int stagger: 18    // ms between each card
     readonly property int dur: 850        // slide duration per card
-    readonly property int exitDur: 650   // exit duration per card
+    readonly property int exitDur: 210   // exit duration per card
     readonly property int offset: 500    // px off-screen start
 
     Connections {
@@ -199,28 +199,28 @@ RowLayout {
         // Right column — exits first (bottom then top)
         SequentialAnimation {
             PauseAnimation { duration: root.stagger }
-            NumberAnimation { target: r2Trans; property: "x"; to: root.offset; duration: root.exitDur; easing.type: Easing.InExpo }
+            NumberAnimation { target: r2Trans; property: "x"; to: root.offset; duration: root.exitDur; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1] }
         }
         SequentialAnimation {
-            NumberAnimation { target: r1Trans; property: "x"; to: root.offset; duration: root.exitDur; easing.type: Easing.InExpo }
+            NumberAnimation { target: r1Trans; property: "x"; to: root.offset; duration: root.exitDur; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1] }
         }
 
         // Left column — exits after right (bottom then top)
         SequentialAnimation {
             PauseAnimation { duration: root.stagger * 2 }
-            NumberAnimation { target: l4Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.InExpo }
+            NumberAnimation { target: l4Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1] }
         }
         SequentialAnimation {
             PauseAnimation { duration: root.stagger * 3 }
-            NumberAnimation { target: l3Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.InExpo }
+            NumberAnimation { target: l3Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1] }
         }
         SequentialAnimation {
             PauseAnimation { duration: root.stagger * 4 }
-            NumberAnimation { target: l2Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.InExpo }
+            NumberAnimation { target: l2Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1] }
         }
         SequentialAnimation {
             PauseAnimation { duration: root.stagger * 5 }
-            NumberAnimation { target: l1Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.InExpo }
+            NumberAnimation { target: l1Trans; property: "x"; to: -root.offset; duration: root.exitDur; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1] }
         }
     }
 

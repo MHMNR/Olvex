@@ -26,10 +26,11 @@ ColumnLayout {
     spacing: 0
 
     property bool morphReady: false
+    property bool canMorphClock: false
     property bool entranceStarted: false
     property real morphDx: 0
-    property real morphDy: -400
-    property real morphScale: 1.0
+    property real morphDy: -36
+    property real morphScale: 0.95
 
     function prepareClockMorph() {
         const scr = root.lock && root.lock.screen ? root.lock.screen.name : "";
@@ -52,8 +53,8 @@ ColumnLayout {
             }
         }
         root.morphDx = 0;
-        root.morphDy = -400;
-        root.morphScale = 1.0;
+        root.morphDy = -36;
+        root.morphScale = 0.95;
         return false;
     }
 
@@ -65,6 +66,7 @@ ColumnLayout {
             clockCol.y = root.morphDy;
             clockCol.scale = root.morphScale;
             root.morphReady = true;
+            root.canMorphClock = true;
             LockState.lockClockVisible = true;
         }
     }
@@ -72,13 +74,22 @@ ColumnLayout {
     function startLockEntrance() {
         if (!root.lock || !root.lock.contentReady || root.entranceStarted)
             return;
-        root.prepareClockMorph();
-        clockCol.x = root.morphDx;
-        clockCol.y = root.morphDy;
-        clockCol.scale = root.morphScale;
-        root.morphReady = true;
+        root.canMorphClock = root.prepareClockMorph();
+        if (root.canMorphClock) {
+            clockCol.x = root.morphDx;
+            clockCol.y = root.morphDy;
+            clockCol.scale = root.morphScale;
+            clockCol.opacity = 1.0;
+            LockState.lockClockVisible = true;
+        } else {
+            clockCol.x = 0;
+            clockCol.y = -36;
+            clockCol.scale = 0.95;
+            clockCol.opacity = 0.0;
+            LockState.lockClockVisible = false;
+        }
+        root.morphReady = root.canMorphClock;
         root.entranceStarted = true;
-        LockState.lockClockVisible = true;
         entranceAnim.start();
     }
 
@@ -107,17 +118,19 @@ ColumnLayout {
         function onUnlockingChanged() {
             if (root.lock.unlocking) {
                 entranceAnim.stop();
-                root.prepareClockMorph();
+                root.canMorphClock = root.prepareClockMorph();
                 exitAnim.restart();
             } else if (root.lock && root.lock.locked) {
                 exitAnim.stop();
                 // reset positions only if still locked
                 root.morphReady = false;
+                root.canMorphClock = false;
                 root.entranceStarted = false;
                 LockState.lockClockVisible = false;
                 clockCol.x = 0;
                 clockCol.y = 0;
                 clockCol.scale = 1.0;
+                clockCol.opacity = 1.0;
                 authTrans.y = 800;
             }
         }
@@ -164,6 +177,17 @@ ColumnLayout {
         }
 
         SequentialAnimation {
+            PauseAnimation { duration: 40 }
+            NumberAnimation {
+                property: "opacity"
+                target: clockCol
+                to: 1.0
+                duration: 260
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        SequentialAnimation {
             PauseAnimation { duration: 100 }
             NumberAnimation {
                 target: authTrans
@@ -180,42 +204,44 @@ ColumnLayout {
     ParallelAnimation {
         id: exitAnim
 
-        SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            NumberAnimation {
-                property: "x"
-                target: clockCol
-                to: root.morphDx
-                duration: 780
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-            }
+        NumberAnimation {
+            property: "x"
+            target: clockCol
+            to: root.morphDx
+            duration: 300
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
         }
-        SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            NumberAnimation {
-                property: "y"
-                target: clockCol
-                to: root.morphDy
-                duration: 780
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-            }
+        NumberAnimation {
+            property: "y"
+            target: clockCol
+            to: root.morphDy
+            duration: 300
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
         }
-        SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            NumberAnimation {
-                property: "scale"
-                target: clockCol
-                to: root.morphScale
-                duration: 780
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-            }
+        NumberAnimation {
+            property: "scale"
+            target: clockCol
+            to: root.morphScale
+            duration: 300
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
         }
-        SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            NumberAnimation { target: authTrans; property: "y"; to: 800; duration: 700; easing.type: Easing.InExpo }
+        NumberAnimation {
+            property: "opacity"
+            target: clockCol
+            to: root.canMorphClock ? 1.0 : 0.0
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: authTrans
+            property: "y"
+            to: 420
+            duration: 290
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
         }
     }
 

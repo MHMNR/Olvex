@@ -39,6 +39,7 @@ Item {
     readonly property bool isPlaying: Players.active !== null && Players.activeIsPlaying
     property bool notifsExpanded: false
     property bool morphReady: false
+    property bool canMorphClock: false
     property bool entranceStarted: false
     property real morphDx: 0
     property real morphDy: -24
@@ -81,8 +82,8 @@ Item {
             }
         }
         root.morphDx = 0;
-        root.morphDy = -24;
-        root.morphScale = 1.0;
+        root.morphDy = -20;
+        root.morphScale = 0.95;
         return false;
     }
 
@@ -94,6 +95,7 @@ Item {
             lockClock.y = root.morphDy;
             lockClock.scale = root.morphScale;
             root.morphReady = true;
+            root.canMorphClock = true;
             LockState.lockClockVisible = true;
         }
     }
@@ -231,13 +233,22 @@ Item {
     function startLockEntrance() {
         if (!root.lock || !root.lock.contentReady || root.entranceStarted)
             return;
-        root.prepareClockMorph();
-        lockClock.x = root.morphDx;
-        lockClock.y = root.morphDy;
-        lockClock.scale = root.morphScale;
-        root.morphReady = true;
+        root.canMorphClock = root.prepareClockMorph();
+        if (root.canMorphClock) {
+            lockClock.x = root.morphDx;
+            lockClock.y = root.morphDy;
+            lockClock.scale = root.morphScale;
+            lockClock.opacity = 1.0;
+            LockState.lockClockVisible = true;
+        } else {
+            lockClock.x = 0;
+            lockClock.y = -20;
+            lockClock.scale = 0.95;
+            lockClock.opacity = 0.0;
+            LockState.lockClockVisible = false;
+        }
+        root.morphReady = root.canMorphClock;
         root.entranceStarted = true;
-        LockState.lockClockVisible = true;
         entranceAnim.start();
     }
 
@@ -251,17 +262,20 @@ Item {
             if (root.lock && root.lock.unlocking) {
                 root.notifsExpanded = false;
                 entranceAnim.stop();
-                root.prepareClockMorph();
+                root.canMorphClock = root.prepareClockMorph();
                 exitAnim.start();
             } else if (root.lock && root.lock.locked) {
                 exitAnim.stop();
                 root.morphReady = false;
+                root.canMorphClock = false;
                 root.entranceStarted = false;
                 LockState.lockClockVisible = false;
                 lockClock.x = 0;
                 lockClock.y = 0;
                 lockClock.scale = 1.0;
+                lockClock.opacity = 1.0;
                 curtainTrans.x = 0;
+                curtainPanel.scale = 1.0;
                 curtainPanel.opacity = 1;
             }
         }
@@ -284,6 +298,10 @@ Item {
                 NumberAnimation {
                     target: lockClock; property: "scale"; to: 1.0; duration: 680
                     easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
+                }
+                NumberAnimation {
+                    target: lockClock; property: "opacity"; to: 1.0; duration: 260
+                    easing.type: Easing.OutCubic
                 }
             }
         }
@@ -308,42 +326,42 @@ Item {
     ParallelAnimation {
         id: exitAnim
 
-        SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            ParallelAnimation {
-                NumberAnimation {
-                    target: lockClock; property: "x"; to: root.morphDx; duration: 780
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-                }
-                NumberAnimation {
-                    target: lockClock; property: "y"; to: root.morphDy; duration: 780
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-                }
-                NumberAnimation {
-                    target: lockClock; property: "scale"; to: root.morphScale; duration: 780
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
-                }
+        ParallelAnimation {
+            NumberAnimation {
+                target: lockClock; property: "x"; to: root.morphDx; duration: 300
+                easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: lockClock; property: "y"; to: root.morphDy; duration: 300
+                easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: lockClock; property: "scale"; to: root.morphScale; duration: 300
+                easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: lockClock; property: "opacity"; to: root.canMorphClock ? 1.0 : 0.0; duration: 220
+                easing.type: Easing.OutCubic
             }
         }
 
         NumberAnimation {
-            target: curtainTrans; property: "x"; to: curtainPanel.width
-            duration: 320
-            easing: Tokens.anim.emphasizedAccel
+            target: curtainTrans; property: "x"; to: 96
+            duration: 300
+            easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
+        }
+
+        NumberAnimation {
+            target: curtainPanel; property: "scale"; to: 0.97
+            duration: 300
+            easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]
         }
 
         NumberAnimation {
             target: curtainPanel; property: "opacity"; to: 0
-            duration: 240
-            easing: Tokens.anim.emphasizedAccel
+            duration: 250
+            easing.type: Easing.BezierSpline; easing.bezierCurve: [0.4, 0.0, 0.2, 1.0, 1, 1]
         }
-    }
-
-    // Subtle Wallpaper Scrim
-    Rectangle {
-        anchors.fill: parent
-        visible: GlobalConfig.lock.dimWallpaper
-        color: Qt.alpha(Colours.palette.m3scrim, 0.20)
     }
 
     // Outside click dismisses expanded media card or notifications

@@ -121,6 +121,14 @@ Variants {
 
             anchors.fill: parent
 
+            Connections {
+                target: LockState
+                function onDesktopReveal(style, originNorm) {
+                    if (wallpaper.item && wallpaper.item.pulseUnlockVelocity)
+                        wallpaper.item.pulseUnlockVelocity();
+                }
+            }
+
             readonly property bool olvexLiveWallpaperEnabled: (GlobalConfig.background && GlobalConfig.background.liveWallpaper) ? GlobalConfig.background.liveWallpaper.enabled : false
             readonly property bool olvexPerMonitorWallpaper: GlobalConfig.background ? GlobalConfig.background.perMonitorWallpaper : false
 
