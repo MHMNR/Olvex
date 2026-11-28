@@ -250,7 +250,7 @@ StyledRect {
         { id: "vpn", category: qsTr("Connectivity"), defaultSpan: 1, hasDialog: false, splitTarget: false },
         { id: "dnd", category: qsTr("Display & Audio"), defaultSpan: 2, hasDialog: false, splitTarget: false },
         { id: "doNotDisturb", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
-        { id: "nightLight", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "nightLight", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: true, splitTarget: true },
         { id: "themeMode", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
         { id: "mic", category: qsTr("Display & Audio"), defaultSpan: 1, hasDialog: false, splitTarget: false },
         { id: "displayProjection", category: qsTr("Display & Audio"), defaultSpan: 2, hasDialog: true, splitTarget: false },
@@ -762,12 +762,12 @@ StyledRect {
             return {
                 title: qsTr("Night Light"),
                 subtitle: NightLight.enabled ? `${NightLight.temperature}K` : qsTr("Off"),
-                icon: NightLight.enabled ? "nightlight" : "bedtime",
+                icon: "wb_twilight",
                 active: Boolean(NightLight.enabled),
                 disabled: false,
                 deviceConnected: false,
                 wifiStrength: 1.0,
-                expansionKey: ""
+                expansionKey: "nightlight"
             };
         case "themeMode":
             return {
@@ -1549,7 +1549,7 @@ StyledRect {
                         to: 1.0
                         value: root.activeMonitor ? root.activeMonitor.brightness : 0.75
                         buttonActive: Boolean(NightLight.enabled)
-                        buttonIcon: NightLight.enabled ? "nightlight" : "bedtime"
+                        buttonIcon: "wb_twilight"
                         buttonMode: "material"
                         expandable: typeof NightLight !== "undefined" && NightLight !== null
                         expanded: root.props.expansionActive === "brightness"

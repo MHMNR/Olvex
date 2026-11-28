@@ -12,6 +12,22 @@ Singleton {
     property bool enabled: GlobalConfig.services?.nightLight ?? false
     property int temperature: GlobalConfig.services?.nightLightTemperature ?? 4500
     property bool autoSchedule: GlobalConfig.services?.nightLightAuto ?? true
+    property string _pendingHyprShader: ""
+    property bool _useHyprShader: false
+
+    function kelvinToRgb(kelvin: int): var {
+        const k = Math.max(1500, Math.min(6500, kelvin)) / 100.0;
+        const g65 = (99.4708025861 * Math.log(65.0) - 161.1195681661) / 255.0;
+        const b65 = (138.5177312231 * Math.log(55.0) - 305.0447927307) / 255.0;
+
+        const r = 1.0;
+        const gRaw = (99.4708025861 * Math.log(k) - 161.1195681661) / 255.0;
+        const bRaw = k <= 19.0 ? 0.0 : (138.5177312231 * Math.log(k - 10.0) - 305.0447927307) / 255.0;
+
+        const g = Math.max(0.0, Math.min(1.0, gRaw / g65));
+        const b = Math.max(0.0, Math.min(1.0, bRaw / b65));
+        return { r, g, b };
+    }
 
     function setEnabled(val: bool): void {
         if (root.enabled !== val) {
@@ -78,10 +94,26 @@ Singleton {
     function applyState() {
         const targetTemp = root.temperature;
         const isEnabled = root.enabled ? "1" : "0";
+        const rgb = root.kelvinToRgb(targetTemp);
+        const homeDir = Quickshell.env("HOME") || "/tmp";
+        const shaderPath = (root.enabled && targetTemp < 6500)
+            ? `${homeDir}/.cache/olvex/nightlight_${targetTemp}.frag`
+            : "";
+        root._pendingHyprShader = shaderPath;
+        const shaderBody = `#version 300 es
+precision highp float;
+in vec2 v_texcoord;
+uniform sampler2D tex;
+layout(location = 0) out vec4 fragColor;
+void main() {
+    vec4 c = texture(tex, v_texcoord);
+    fragColor = vec4(c.r * ${rgb.r.toFixed(4)}, c.g * ${rgb.g.toFixed(4)}, c.b * ${rgb.b.toFixed(4)}, c.a);
+}`;
 
         runCommand(`
             ENABLED="${isEnabled}"
             TARGET_TEMP="${targetTemp}"
+            SHADER_PATH="${shaderPath}"
 
             if command -v hyprsunset >/dev/null 2>&1 || [ -x "$HOME/.local/bin/hyprsunset" ]; then
                 HS_BIN=$(command -v hyprsunset 2>/dev/null || echo "$HOME/.local/bin/hyprsunset")
@@ -93,6 +125,17 @@ Singleton {
                     sleep 0.1
                     pkill -9 hyprsunset 2>/dev/null || true
                 fi
+                echo "BACKEND:hyprsunset"
+            elif [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+                pkill -9 gammastep 2>/dev/null || true
+                mkdir -p "$HOME/.cache/olvex"
+                rm -f "$HOME/.cache/olvex"/nightlight_*.frag
+                if [ "$ENABLED" = "1" ] && [ "$TARGET_TEMP" -lt 6500 ] && [ -n "$SHADER_PATH" ]; then
+                    cat <<'EOF' > "$SHADER_PATH"
+${shaderBody}
+EOF
+                fi
+                echo "BACKEND:hyprshader"
             elif command -v gammastep >/dev/null 2>&1; then
                 if [ "$ENABLED" = "1" ] && [ "$TARGET_TEMP" -lt 6500 ]; then
                     OLD_PIDS=$(pgrep -x gammastep)
@@ -103,7 +146,7 @@ Singleton {
                     fi
                 else
                     pkill -9 gammastep 2>/dev/null || true
-                    gammastep -x >/dev/null 2>&1 || true
+                    timeout 2 gammastep -x >/dev/null 2>&1 || true
                 fi
             elif command -v wlsunset >/dev/null 2>&1; then
                 pkill -9 wlsunset 2>/dev/null || true
@@ -158,6 +201,17 @@ Singleton {
     Process {
         id: applyScript
         running: false
+        stdout: SplitParser {
+            onRead: line => {
+                const msg = line.trim();
+                if (msg === "BACKEND:hyprshader") {
+                    root._useHyprShader = true;
+                    Hypr.extras.applyOptions({ "decoration:screen_shader": root._pendingHyprShader });
+                } else if (msg === "BACKEND:hyprsunset") {
+                    root._useHyprShader = false;
+                }
+            }
+        }
     }
 
     Component.onCompleted: {

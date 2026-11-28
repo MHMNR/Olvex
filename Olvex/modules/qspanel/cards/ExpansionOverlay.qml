@@ -579,7 +579,7 @@ Item {
                     MaterialIcon {
                         visible: root.lastActiveType === "brightness"
                         anchors.centerIn: parent
-                        text: NightLight.enabled ? "nightlight" : "bedtime"
+                        text: "wb_twilight"
                         fill: NightLight.enabled ? 1 : 0
                         iconPointSize: Tokens.font.size.normal + 3
                         color: NightLight.enabled ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
@@ -656,6 +656,8 @@ Item {
                             return qsTr("Display Projection");
                         if (root.lastActiveType === "recorder")
                             return qsTr("Screen Recorder");
+                        if (root.lastActiveType === "nightlight")
+                            return qsTr("Night Light");
                         if (root.lastActiveType === "brightness")
                             return qsTr("Display & Brightness");
                         if (root.lastActiveType === "audio")
@@ -715,13 +717,15 @@ Item {
                     StyledSwitch {
                         id: headerSwitch
                         padding: 0
-                        visible: root.lastActiveType === "bluetooth"
-                        checked: root.btEnabled
+                        visible: root.lastActiveType === "bluetooth" || root.lastActiveType === "nightlight"
+                        checked: root.lastActiveType === "nightlight" ? Boolean(NightLight.enabled) : root.btEnabled
                         onToggled: {
                             if (root.lastActiveType === "bluetooth") {
                                 const a = Bluetooth.defaultAdapter;
                                 if (a)
                                     a.enabled = checked;
+                            } else if (root.lastActiveType === "nightlight") {
+                                NightLight.setEnabled(checked);
                             }
                         }
                     }
@@ -762,6 +766,8 @@ Item {
                             return displayProjectionComp;
                         if (root.lastActiveType === "recorder")
                             return recorderComp;
+                        if (root.lastActiveType === "nightlight")
+                            return nightLightComp;
                         if (root.lastActiveType === "brightness")
                             return brightnessComp;
                         if (root.lastActiveType === "audio")
@@ -1013,7 +1019,8 @@ Item {
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
-                                    text: NightLight.enabled ? "nightlight" : "bedtime"
+                                    text: "wb_twilight"
+                                    fill: NightLight.enabled ? 1 : 0
                                     iconPointSize: Tokens.font.size.normal + 2
                                     color: NightLight.enabled ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                                 }
@@ -1932,6 +1939,153 @@ Item {
             color: projItemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
             preventStealing: false
             onClicked: DisplayProjection.applyProjection(projItemRoot.mode)
+        }
+    }
+
+    Component {
+        id: nightLightComp
+
+        ColumnLayout {
+            id: nlCol
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.normal
+
+            readonly property int currentTemp: (typeof NightLight !== "undefined" && NightLight) ? NightLight.temperature : 4500
+            readonly property real nlIntensity: Math.max(0.0, Math.min(1.0, (6500 - currentTemp) / 4000.0))
+
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: nlCardCol.implicitHeight + Tokens.padding.normal * 2
+                radius: Tokens.rounding.large
+                color: Colours.palette.m3surfaceContainerHigh
+                border.width: 0
+                border.color: "transparent"
+
+                ColumnLayout {
+                    id: nlCardCol
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.normal
+                    spacing: Tokens.spacing.normal
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing.small
+
+                        MaterialIcon {
+                            text: "wb_twilight"
+                            fill: NightLight.enabled ? 1 : 0
+                            iconPointSize: Tokens.font.size.normal + 2
+                            color: NightLight.enabled ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                        }
+
+                        StyledText {
+                            text: qsTr("Intensity")
+                            font.weight: Font.Medium
+                            textPointSize: Tokens.font.size.small
+                            color: Colours.palette.m3onSurface
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        StyledText {
+                            text: NightLight.enabled
+                                ? `${Math.round(nlCol.nlIntensity * 100)}% • ${nlCol.currentTemp}K`
+                                : qsTr("Off")
+                            font.family: Tokens.font.family.mono
+                            font.weight: Font.DemiBold
+                            textPointSize: Tokens.font.size.small
+                            color: nlIntensitySlider.pressed
+                                ? Colours.palette.m3primary
+                                : (NightLight.enabled ? Colours.palette.m3secondary : Colours.palette.m3onSurfaceVariant)
+                        }
+                    }
+
+                    StyledSlider {
+                        id: nlIntensitySlider
+                        Layout.fillWidth: true
+                        showValue: false
+                        showValuePopup: false
+                        enabled: true
+                        from: 0.0
+                        to: 1.0
+                        stepSize: 0.0125
+                        value: nlCol.nlIntensity
+                        activeTrackColor: NightLight.enabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.55)
+                        thumbColor: NightLight.enabled ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                        onMoved: {
+                            if (typeof NightLight === "undefined" || !NightLight)
+                                return;
+                            const nextTemp = Math.max(2500, Math.min(6500, Math.round((6500 - value * 4000) / 50) * 50));
+                            if (!NightLight.enabled && nextTemp < 6500)
+                                NightLight.setEnabled(true);
+                            NightLight.setTemperature(nextTemp);
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        StyledText {
+                            text: qsTr("Cool")
+                            textPointSize: Tokens.font.size.smaller
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        StyledText {
+                            text: qsTr("Warm")
+                            textPointSize: Tokens.font.size.smaller
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing.small
+
+                        Repeater {
+                            model: [
+                                { label: qsTr("Mild"), temp: 5000 },
+                                { label: qsTr("Balanced"), temp: 4000 },
+                                { label: qsTr("Deep"), temp: 3000 }
+                            ]
+
+                            delegate: StyledRect {
+                                required property var modelData
+                                readonly property bool isPresetActive: Boolean(NightLight.enabled) && Math.abs(nlCol.currentTemp - modelData.temp) <= 200
+
+                                Layout.fillWidth: true
+                                implicitHeight: 36
+                                radius: Tokens.rounding.normal
+                                border.width: 0
+                                border.color: "transparent"
+                                color: isPresetActive ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHighest
+
+                                Behavior on color { CAnim {} }
+
+                                StateLayer {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: isPresetActive ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                                    onClicked: {
+                                        NightLight.setEnabled(true);
+                                        NightLight.setTemperature(modelData.temp);
+                                    }
+                                }
+
+                                StyledText {
+                                    anchors.centerIn: parent
+                                    text: modelData.label
+                                    textPointSize: Tokens.font.size.smaller
+                                    font.weight: isPresetActive ? Font.DemiBold : Font.Medium
+                                    color: isPresetActive ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

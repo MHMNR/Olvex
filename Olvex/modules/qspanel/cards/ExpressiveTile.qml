@@ -352,6 +352,12 @@ StyledRect {
             if (!root.editMode && root.hasDialog)
                 root.detailRequested();
         }
+
+        TapHandler {
+            enabled: !root.editMode && root.hasDialog
+            acceptedButtons: Qt.RightButton
+            onTapped: root.detailRequested()
+        }
     }
 
     // Dual-target Split Tile Right Hit Layer (Detail Dialog)

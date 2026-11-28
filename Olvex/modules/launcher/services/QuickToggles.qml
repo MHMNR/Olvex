@@ -96,7 +96,7 @@ QtObject {
                     ? qsTr("Warm display tint active (%1K)").arg(NightLight.temperature)
                     : qsTr("Disabled");
             },
-            icon: function() { return NightLight.enabled ? "nightlight" : "bedtime"; }
+            icon: function() { return "wb_twilight"; }
         },
         {
             id: "toggle_dnd",
