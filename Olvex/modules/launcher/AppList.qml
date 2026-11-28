@@ -582,8 +582,8 @@ Item {
                 clip: true
 
             color: searchActive ? Colours.palette.m3surfaceContainerHigh
-                                : (searchPillHover.hovered ? Colours.palette.m3surfaceContainerHigh
-                                                           : Colours.palette.m3surfaceContainer)
+                                : (searchPillHover.hovered ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.72)
+                                                           : Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.45))
             border.width: 0
 
             Behavior on implicitWidth { Anim { type: Anim.Emphasized } }
@@ -854,10 +854,10 @@ Item {
                 height: expanded ? 124 : 38
                 radius: expanded ? 16 : 19
 
-                // Opaque Material 3 surface color (m3surfaceContainerHigh)
+                // Opaque Material 3 surface color when expanded, translucent tonal pill when collapsed
                 color: expanded ? Colours.palette.m3surfaceContainerHigh
-                                : (sortIconHover.hovered ? Colours.palette.m3surfaceContainerHigh
-                                                         : Colours.palette.m3surfaceContainer)
+                                : (sortIconHover.hovered ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.72)
+                                                         : Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.45))
                 border.width: 0
 
                 Behavior on width { Anim { type: Anim.Emphasized } }
