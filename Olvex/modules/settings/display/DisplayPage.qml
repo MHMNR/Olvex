@@ -20,6 +20,7 @@ Item {
     Component.onCompleted: {
         DisplayManager.refCount++;
         DisplayManager.refresh();
+        root.syncFromService();
     }
     Component.onDestruction: DisplayManager.refCount--
 
@@ -74,10 +75,6 @@ Item {
             selectedIndex = 0;
         }
         hasUnsavedChanges = false;
-    }
-
-    Component.onCompleted: {
-        root.syncFromService();
     }
 
     Connections {

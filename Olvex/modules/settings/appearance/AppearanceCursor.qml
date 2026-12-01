@@ -188,7 +188,6 @@ Item {
                 "check_circle"
             );
         }
-        root.refreshThemes();
         root.refreshSettings();
     }
 

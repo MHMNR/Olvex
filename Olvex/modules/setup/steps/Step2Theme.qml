@@ -83,10 +83,10 @@ Item {
                 id: wallGrid
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredHeight: 264
-                Layout.maximumHeight: 264
+                Layout.preferredHeight: 310
+                Layout.maximumHeight: 310
                 implicitWidth: 844
-                implicitHeight: 264
+                implicitHeight: 310
                 cellWidth: Math.max(200, Math.floor(width / 3))
                 cellHeight: 132
                 clip: true
@@ -164,16 +164,12 @@ Item {
                             elide: Text.ElideRight
                         }
 
-                        StyledRect {
+                        CookieCheckBadge {
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 8
-                            implicitWidth: 24
-                            implicitHeight: 24
-                            radius: 12
-                            color: Colours.palette.m3primary
-                            border.width: 0
-                            border.color: "transparent"
+                            badgeSize: 24
+                            iconSize: 15
                             opacity: cellItem.selected ? 1.0 : 0.0
                             scale: cellItem.selected ? 1.0 : 0.75
 
@@ -187,13 +183,6 @@ Item {
                                 Anim {
                                     type: Anim.FastSpatial
                                 }
-                            }
-
-                            MaterialIcon {
-                                anchors.centerIn: parent
-                                text: "check"
-                                iconPointSize: 15
-                                color: Colours.palette.m3onPrimary
                             }
                         }
 

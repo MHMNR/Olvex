@@ -1164,7 +1164,7 @@ Item {
                                         session: root.session
                                         mode: root.wallpaperMode
                                         columnsCount: 5
-                                        visibleRows: 3
+                                        visibleRows: 3.35
                                     }
                                 }
                             }

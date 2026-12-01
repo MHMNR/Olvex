@@ -126,7 +126,6 @@ Item {
                 "check_circle"
             );
         }
-        root.refreshThemes();
     }
 
     Process {

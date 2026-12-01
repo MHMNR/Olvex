@@ -29,14 +29,19 @@ QtObject {
         ? DisplayManager.monitors
         : null
 
-    function applyScale(monitorName, scale) {
+    function applyDisplay(monitorName, scale, transform) {
         if (!root.connected)
             return;
         const list = DisplayManager.monitors || [];
         const m = list.find(mon => mon.name === monitorName) || list[0];
         const name = m ? m.name : (monitorName || "eDP-1");
         const s = Number(scale) || 1.0;
-        Quickshell.execDetached(["hyprctl", "keyword", "monitor", `${name},preferred,auto,${s}`]);
+        const t = Math.max(0, Math.min(7, Number(transform) || 0));
+        Quickshell.execDetached(["hyprctl", "keyword", "monitor", `${name},preferred,auto,${s},transform,${t}`]);
+    }
+
+    function applyScale(monitorName, scale) {
+        applyDisplay(monitorName, scale, 0);
     }
 
     function applyThemeMode(mode) {

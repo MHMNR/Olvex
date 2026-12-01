@@ -13,6 +13,7 @@ MouseArea {
     property bool disabled: false
     property bool interactive: true
     property bool showHoverBackground: true
+    property bool showPressBackground: true
     property bool showRipple: true
     property bool manualPressOverride
     readonly property alias rect: base
@@ -22,7 +23,7 @@ MouseArea {
     // (e.g. MorphControlButton sets enabled: Players.active !== null)
     readonly property bool isActive: interactive && !disabled && enabled
 
-    property real stateOpacity: isActive && pressed ? 0.12 : (isActive && showHoverBackground && containsMouse) ? 0.08 : 0
+    property real stateOpacity: (isActive && showPressBackground && pressed) ? 0.12 : (isActive && showHoverBackground && containsMouse) ? 0.08 : 0
 
     property real pressX: width / 2
     property real pressY: height / 2

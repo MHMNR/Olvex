@@ -39,6 +39,7 @@ QtObject {
 
     // ── Choices ──
     property real scale: (DisplayManager && DisplayManager.monitors && DisplayManager.monitors.length > 0) ? (DisplayManager.monitors[0].scale || 1.0) : 1.0
+    property int transform: (DisplayManager && DisplayManager.monitors && DisplayManager.monitors.length > 0) ? (DisplayManager.monitors[0].transform || 0) : 0
     property int themeMode: {
         const m = (GlobalConfig.appearance && GlobalConfig.appearance.themeMode) ? GlobalConfig.appearance.themeMode : "dark";
         return m === "light" ? 0 : (m === "auto" ? 2 : 1);

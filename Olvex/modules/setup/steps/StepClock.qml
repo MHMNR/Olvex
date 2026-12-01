@@ -147,12 +147,11 @@ Item {
                                     elide: Text.ElideRight
                                 }
 
-                                MaterialIcon {
+                                CookieCheckBadge {
                                     visible: styleCard.isSelected
-                                    text: "check_circle"
-                                    iconPointSize: 15
-                                    fill: 1
-                                    color: Colours.palette.m3primary
+                                    badgeSize: 18
+                                    iconSize: 11
+                                    Layout.alignment: Qt.AlignVCenter
                                 }
                             }
                         }

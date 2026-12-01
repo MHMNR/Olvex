@@ -217,7 +217,10 @@ Item {
     }
 
     // Target dialog dimensions (dialogContent uses targetW/targetH directly to prevent reflow)
-    readonly property real desiredTargetH: Math.min(root.height - 80, Math.max(150, contentLoader.implicitHeight + 108))
+    readonly property real desiredTargetH: Math.min(
+        root.height - 80,
+        Math.max(150, contentLoader.implicitHeight + (root.lastActiveType === "displayprojection" ? (dialogHeader.height + Tokens.padding.large) : 108))
+    )
     property real animatedTargetH: desiredTargetH
     Behavior on animatedTargetH {
         enabled: root.morphProgress >= 0.99
@@ -1798,12 +1801,10 @@ Item {
                 }
             }
 
-            MaterialIcon {
+            CookieCheckBadge {
                 visible: itemRoot.isActive
-                text: "check_circle"
-                fill: 1
-                color: Colours.palette.m3primary
-                iconPointSize: Tokens.font.size.normal + 2
+                badgeSize: 22
+                iconSize: Tokens.font.size.small + 1
                 Layout.alignment: Qt.AlignVCenter
             }
         }
@@ -1826,28 +1827,28 @@ Item {
                 mode: "primary"
                 icon: "laptop"
                 title: qsTr("PC screen only")
-                description: qsTr("Turn off external displays, use built-in screen.")
+                description: qsTr("Built-in display only")
             }
 
             DisplayProjectionItem {
                 mode: "mirror"
                 icon: "sync"
                 title: qsTr("Duplicate")
-                description: qsTr("Duplicate your screen onto external display.")
+                description: qsTr("Mirror on both displays")
             }
 
             DisplayProjectionItem {
                 mode: "expand"
                 icon: "splitscreen"
                 title: qsTr("Extend")
-                description: qsTr("Extend your desktop across both screens.")
+                description: qsTr("Span across both displays")
             }
 
             DisplayProjectionItem {
                 mode: "secondary"
                 icon: "tv"
                 title: qsTr("Second screen only")
-                description: qsTr("Turn off built-in display, use external screen.")
+                description: qsTr("External display only")
             }
         }
     }
@@ -1855,7 +1856,7 @@ Item {
     component DisplayProjectionItem: StyledRect {
         id: projItemRoot
         Layout.fillWidth: true
-        Layout.preferredHeight: 60
+        Layout.preferredHeight: 54
         radius: Tokens.rounding.normal
 
         required property string mode
@@ -1886,8 +1887,8 @@ Item {
             spacing: Tokens.spacing.normal
 
             StyledRect {
-                implicitWidth: 38
-                implicitHeight: 38
+                implicitWidth: 36
+                implicitHeight: 36
                 radius: Tokens.rounding.small
                 color: projItemRoot.isActive ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.08)
 
@@ -1903,31 +1904,29 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 2
+                spacing: 1
 
                 StyledText {
                     text: projItemRoot.title
                     font.weight: Font.DemiBold
                     color: projItemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-                    textPointSize: Tokens.font.size.small
+                    textPointSize: Tokens.font.size.smaller
                     Layout.fillWidth: true
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     text: projItemRoot.description
-                    color: projItemRoot.isActive ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.82) : Colours.palette.m3onSurfaceVariant
-                    textPointSize: Tokens.font.size.smaller - 1
+                    color: projItemRoot.isActive ? Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.80) : Colours.palette.m3onSurfaceVariant
+                    textPointSize: Tokens.font.size.small - 1
                     elide: Text.ElideRight
                 }
             }
 
-            MaterialIcon {
+            CookieCheckBadge {
                 visible: projItemRoot.isActive
-                text: "check_circle"
-                fill: 1
-                color: Colours.palette.m3primary
-                iconPointSize: Tokens.font.size.normal + 2
+                badgeSize: 22
+                iconSize: Tokens.font.size.small + 1
                 Layout.alignment: Qt.AlignVCenter
             }
         }

@@ -12,9 +12,9 @@ GridView {
 
     required property Session session
     property string mode: "static"
-    // Fixed layout: 5 columns × 3 visible rows
+    // Fixed layout: 5 columns × 3 full rows + peek of 4th row
     property int columnsCount: 5
-    property int visibleRows: 3
+    property real visibleRows: 3.35
 
     cellWidth: Math.max(1, width / columnsCount)
     // Keep tiles roughly 16:10 so 5-wide still reads as photos

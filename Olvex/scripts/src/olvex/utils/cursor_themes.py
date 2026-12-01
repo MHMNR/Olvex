@@ -429,11 +429,13 @@ def scan_cursor_themes():
                 "isDeletable": not (theme_dir.startswith("/usr") or name in ("Adwaita", "default"))
             })
 
+    # Sort alphabetically by display name (never reorder on active selection)
+    results.sort(key=lambda t: (t["name"].strip().lower(), t["id"].lower()))
+
     has_current = any(t["isCurrent"] for t in results)
     if not has_current and results:
         results[0]["isCurrent"] = True
 
-    results.sort(key=lambda t: (not t["isCurrent"], t["name"].lower()))
     return results
 
 def delete_cursor_theme(theme_id):

@@ -255,8 +255,8 @@ def scan_themes():
                 "isDeletable": not (theme_dir.startswith("/usr") or name in ("hicolor", "Adwaita", "default"))
             })
 
-    # Sort: current first, then alphabetical by name
-    results.sort(key=lambda t: (not t["isCurrent"], t["name"].lower()))
+    # Sort alphabetically by display name (never reorder on active selection)
+    results.sort(key=lambda t: (t["name"].strip().lower(), t["id"].lower()))
     return results
 
 def delete_theme(theme_id):

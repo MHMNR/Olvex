@@ -3,9 +3,10 @@ import QtQuick.Layouts
 import Olvex.Config
 import qs.components
 import qs.services
+import "../../settings/ui"
 import ".."
 
-// Step 1: display + scale (mock data until the monitors socket is connected).
+// Step 1: display + scale + rotation (mock data until the monitors socket is connected).
 Item {
     id: root
 
@@ -13,11 +14,29 @@ Item {
     required property var backend
 
     readonly property var monitor: (backend.connected && backend.monitors && backend.monitors.length > 0) ? backend.monitors[0] : wiz.mockMonitors[0]
+    readonly property var transformOptions: [
+        { label: qsTr("Normal (0°)"), val: 0 },
+        { label: qsTr("90° Clockwise"), val: 1 },
+        { label: qsTr("180° Inverted"), val: 2 },
+        { label: qsTr("270° Counter-Clockwise"), val: 3 },
+        { label: qsTr("Flipped (Horizontal)"), val: 4 },
+        { label: qsTr("Flipped 90°"), val: 5 },
+        { label: qsTr("Flipped 180°"), val: 6 },
+        { label: qsTr("Flipped 270°"), val: 7 }
+    ]
+
+    function selectTransform(val) {
+        root.wiz.transform = val;
+        root.backend.applyDisplay(root.monitor.name, root.wiz.scale, val);
+    }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 32
-        spacing: 18
+        anchors.leftMargin: 32
+        anchors.rightMargin: 32
+        anchors.topMargin: 24
+        anchors.bottomMargin: 20
+        spacing: 12
 
         StepHeader {
             order: 0
@@ -31,7 +50,7 @@ Item {
 
             StyledRect {
                 Layout.fillWidth: true
-                implicitHeight: 72
+                implicitHeight: 62
                 radius: 16
                 color: root.wiz.cardColor(2)
                 border.width: 0
@@ -116,8 +135,8 @@ Item {
                         readonly property bool selected: Math.abs(root.wiz.scale - modelData) < 0.01
 
                         Layout.fillWidth: true
-                        implicitHeight: 44
-                        radius: 22
+                        implicitHeight: 40
+                        radius: 20
                         color: selected ? Colours.palette.m3primary : root.wiz.cardColor(2)
                         border.width: 0
                         border.color: "transparent"
@@ -140,10 +159,31 @@ Item {
                             color: pill.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
                             onClicked: {
                                 root.wiz.scale = pill.modelData;
-                                root.backend.applyScale(root.monitor.name, pill.modelData);
+                                root.backend.applyDisplay(root.monitor.name, pill.modelData, root.wiz.transform);
                             }
                         }
                     }
+                }
+            }
+        }
+
+        Section {
+            Layout.fillWidth: true
+
+            SettingRow {
+                icon: "screen_rotation"
+                title: qsTr("Display rotation")
+                description: qsTr("Screen orientation and layout transform")
+                customCardColor: root.wiz.cardColor(2)
+                customCardHoverColor: root.wiz.cardHoverColor(3)
+
+                OptionPicker {
+                    model: root.transformOptions
+                    currentIndex: {
+                        const idx = root.transformOptions.findIndex(o => o.val === root.wiz.transform);
+                        return idx >= 0 ? idx : 0;
+                    }
+                    onSelected: index => root.selectTransform(model[index].val)
                 }
             }
         }
@@ -156,18 +196,19 @@ Item {
             StyledRect {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumHeight: 108
                 radius: 16
                 color: Colours.palette.m3surfaceContainerLow
                 clip: true
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: 10 * root.wiz.scale
+                    spacing: 6 * root.wiz.scale
 
                     MaterialIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "visibility"
-                        iconPointSize: 26 * root.wiz.scale
+                        iconPointSize: 22 * root.wiz.scale
                         color: Colours.palette.m3primary
                     }
 

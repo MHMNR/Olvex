@@ -374,6 +374,7 @@ StyledRect {
             id: rightState
             anchors.fill: parent
             showHoverBackground: false
+            showPressBackground: false
             showRipple: false
             radius: 0
             topLeftRadius: 0

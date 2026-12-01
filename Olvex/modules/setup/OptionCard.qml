@@ -72,11 +72,9 @@ StyledRect {
                 elide: Text.ElideRight
             }
 
-            MaterialIcon {
-                text: "check_circle"
-                fill: 1
-                iconPointSize: 20
-                color: Colours.palette.m3primary
+            CookieCheckBadge {
+                badgeSize: 22
+                iconSize: 13
                 opacity: root.selected ? 1 : 0
                 scale: root.selected ? 1 : 0.5
 

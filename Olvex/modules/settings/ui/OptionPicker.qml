@@ -69,6 +69,12 @@ Item {
     implicitHeight: face.implicitHeight
     width: implicitWidth
     height: implicitHeight
+    Layout.fillWidth: false
+    Layout.preferredWidth: implicitWidth
+    Layout.preferredHeight: implicitHeight
+    Layout.minimumWidth: implicitWidth
+    Layout.minimumHeight: implicitHeight
+    Layout.alignment: Qt.AlignVCenter
 
     onVisibleChanged: {
         if (!visible && (root.expanded || root.animating)) {
@@ -229,8 +235,8 @@ Item {
     }
     readonly property real currentX: mappedPos.x
     readonly property real currentY: mappedPos.y
-    readonly property real startW: root.implicitWidth
-    readonly property real startH: 36
+    readonly property real startW: root.width > 0 ? root.width : root.implicitWidth
+    readonly property real startH: root.height > 0 ? root.height : 36
     
     readonly property real targetW: Math.max(startW, root.searchable ? 220 : 180)
     readonly property real targetH: Math.min(root.menuMaxHeight, Math.max((root.count * root.rowHeight) + Tokens.padding.small * 2, 48))
@@ -289,7 +295,6 @@ Item {
         radius: height / 2
         color: Colours.palette.m3primary
         opacity: (root.expanded || closeGrace.running) ? 0 : 1
-        visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 0 } } // Instant cut, morph takes over
 
         StateLayer {
