@@ -39,6 +39,9 @@ local todo_app_tag = "todo_app"
 -- Apply default opacity to all windows except fullscreen
 hl.window_rule({ match = { fullscreen = false }, opacity = vars.windowOpacity .. " override" })
 
+-- File Roller: lower opacity so live blur reads clearly
+hl.window_rule({ match = { class = "org.gnome.FileRoller|file-roller" }, opacity = "0.72 override" })
+
 -- Center all floating windows except xwayland windows
 hl.window_rule({ match = { float = true, xwayland = false }, center = true })
 

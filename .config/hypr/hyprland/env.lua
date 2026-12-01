@@ -10,6 +10,7 @@ hl.env("XCURSOR_PATH", os.getenv("HOME") .. "/.cursors:" .. os.getenv("HOME") ..
 
 -- Toolkit backends
 hl.env("GDK_BACKEND", "wayland,x11")
+hl.env("GDK_WAYLAND_DISABLE", "ext_background_effect_manager_v1")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("SDL_VIDEODRIVER", "wayland,x11,windows")
 hl.env("CLUTTER_BACKEND", "wayland")
