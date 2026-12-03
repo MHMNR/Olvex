@@ -659,8 +659,7 @@ Item {
 
                         Behavior on y {
                             Anim {
-                                duration: 300
-                                easing: Tokens.anim.expressiveDefaultSpatial
+                                type: Anim.DefaultSpatial
                             }
                         }
 
@@ -804,8 +803,7 @@ Item {
 
                         Behavior on y {
                             Anim {
-                                duration: 300
-                                easing: Tokens.anim.expressiveDefaultSpatial
+                                type: Anim.DefaultSpatial
                             }
                         }
                     }

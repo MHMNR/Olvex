@@ -732,7 +732,7 @@ Item {
             spacing: marqueeRoot.loopSpacing
             property real scrollX: 0
 
-            x: marqueeRoot.needsMarquee ? scrollX : Math.max(0, Math.round((marqueeRoot.width - primaryLabel.implicitWidth) / 2))
+            x: marqueeRoot.needsMarquee ? scrollX : Math.max(0, (marqueeRoot.width - primaryLabel.implicitWidth) / 2)
             height: parent.height
 
             StyledText {

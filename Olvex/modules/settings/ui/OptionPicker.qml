@@ -256,7 +256,7 @@ Item {
             return Math.max(8, Math.min(rightAlignedX, maxOverlayW - targetW - 8));
         }
 
-        const idealX = Math.round(refX - Math.max(0, (targetW - refW) * 0.25));
+        const idealX = refX - Math.max(0, (targetW - refW) * 0.25);
         if (idealX + targetW <= maxOverlayW - 8) {
             return Math.max(8, idealX);
         }

@@ -203,12 +203,21 @@ Item {
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: 6 * root.wiz.scale
+                    spacing: 6
+                    transformOrigin: Item.Center
+                    scale: root.wiz.scale
+
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: 200
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     MaterialIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "visibility"
-                        iconPointSize: 22 * root.wiz.scale
+                        iconPointSize: 22
                         color: Colours.palette.m3primary
                     }
 
@@ -216,21 +225,14 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("This is how text will look")
                         font.weight: Font.DemiBold
-                        textPointSize: Tokens.font.size.normal * root.wiz.scale
+                        textPointSize: Tokens.font.size.normal
                         color: Colours.palette.m3onSurface
-
-                        Behavior on textPointSize {
-                            NumberAnimation {
-                                duration: 200
-                                easing.type: Easing.OutCubic
-                            }
-                        }
                     }
 
                     StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("Bar, drawers and menus follow this size.")
-                        textPointSize: Tokens.font.size.smaller * root.wiz.scale
+                        textPointSize: Tokens.font.size.smaller
                         color: Colours.palette.m3onSurfaceVariant
                     }
                 }

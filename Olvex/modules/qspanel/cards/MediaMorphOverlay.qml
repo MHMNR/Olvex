@@ -152,12 +152,12 @@ Item {
     property real currentExpandedY: 0
     readonly property real calculatedEndX: {
         const maxX = Math.max(16, root.width - root.endW - 16);
-        return Math.round(Math.max(16, Math.min(maxX, root.targetEndX)));
+        return Math.max(16, Math.min(maxX, root.targetEndX));
     }
     readonly property real calculatedEndY: {
         const targetY = startY + (startH - endH) / 2;
         const maxY = Math.max(16, root.height - root.endH - 16);
-        return Math.round(Math.max(16, Math.min(maxY, targetY)));
+        return Math.max(16, Math.min(maxY, targetY));
     }
     property real endX: currentExpandedX > 0 ? currentExpandedX : calculatedEndX
     property real endY: currentExpandedY > 0 ? currentExpandedY : calculatedEndY
