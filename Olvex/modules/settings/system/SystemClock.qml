@@ -32,6 +32,69 @@ Item {
     property bool ntpEnabled: true
     property string currentLocale: ""
     property var locales: []
+
+    property int draftYear: new Date().getFullYear()
+    property int draftMonth: new Date().getMonth() // 0..11
+    property int draftDay: new Date().getDate()    // 1..31
+    property int draftHour24: new Date().getHours() // 0..23
+    property int draftMinute: new Date().getMinutes() // 0..59
+
+    readonly property var monthNames: [
+        qsTr("Jan"), qsTr("Feb"), qsTr("Mar"), qsTr("Apr"),
+        qsTr("May"), qsTr("Jun"), qsTr("Jul"), qsTr("Aug"),
+        qsTr("Sep"), qsTr("Oct"), qsTr("Nov"), qsTr("Dec")
+    ]
+    readonly property var yearOptions: {
+        const arr = [];
+        const curY = new Date().getFullYear();
+        const startY = Math.min(2020, curY - 5);
+        const endY = Math.max(2035, curY + 10);
+        for (let y = startY; y <= endY; y++)
+            arr.push(String(y));
+        return arr;
+    }
+    readonly property var dayOptions: {
+        const daysInMonth = new Date(root.draftYear, root.draftMonth + 1, 0).getDate();
+        const arr = [];
+        for (let d = 1; d <= daysInMonth; d++)
+            arr.push(d < 10 ? "0" + d : String(d));
+        return arr;
+    }
+    readonly property var hourOptions: {
+        const arr = [];
+        if (GlobalConfig.services.useTwelveHourClock) {
+            for (let h = 1; h <= 12; h++)
+                arr.push(h < 10 ? "0" + h : String(h));
+        } else {
+            for (let h = 0; h < 24; h++)
+                arr.push(h < 10 ? "0" + h : String(h));
+        }
+        return arr;
+    }
+    readonly property var minuteOptions: {
+        const arr = [];
+        for (let m = 0; m < 60; m++)
+            arr.push(m < 10 ? "0" + m : String(m));
+        return arr;
+    }
+
+    function syncManualDraftFromNow() {
+        const now = new Date();
+        root.draftYear = now.getFullYear();
+        root.draftMonth = now.getMonth();
+        root.draftDay = now.getDate();
+        root.draftHour24 = now.getHours();
+        root.draftMinute = now.getMinutes();
+    }
+
+    function applyManualDateTime() {
+        const pad2 = n => (n < 10 ? "0" + n : String(n));
+        const maxDay = new Date(root.draftYear, root.draftMonth + 1, 0).getDate();
+        const safeDay = Math.min(root.draftDay, maxDay);
+        const formatted = `${root.draftYear}-${pad2(root.draftMonth + 1)}-${pad2(safeDay)} ${pad2(root.draftHour24)}:${pad2(root.draftMinute)}:00`;
+        manualTimeSetProc.command = ["timedatectl", "set-time", formatted];
+        manualTimeSetProc.running = true;
+    }
     
     Process {
         id: tzListProc
@@ -163,8 +226,8 @@ Item {
 
         Section {
             Layout.fillWidth: true
-            title: qsTr("Time & Date Format")
-            description: qsTr("Display format and system regional time zone")
+            title: qsTr("Date & Time")
+            description: qsTr("Display format, timezone, and clock synchronization")
             icon: "schedule"
             accentColor: Colours.palette.m3secondary
 
@@ -206,39 +269,133 @@ Item {
             }
 
             SettingRow {
-                title: qsTr("Automatic time sync (NTP)")
-                description: qsTr("Synchronize system date and time automatically over the network")
-                StyledSwitch {
-                    checked: root.ntpEnabled
-                    onToggled: {
-                        root.ntpEnabled = checked;
-                        ntpSetProc.command = ["timedatectl", "set-ntp", checked ? "true" : "false"];
+                title: qsTr("Time synchronization")
+                description: qsTr("Set date and time automatically over the network (NTP) or manually")
+                Segmented {
+                    minSegmentWidth: 96
+                    model: [
+                        { label: qsTr("Automatic") },
+                        { label: qsTr("Manual") }
+                    ]
+                    currentIndex: root.ntpEnabled ? 0 : 1
+                    onSelected: i => {
+                        const autoNtp = (i === 0);
+                        root.ntpEnabled = autoNtp;
+                        if (!autoNtp)
+                            root.syncManualDraftFromNow();
+                        ntpSetProc.command = ["timedatectl", "set-ntp", autoNtp ? "true" : "false"];
                         ntpSetProc.running = true;
                     }
                 }
             }
 
             SettingRow {
-                visible: !root.ntpEnabled
-                title: qsTr("Manual date & time")
-                description: qsTr("Format: YYYY-MM-DD HH:MM:SS")
+                enabled: !root.ntpEnabled
+                title: qsTr("Set date")
+                description: root.ntpEnabled
+                    ? qsTr("Switch synchronization to Manual to edit system date")
+                    : qsTr("Month, day, and year")
                 RowLayout {
                     spacing: Tokens.spacing.small
-                    StyledTextField {
-                        id: manualTimeField
-                        implicitWidth: 190
-                        placeholderText: "2026-11-15 23:30:00"
+
+                    OptionPicker {
+                        model: root.monthNames
+                        currentIndex: root.draftMonth
+                        onSelected: i => {
+                            root.draftMonth = i;
+                            const maxDay = new Date(root.draftYear, root.draftMonth + 1, 0).getDate();
+                            if (root.draftDay > maxDay)
+                                root.draftDay = maxDay;
+                        }
                     }
+
+                    OptionPicker {
+                        model: root.dayOptions
+                        currentIndex: Math.max(0, Math.min(root.dayOptions.length - 1, root.draftDay - 1))
+                        onSelected: i => {
+                            root.draftDay = i + 1;
+                        }
+                    }
+
+                    OptionPicker {
+                        model: root.yearOptions
+                        currentIndex: {
+                            const idx = root.yearOptions.indexOf(String(root.draftYear));
+                            return idx >= 0 ? idx : 0;
+                        }
+                        onSelected: i => {
+                            root.draftYear = parseInt(root.yearOptions[i], 10);
+                            const maxDay = new Date(root.draftYear, root.draftMonth + 1, 0).getDate();
+                            if (root.draftDay > maxDay)
+                                root.draftDay = maxDay;
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                enabled: !root.ntpEnabled
+                title: qsTr("Set time")
+                description: root.ntpEnabled
+                    ? qsTr("Switch synchronization to Manual to edit system time")
+                    : qsTr("Pick hour and minute, then apply")
+                RowLayout {
+                    spacing: Tokens.spacing.small
+
+                    OptionPicker {
+                        model: root.hourOptions
+                        currentIndex: {
+                            if (GlobalConfig.services.useTwelveHourClock) {
+                                const h12 = root.draftHour24 % 12;
+                                return h12 === 0 ? 11 : (h12 - 1);
+                            }
+                            return Math.max(0, Math.min(23, root.draftHour24));
+                        }
+                        onSelected: i => {
+                            if (GlobalConfig.services.useTwelveHourClock) {
+                                const isPm = root.draftHour24 >= 12;
+                                const h12 = (i + 1) % 12;
+                                root.draftHour24 = isPm ? (h12 + 12) : h12;
+                            } else {
+                                root.draftHour24 = i;
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        text: ":"
+                        font.weight: Font.Bold
+                        textPointSize: Tokens.font.size.normal
+                        color: Colours.palette.m3onSurface
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    OptionPicker {
+                        model: root.minuteOptions
+                        currentIndex: Math.max(0, Math.min(59, root.draftMinute))
+                        onSelected: i => {
+                            root.draftMinute = i;
+                        }
+                    }
+
+                    Segmented {
+                        visible: GlobalConfig.services.useTwelveHourClock
+                        minSegmentWidth: 44
+                        model: [
+                            { label: qsTr("AM") },
+                            { label: qsTr("PM") }
+                        ]
+                        currentIndex: root.draftHour24 >= 12 ? 1 : 0
+                        onSelected: i => {
+                            const h12 = root.draftHour24 % 12;
+                            root.draftHour24 = (i === 1) ? (h12 + 12) : h12;
+                        }
+                    }
+
                     TextButton {
                         text: qsTr("Apply")
                         type: TextButton.Tonal
-                        onClicked: {
-                            const val = manualTimeField.text.trim();
-                            if (val.length > 0) {
-                                manualTimeSetProc.command = ["timedatectl", "set-time", val];
-                                manualTimeSetProc.running = true;
-                            }
-                        }
+                        onClicked: root.applyManualDateTime()
                     }
                 }
             }

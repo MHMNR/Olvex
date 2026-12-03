@@ -1544,12 +1544,12 @@ QtObject {
             id: "system_clock",
             pageId: "system",
             sectionId: "clock",
-            title: "Clock & Date Format",
-            sub: "12/24 hour time format, seconds display, and date styling",
-            breadcrumb: "Settings › System › Clock",
+            title: "Date & Time",
+            sub: "Time format, timezone, automatic or manual time sync, and locale",
+            breadcrumb: "Settings › System › Date & Time",
             icon: "schedule",
             accentRole: "m3primary",
-            keywords: "clock time date 24h 12h seconds calendar timezone format hour minute am pm ntp sync language locale"
+            keywords: "clock time date 24h 12h seconds calendar timezone format hour minute am pm ntp sync manual language locale"
         },
 
         // ── Default Apps ──
@@ -1615,58 +1615,6 @@ QtObject {
             icon: "keyboard",
             accentRole: "m3primary",
             keywords: "keybinds keybindings shortcuts keyboard hotkeys super bind hyprland keys combinations"
-        },
-
-        // ── Media ──
-        {
-            id: "system_media_mpris",
-            pageId: "system",
-            sectionId: "media",
-            rowTitle: "Media",
-            title: "MPRIS Media Controls",
-            sub: "Music player integration, Spotify, album art, playback controls",
-            breadcrumb: "Settings › System › Media",
-            icon: "play_circle",
-            accentRole: "m3primary",
-            keywords: "media music mpris spotify player song playback album track controls sound art",
-            isOption: true
-        },
-        {
-            id: "system_media",
-            pageId: "system",
-            sectionId: "media",
-            title: "Media Controls & MPRIS",
-            sub: "MPRIS media player controls and album art display",
-            breadcrumb: "Settings › System › Media",
-            icon: "play_circle",
-            accentRole: "m3primary",
-            keywords: "media music mpris spotify player song playback controls art album track artist"
-        },
-
-        // ── Advanced ──
-        {
-            id: "system_advanced_debug",
-            pageId: "system",
-            sectionId: "advanced",
-            rowTitle: "Advanced",
-            title: "Developer & Debug Logging",
-            sub: "Shell debugging, GPU rendering loop, and system logs",
-            breadcrumb: "Settings › System › Advanced",
-            icon: "build",
-            accentRole: "m3primary",
-            keywords: "advanced developer debug logging gpu render crash reports config inspector performance logs",
-            isOption: true
-        },
-        {
-            id: "system_advanced",
-            pageId: "system",
-            sectionId: "advanced",
-            title: "Advanced & Developer",
-            sub: "Shell debugging, GPU rendering loop, and system logs",
-            breadcrumb: "Settings › System › Advanced",
-            icon: "build",
-            accentRole: "m3primary",
-            keywords: "advanced developer debug logging gpu render crash reports config inspector performance"
         },
 
         // ═════════════════════════════════════════════════════════════════════

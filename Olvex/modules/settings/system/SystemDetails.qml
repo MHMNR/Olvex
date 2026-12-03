@@ -112,8 +112,6 @@ Item {
                     case "defaults": return "SystemDefaultApps.qml";
                     case "startup": return "SystemStartup.qml";
                     case "privacy": return "SystemPrivacy.qml";
-                    case "media": return "SystemMedia.qml";
-                    case "advanced": return "SystemAdvanced.qml";
                     default: return "";
                 }
             }
