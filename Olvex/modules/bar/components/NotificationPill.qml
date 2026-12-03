@@ -855,8 +855,10 @@ Item {
 
             visible: root.isSeparateMode || (root.hasOverflow && opacity > 0.01)
             opacity: (root.isSeparateMode || root.hasOverflow) ? 1.0 : 0.0
-            scale: (root.isSeparateMode || root.hasOverflow) ? badgePulseScale : 0.6
+            transformOrigin: Item.Center
+            scale: (root.isSeparateMode || root.hasOverflow) ? (badgePressScale * badgePulseScale) : 0.6
 
+            property real badgePressScale: 1.0
             property real badgePulseScale: 1.0
             readonly property int unreadCount: Notifs.notClosed.length
 
@@ -878,6 +880,21 @@ Item {
                 }
             }
 
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: Colours.palette.m3onSurface
+                opacity: badgeMouseArea.pressed ? 0.14 : (badgeMouseArea.containsMouse ? 0.08 : 0)
+                border.width: 0
+                border.color: "transparent"
+                antialiasing: true
+                smooth: true
+
+                Behavior on opacity {
+                    NumberAnimation { duration: 120 }
+                }
+            }
+
             readonly property real barCascadeForce: (root.bar && typeof root.bar.cascadeForce === "number" && !isNaN(root.bar.cascadeForce)) ? root.bar.cascadeForce : 0
             readonly property real targetBadgeShift: barCascadeForce * 0.58 + root.olderCascadeOffset * 0.5
             property real animatedBadgeShift: targetBadgeShift
@@ -892,19 +909,26 @@ Item {
                 Translate {
                     x: root.isHorizontal ? overflowBadge.animatedBadgeShift : 0
                     y: root.isHorizontal ? 0 : overflowBadge.animatedBadgeShift
-                },
-                Scale {
-                    origin.x: overflowBadge.width / 2
-                    origin.y: overflowBadge.height / 2
-                    xScale: overflowBadge.scale
-                    yScale: overflowBadge.scale
                 }
             ]
 
-            SequentialAnimation {
-                id: badgePressSpring
-                NumberAnimation { target: overflowBadge; property: "badgePulseScale"; to: 0.90; duration: 90; easing.type: Easing.OutQuad }
-                NumberAnimation { target: overflowBadge; property: "badgePulseScale"; to: 1.0; duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            NumberAnimation {
+                id: badgePressDownAnim
+                target: overflowBadge
+                property: "badgePressScale"
+                to: 0.84
+                duration: 95
+                easing.type: Easing.OutCubic
+            }
+
+            NumberAnimation {
+                id: badgePressReleaseAnim
+                target: overflowBadge
+                property: "badgePressScale"
+                to: 1.0
+                duration: 240
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.35
             }
 
             SequentialAnimation {
@@ -1006,9 +1030,20 @@ Item {
             }
 
             MouseArea {
+                id: badgeMouseArea
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onPressedChanged: {
+                    if (pressed) {
+                        badgePressReleaseAnim.stop();
+                        badgePressDownAnim.restart();
+                    } else {
+                        badgePressDownAnim.stop();
+                        badgePressReleaseAnim.restart();
+                    }
+                }
                 onClicked: mouse => {
                     if (root.hasOverflow && (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton)) {
                         const notifsToDismiss = [];
@@ -1021,7 +1056,6 @@ Item {
                         }
                         return;
                     }
-                    badgePressSpring.start();
                     const vis = (root.bar && root.bar.visibilities) ? root.bar.visibilities : Visibilities.getForActive();
                     if (vis) {
                         if (root.isSeparateMode) {

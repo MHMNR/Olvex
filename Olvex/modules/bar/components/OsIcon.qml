@@ -30,11 +30,39 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        onPressedChanged: {
+            if (pressed) {
+                releaseScaleAnim.stop();
+                pressScaleAnim.restart();
+            } else {
+                pressScaleAnim.stop();
+                releaseScaleAnim.restart();
+            }
+        }
         onClicked: {
             const v = root.visibilities ?? Visibilities.getForActive();
             if (v)
                 v.launcher = !v.launcher;
         }
+    }
+
+    NumberAnimation {
+        id: pressScaleAnim
+        target: bgContainer
+        property: "scale"
+        to: 0.84
+        duration: 95
+        easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+        id: releaseScaleAnim
+        target: bgContainer
+        property: "scale"
+        to: 1.0
+        duration: 240
+        easing.type: Easing.OutBack
+        easing.overshoot: 1.35
     }
 
     Controls.Tooltip {
@@ -72,19 +100,10 @@ Item {
             }
         }
 
-        // Premium shrink-on-click and bounce-on-hover interaction animations
-        scale: pressed ? 0.90 : (hovered ? 1.08 : (isLauncherOpen ? 1.04 : 1.0))
+        scale: 1.0
 
         Behavior on radius {
             Anim { type: Anim.FastSpatial }
-        }
-
-        Behavior on scale {
-            NumberAnimation {
-                duration: 200
-                easing.type: Easing.OutBack
-                easing.overshoot: 1.2
-            }
         }
 
         Behavior on color {
