@@ -13,6 +13,7 @@ Item {
     id: root
 
     required property ShellScreen screen
+    property bool isHorizontal: false
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property string activeSpecial: (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? monitor : Hypr.focusedMonitor)?.lastIpcObject.specialWorkspace?.name ?? ""
 
@@ -33,7 +34,7 @@ Item {
             radius: Tokens.rounding.full
 
             gradient: Gradient {
-                orientation: Gradient.Vertical
+                orientation: root.isHorizontal ? Gradient.Horizontal : Gradient.Vertical
 
                 GradientStop {
                     position: 0
@@ -55,13 +56,13 @@ Item {
         }
 
         Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
+            x: 0
+            y: 0
+            width: root.isHorizontal ? parent.width / 2 : parent.width
+            height: root.isHorizontal ? parent.height : parent.height / 2
 
             radius: Tokens.rounding.full
-            implicitHeight: parent.height / 2
-            opacity: view.contentY > 0 ? 0 : 1
+            opacity: (root.isHorizontal ? view.contentX : view.contentY) > 0 ? 0 : 1
 
             Behavior on opacity {
                 Anim {}
@@ -69,13 +70,15 @@ Item {
         }
 
         Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
+            x: root.isHorizontal ? parent.width / 2 : 0
+            y: root.isHorizontal ? 0 : parent.height / 2
+            width: root.isHorizontal ? parent.width / 2 : parent.width
+            height: root.isHorizontal ? parent.height : parent.height / 2
 
             radius: Tokens.rounding.full
-            implicitHeight: parent.height / 2
-            opacity: view.contentY < view.contentHeight - parent.height + Tokens.padding.small ? 0 : 1
+            opacity: root.isHorizontal
+                ? (view.contentX < view.contentWidth - parent.width + Tokens.padding.small ? 0 : 1)
+                : (view.contentY < view.contentHeight - parent.height + Tokens.padding.small ? 0 : 1)
 
             Behavior on opacity {
                 Anim {}
@@ -87,6 +90,7 @@ Item {
         id: view
 
         anchors.fill: parent
+        orientation: root.isHorizontal ? ListView.Horizontal : ListView.Vertical
         spacing: Tokens.spacing.normal
         interactive: false
 
@@ -98,13 +102,19 @@ Item {
         }
 
         preferredHighlightBegin: 0
-        preferredHighlightEnd: height
+        preferredHighlightEnd: root.isHorizontal ? width : height
         highlightRangeMode: ListView.StrictlyEnforceRange
 
         highlightFollowsCurrentItem: false
         highlight: Item {
-            y: view.currentItem?.y ?? 0
-            implicitHeight: (view.currentItem as SpecialWsDelegate)?.size ?? 0
+            x: root.isHorizontal ? (view.currentItem?.x ?? 0) : 0
+            y: root.isHorizontal ? 0 : (view.currentItem?.y ?? 0)
+            implicitWidth: root.isHorizontal ? ((view.currentItem as SpecialWsDelegate)?.size ?? 0) : view.width
+            implicitHeight: root.isHorizontal ? view.height : ((view.currentItem as SpecialWsDelegate)?.size ?? 0)
+
+            Behavior on x {
+                Anim {}
+            }
 
             Behavior on y {
                 Anim {}
@@ -167,11 +177,17 @@ Item {
             StyledClippingRect {
                 id: indicator
 
-                anchors.left: parent.left
-                anchors.right: parent.right
+                readonly property real pos: root.isHorizontal
+                    ? ((view.currentItem?.x ?? 0) - view.contentX)
+                    : ((view.currentItem?.y ?? 0) - view.contentY)
+                readonly property real mainSize: (view.currentItem as SpecialWsDelegate)?.size ?? 0
 
-                y: (view.currentItem?.y ?? 0) - view.contentY
-                implicitHeight: (view.currentItem as SpecialWsDelegate)?.size ?? 0
+                x: root.isHorizontal ? pos : 0
+                y: root.isHorizontal ? 0 : pos
+                width: root.isHorizontal ? mainSize : parent.width
+                height: root.isHorizontal ? parent.height : mainSize
+                implicitWidth: width
+                implicitHeight: height
 
                 color: Colours.light ? Colours.palette.m3tertiaryContainer : Colours.palette.m3tertiary
                 radius: Tokens.rounding.full
@@ -181,12 +197,16 @@ Item {
                     sourceColor: Colours.palette.m3onSurface
                     colorizationColor: Colours.light ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onTertiary
 
-                    anchors.horizontalCenter: parent.horizontalCenter
-
-                    x: 0
-                    y: -indicator.y
+                    x: root.isHorizontal ? -indicator.x : 0
+                    y: root.isHorizontal ? 0 : -indicator.y
                     implicitWidth: view.width
                     implicitHeight: view.height
+                }
+
+                Behavior on x {
+                    Anim {
+                        type: Anim.DefaultSpatial
+                    }
                 }
 
                 Behavior on y {
@@ -195,7 +215,13 @@ Item {
                     }
                 }
 
-                Behavior on implicitHeight {
+                Behavior on width {
+                    Anim {
+                        type: Anim.DefaultSpatial
+                    }
+                }
+
+                Behavior on height {
                     Anim {
                         type: Anim.DefaultSpatial
                     }
@@ -205,19 +231,22 @@ Item {
     }
 
     MouseArea {
-        property real startY
+        property real startPos
 
         anchors.fill: view
 
         drag.target: view.contentItem
-        drag.axis: Drag.YAxis
+        drag.axis: root.isHorizontal ? Drag.XAxis : Drag.YAxis
+        drag.maximumX: 0
+        drag.minimumX: Math.min(0, view.width - view.contentWidth - Tokens.padding.small)
         drag.maximumY: 0
         drag.minimumY: Math.min(0, view.height - view.contentHeight - Tokens.padding.small)
 
-        onPressed: event => startY = event.y
+        onPressed: event => startPos = root.isHorizontal ? event.x : event.y
 
         onClicked: event => {
-            if (Math.abs(event.y - startY) > drag.threshold)
+            const cur = root.isHorizontal ? event.x : event.y;
+            if (Math.abs(cur - startPos) > drag.threshold)
                 return;
 
             const ws = view.itemAt(event.x, event.y) as SpecialWsDelegate;
@@ -228,19 +257,23 @@ Item {
         }
     }
 
-    component SpecialWsDelegate: ColumnLayout {
+    component SpecialWsDelegate: GridLayout {
         id: ws
 
         required property HyprlandWorkspace modelData
-        readonly property int size: label.Layout.preferredHeight + (hasWindows ? windows.implicitHeight + Tokens.padding.small : 0)
+        readonly property int size: (root.isHorizontal ? label.Layout.preferredWidth : label.Layout.preferredHeight) + (hasWindows ? (root.isHorizontal ? windows.implicitWidth : windows.implicitHeight) + Tokens.padding.small : 0)
         property int wsId
         property string icon
         property bool hasWindows
 
-        anchors.left: view.contentItem.left
-        anchors.right: view.contentItem.right
+        columns: root.isHorizontal ? -1 : 1
+        rows: root.isHorizontal ? 1 : -1
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: 0
+        columnSpacing: 0
 
-        spacing: 0
+        width: root.isHorizontal ? implicitWidth : view.width
+        height: root.isHorizontal ? view.height : implicitHeight
 
         Component.onCompleted: {
             wsId = modelData.id;
@@ -293,8 +326,9 @@ Item {
 
             asynchronous: true
 
-            Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            Layout.preferredHeight: Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2
+            Layout.alignment: Qt.AlignCenter
+            Layout.preferredWidth: root.isHorizontal ? (Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2) : -1
+            Layout.preferredHeight: root.isHorizontal ? -1 : (Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2)
 
             sourceComponent: ws.icon.length === 1 ? letterComp : iconComp
 
@@ -323,26 +357,21 @@ Item {
 
             asynchronous: true
 
-            Layout.alignment: Qt.AlignHCenter
-            Layout.fillHeight: true
+            Layout.alignment: Qt.AlignCenter
+            Layout.fillWidth: root.isHorizontal
+            Layout.fillHeight: !root.isHorizontal
+            Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight
 
             visible: active
             active: ws.hasWindows
 
-            sourceComponent: Column {
-                spacing: 0
-
-                move: Transition {
-                    Anim {
-                        properties: "scale"
-                        to: 1
-                        easing: Tokens.anim.standardDecel
-                    }
-                    Anim {
-                        properties: "x,y"
-                    }
-                }
+            sourceComponent: GridLayout {
+                columns: root.isHorizontal ? -1 : 1
+                rows: root.isHorizontal ? 1 : -1
+                flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+                rowSpacing: 0
+                columnSpacing: 2
 
                 Repeater {
                     model: ScriptModel {
@@ -382,6 +411,10 @@ Item {
             }
 
             Behavior on Layout.preferredHeight {
+                Anim {}
+            }
+
+            Behavior on Layout.preferredWidth {
                 Anim {}
             }
         }

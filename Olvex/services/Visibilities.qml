@@ -13,6 +13,7 @@ Singleton {
     property bool shellMotionActive: false
     property bool areaPickerActive: false
     property bool cheatsheetActive: false
+    property var activeTooltipPopup: null
 
     function toggleCheatsheet() {
         cheatsheetActive = !cheatsheetActive;

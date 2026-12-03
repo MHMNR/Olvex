@@ -21,6 +21,10 @@ Item {
 
     required property var props
     required property DrawerVisibilities visibilities
+    property bool slideFromLeft: false
+    property real panelSpaceAbove: 0
+    property real panelSpaceBelow: 0
+    property real panelSpaceInward: 0
 
     readonly property bool active: props.expansionActive !== ""
     property bool btEnabled: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false
@@ -216,9 +220,18 @@ Item {
         return devs.some(d => d.connected);
     }
 
+    // Empty-area space available beyond QS container (never expand toward screen borders)
+    readonly property real emptyEdgeMargin: 24
+    readonly property real availableAbove: Math.max(0, root.panelSpaceAbove - emptyEdgeMargin)
+    readonly property real availableBelow: Math.max(0, root.panelSpaceBelow - emptyEdgeMargin)
+    readonly property bool canOverflowVertically: (availableAbove + availableBelow) > 0
+
     // Target dialog dimensions (dialogContent uses targetW/targetH directly to prevent reflow)
+    readonly property real maxAllowedH: canOverflowVertically
+        ? Math.max(150, Math.min(root.height + availableAbove + availableBelow, Math.max(root.height, 720)))
+        : Math.max(150, root.height - (root.height > 600 ? 80 : 16))
     readonly property real desiredTargetH: Math.min(
-        root.height - 80,
+        maxAllowedH,
         Math.max(150, contentLoader.implicitHeight + (root.lastActiveType === "displayprojection" ? (dialogHeader.height + Tokens.padding.large) : 108))
     )
     property real animatedTargetH: desiredTargetH
@@ -226,10 +239,40 @@ Item {
         enabled: root.morphProgress >= 0.99
         Anim { type: Anim.DefaultSpatial }
     }
-    readonly property real targetX: 0
-    readonly property real targetW: root.width
+
+    // Subtle inward horizontal expansion only if content genuinely needs more width than QS container
+    readonly property real maxExtraW: Math.min(80, Math.max(0, root.panelSpaceInward))
+    readonly property real contentDesiredW: contentLoader.item && contentLoader.item.implicitWidth > 0
+        ? (contentLoader.item.implicitWidth + Tokens.padding.large * 2)
+        : root.width
+    readonly property real extraW: Math.min(maxExtraW, Math.max(0, contentDesiredW - root.width))
+    readonly property real targetW: root.width + extraW
+    readonly property real targetX: root.slideFromLeft ? 0 : -extraW
+
     readonly property real targetH: root.animatedTargetH
-    readonly property real targetY: Math.max(20, Math.min(root.sourceRect.y, root.height - root.targetH - 20))
+    readonly property real edgePad: (!canOverflowVertically && root.height > 600) ? 20 : 0
+    readonly property real desiredTargetY: {
+        if (root.targetH <= root.height) {
+            return Math.max(edgePad, Math.min(root.sourceRect.y, root.height - root.targetH - edgePad));
+        }
+        // Overflow strictly toward empty area, keeping screen-border edge anchored to QS card
+        if (root.availableBelow >= root.availableAbove) {
+            return 0;
+        }
+        return Math.max(-root.availableAbove, root.height - root.targetH);
+    }
+    property real animatedTargetY: desiredTargetY
+    Behavior on animatedTargetY {
+        enabled: root.morphProgress >= 0.99
+        Anim { type: Anim.DefaultSpatial }
+    }
+    readonly property real targetY: root.animatedTargetY
+
+    // Overflow extents beyond Wrapper bounds (used by Regions, VisibleRegions, and Interactions)
+    readonly property real extraTop: card.visible ? Math.max(0, -card.y - Tokens.padding.large) : 0
+    readonly property real extraBottom: card.visible ? Math.max(0, (card.y + card.height) - (root.height + Tokens.padding.large)) : 0
+    readonly property real extraLeft: card.visible ? Math.max(0, -card.x - Tokens.padding.large) : 0
+    readonly property real extraRight: card.visible ? Math.max(0, (card.x + card.width) - (root.width + Tokens.padding.large)) : 0
 
     onActiveChanged: {
         if (active) {
@@ -370,7 +413,7 @@ Item {
         smooth: true
 
         x: root.lerp(root.sourceRect.x, root.targetX, Math.min(1.0, root.morphProgress))
-        y: Math.max(8, root.lerp(root.sourceRect.y, root.targetY, root.morphProgress))
+        y: Math.max(-root.availableAbove, root.lerp(root.sourceRect.y, root.targetY, root.morphProgress))
         width: Math.max(1, root.lerp(root.sourceRect.width, root.targetW, Math.min(1.0, root.morphProgress)))
         height: Math.max(1, root.lerp(root.sourceRect.height, root.targetH, root.morphProgress))
         radius: Math.max(0, root.lerp(root.liveSourceRadius, 28, Math.max(0.0, Math.min(1.0, root.morphProgress))))
@@ -1059,7 +1102,7 @@ Item {
         Flickable {
             id: audioSheetFlick
             Layout.fillWidth: true
-            implicitHeight: Math.min(Math.max(200, root.height - 200), audioSheetCol.implicitHeight)
+            implicitHeight: Math.min(Math.max(200, root.maxAllowedH - 116), audioSheetCol.implicitHeight)
             contentWidth: width
             contentHeight: audioSheetCol.implicitHeight
             flickableDirection: Flickable.VerticalFlick

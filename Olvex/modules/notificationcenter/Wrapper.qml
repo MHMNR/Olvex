@@ -7,15 +7,38 @@ Item {
     id: root
 
     required property DrawerVisibilities visibilities
+    property bool slideFromLeft: false
     readonly property Props props: Props {}
 
-    readonly property bool shouldBeActive: visibilities.notificationcenter && Config.notificationcenter.enabled
-    property real offsetScale: shouldBeActive ? 0 : 1
+    readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property bool enabled: Config.notificationcenter.enabled && isSeparateMode
+    readonly property bool shouldBeActive: visibilities.notificationcenter && enabled && !(visibilities.powermenu && Config.powermenu.enabled)
+    readonly property bool contentReady: content.status === Loader.Ready
+    property bool _warmedUp: false
+    property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
+
+    Timer {
+        id: warmupTimer
+        interval: 1200
+        running: root.enabled && !root._warmedUp
+        onTriggered: root._warmedUp = true
+    }
 
     visible: offsetScale < 1
-    layer.enabled: offsetScale > 0 && offsetScale < 1
-    layer.smooth: true
-    opacity: 1 - offsetScale
+    x: slideFromLeft
+        ? ((-implicitWidth - 6) * offsetScale)
+        : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale)
+    width: implicitWidth
+    readonly property real desiredHeight: (content.item ? content.item.naturalContentHeight : 220) + Tokens.padding.large * 2
+    property real animatedHeight: desiredHeight
+    Behavior on animatedHeight {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+    implicitWidth: Math.min(parent ? Math.max(300, parent.width - 24) : Tokens.sizes.qspanel.width, Tokens.sizes.qspanel.width)
+    implicitHeight: Math.min(parent ? parent.height : 480, animatedHeight)
+    opacity: 1 - (offsetScale * offsetScale)
 
     Behavior on offsetScale {
         Anim {
@@ -26,20 +49,26 @@ Item {
     Loader {
         id: content
 
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
+        anchors.fill: parent
         anchors.margins: Tokens.padding.large
-        anchors.bottomMargin: 0
 
         asynchronous: true
-        active: root.shouldBeActive || root.visible
+        active: root.enabled && (root._warmedUp || root.shouldBeActive || root.visible)
 
         sourceComponent: Content {
-            implicitWidth: Tokens.sizes.sidebar.width - Tokens.padding.large * 2
+            width: content.width
+            height: content.height
             props: root.props
             visibilities: root.visibilities
         }
+    }
 
+    Connections {
+        target: root.visibilities
+        function onNotificationcenterChanged() {
+            if (root.visibilities.notificationcenter) {
+                root._warmedUp = true;
+            }
+        }
     }
 }

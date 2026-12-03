@@ -171,6 +171,11 @@ Popup {
     background: Item {}
 
     onVisibleChanged: {
+        if (root.visible)
+            Visibilities.activeTooltipPopup = root;
+        else if (Visibilities.activeTooltipPopup === root)
+            Visibilities.activeTooltipPopup = null;
+
         const win = root.target ? root.target.Window.window : null;
         if (win && ("activeTooltipPopup" in win)) {
             if (root.visible)
@@ -181,6 +186,9 @@ Popup {
     }
 
     Component.onDestruction: {
+        if (Visibilities.activeTooltipPopup === root)
+            Visibilities.activeTooltipPopup = null;
+
         const win = root.target ? root.target.Window.window : null;
         if (win && ("activeTooltipPopup" in win) && win.activeTooltipPopup === root)
             win.activeTooltipPopup = null;

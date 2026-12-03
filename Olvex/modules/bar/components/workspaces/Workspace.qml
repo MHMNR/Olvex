@@ -15,6 +15,7 @@ Item {
     required property var occupied
     required property int groupOffset
     required property bool expanded
+    property bool isHorizontal: false
 
     readonly property bool isWorkspace: true // Flag for finding workspace children
 
@@ -31,12 +32,17 @@ Item {
     // Always reflects the "if fully expanded" height, regardless of current
     // showDetail state — Workspaces.qml sums these for the hover hit-region,
     // which must not lag behind the (springy, animated) visual size.
-    readonly property int detailHeight: (isCurrent || hasWindows) ? (labelHeight + (hasWindows ? (windows.item ? windows.item.implicitHeight : 0) + Tokens.padding.small : 0)) : Math.max(detailCol.implicitHeight, collapsedHeight)
+    readonly property int detailHeight: (isCurrent || hasWindows)
+        ? (labelHeight + (hasWindows ? (windows.item ? (isHorizontal ? windows.item.implicitWidth : windows.item.implicitHeight) : 0) + Tokens.padding.small : 0))
+        : Math.max(isHorizontal ? detailCol.implicitWidth : detailCol.implicitHeight, collapsedHeight)
     readonly property int collapsedHeight: isOccupied ? dotDiameter : ringDiameter
 
     // Unanimated prop for others (ActiveIndicator) to use as reference
     readonly property int size: (showDetail && (isCurrent || hasWindows)) ? detailHeight : collapsedHeight
-    readonly property real currentHeight: Layout.preferredHeight
+    property real animatedSize: size
+    property real animatedStartMargin: targetTopMargin
+    property real animatedEndMargin: targetBottomMargin
+    readonly property real currentHeight: animatedSize
 
     readonly property bool isExpandedState: root.showDetail && (root.isCurrent || root.hasWindows)
 
@@ -53,29 +59,33 @@ Item {
     }
     readonly property bool isNerdFontPropo: nerdFontFamily.toLowerCase().includes("propo")
 
-    Layout.alignment: Qt.AlignHCenter
-    Layout.preferredHeight: size
-    Layout.topMargin: targetTopMargin
-    Layout.bottomMargin: targetBottomMargin
-    implicitWidth: Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2
-    Layout.preferredWidth: implicitWidth
-    width: implicitWidth
+    readonly property int crossExtent: Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2
+
+    Layout.alignment: isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter
+    Layout.preferredWidth: isHorizontal ? animatedSize : crossExtent
+    Layout.preferredHeight: isHorizontal ? crossExtent : animatedSize
+    Layout.topMargin: isHorizontal ? 0 : animatedStartMargin
+    Layout.bottomMargin: isHorizontal ? 0 : animatedEndMargin
+    Layout.leftMargin: isHorizontal ? animatedStartMargin : 0
+    Layout.rightMargin: isHorizontal ? animatedEndMargin : 0
+    implicitWidth: Layout.preferredWidth
     implicitHeight: Layout.preferredHeight
-    height: Layout.preferredHeight
+    width: implicitWidth
+    height: implicitHeight
 
-    Behavior on Layout.preferredHeight {
+    Behavior on animatedSize {
         Anim {
             type: Anim.FastSpatial
         }
     }
 
-    Behavior on Layout.topMargin {
+    Behavior on animatedStartMargin {
         Anim {
             type: Anim.FastSpatial
         }
     }
 
-    Behavior on Layout.bottomMargin {
+    Behavior on animatedEndMargin {
         Anim {
             type: Anim.FastSpatial
         }
@@ -281,12 +291,18 @@ Item {
     }
 
     // ── Detail: number + open-app glyphs (current, or any slot while expanded) ──
-    ColumnLayout {
+    GridLayout {
         id: detailCol
 
+        columns: root.isHorizontal ? -1 : 1
+        rows: root.isHorizontal ? 1 : -1
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: 0
+        columnSpacing: 0
+
         anchors.centerIn: parent
-        width: root.width
-        spacing: 0
+        width: root.isHorizontal ? implicitWidth : root.width
+        height: root.isHorizontal ? root.height : implicitHeight
 
         opacity: isExpandedState ? 1 : 0
         scale: isExpandedState ? 1.0 : 0.45
@@ -295,13 +311,13 @@ Item {
         Item {
             id: labelContainer
 
-            Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            Layout.preferredWidth: root.width
-            Layout.preferredHeight: root.labelHeight
-            implicitWidth: root.width
-            implicitHeight: root.labelHeight
-            width: root.width
-            height: root.labelHeight
+            Layout.alignment: Qt.AlignCenter
+            Layout.preferredWidth: root.isHorizontal ? root.labelHeight : root.width
+            Layout.preferredHeight: root.isHorizontal ? root.height : root.labelHeight
+            implicitWidth: root.isHorizontal ? root.labelHeight : root.width
+            implicitHeight: root.isHorizontal ? root.height : root.labelHeight
+            width: implicitWidth
+            height: implicitHeight
 
             readonly property string currentText: {
                 const ws = Hypr.workspaces.values.find(w => w.id === root.ws);
@@ -407,8 +423,9 @@ Item {
 
             asynchronous: false
 
-            Layout.alignment: Qt.AlignHCenter
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignCenter
+            Layout.fillWidth: !root.isHorizontal
+            Layout.fillHeight: root.isHorizontal
 
             // Stays loaded whenever occupied (not gated on showDetail) so its
             // height is always known for detailHeight above — visibility is
@@ -416,23 +433,14 @@ Item {
             visible: active
             active: root.hasWindows
 
-            sourceComponent: Column {
-                spacing: 0
-                width: root.width
-
-                move: Transition {
-                    NumberAnimation {
-                        properties: "scale,opacity"
-                        to: 1.0
-                        duration: Tokens.anim.durations.small
-                        easing: Tokens.anim.standardDecel
-                    }
-                    NumberAnimation {
-                        properties: "x,y"
-                        duration: Tokens.anim.durations.small
-                        easing: Tokens.anim.standardDecel
-                    }
-                }
+            sourceComponent: GridLayout {
+                columns: root.isHorizontal ? -1 : 1
+                rows: root.isHorizontal ? 1 : -1
+                flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+                rowSpacing: 0
+                columnSpacing: 2
+                width: root.isHorizontal ? implicitWidth : root.width
+                height: root.isHorizontal ? root.height : implicitHeight
 
                 Repeater {
                     model: ScriptModel {
@@ -448,8 +456,9 @@ Item {
                     MaterialIcon {
                         required property var modelData
 
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width
+                        Layout.alignment: Qt.AlignCenter
+                        Layout.preferredWidth: root.isHorizontal ? implicitWidth : root.width
+                        Layout.preferredHeight: root.isHorizontal ? root.height : implicitHeight
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
 

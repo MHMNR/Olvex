@@ -15,6 +15,9 @@ import qs.utils
 StyledRect {
     id: root
 
+    property var bar: null
+    property bool showNotifIcon: !(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
     property color colour: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3secondary
     readonly property real iconSize: 20
     readonly property alias items: iconColumn
@@ -63,20 +66,96 @@ StyledRect {
     radius: Tokens.rounding.full
 
     clip: true
-    implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: iconColumn.implicitHeight + Tokens.spacing.small * 2
+    implicitWidth: isHorizontal ? (iconColumn.implicitWidth + Tokens.padding.normal * 2) : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (iconColumn.implicitHeight + Tokens.spacing.small * 2)
 
     Ref {
         service: NetworkUsage
         active: root.showSpeed
     }
 
-    ColumnLayout {
+    GridLayout {
         id: iconColumn
 
+        readonly property real spacing: Tokens.spacing.extraSmall
+        columns: root.isHorizontal ? -1 : 1
+        rows: root.isHorizontal ? 1 : -1
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: Tokens.spacing.extraSmall
+        columnSpacing: Tokens.spacing.extraSmall
+
         anchors.centerIn: parent
-        width: parent.width
-        spacing: Tokens.spacing.extraSmall
+        width: root.isHorizontal ? implicitWidth : parent.width
+        height: root.isHorizontal ? parent.height : implicitHeight
+
+        // Notification indicator w/ unread badge (clicks bubble to StatusIcons -> opens combined qspanel)
+        WrappedLoader {
+            name: "notifications"
+            active: root.showNotifIcon
+
+            sourceComponent: Item {
+                id: notifWrap
+                readonly property int unreadCount: Notifs.notClosed.length
+                readonly property string tooltipStr: Notifs.dnd
+                    ? qsTr("Notifications: Do Not Disturb (%1)").arg(unreadCount)
+                    : (unreadCount > 0 ? qsTr("Notifications: %1 unread").arg(unreadCount) : qsTr("No notifications"))
+
+                implicitWidth: root.iconSize + 4
+                implicitHeight: root.iconSize + 2
+
+                onTooltipStrChanged: {
+                    if (root.activeHoveredItem === notifWrap)
+                        root.activeTooltipText = tooltipStr;
+                }
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    animate: true
+                    text: Notifs.dnd ? "notifications_off" : (notifWrap.unreadCount > 0 ? "notifications_active" : "notifications")
+                    fill: notifWrap.unreadCount > 0 && !Notifs.dnd ? 1 : 0
+                    iconPointSize: 17
+                    color: (notifWrap.unreadCount > 0 && !Notifs.dnd) ? Colours.palette.m3primary : root.colour
+
+                    Behavior on color {
+                        CAnim {
+                            duration: Tokens.anim.durations.expressiveFastEffects
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: notifWrap.unreadCount > 0
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.topMargin: -1
+                    anchors.rightMargin: -2
+                    height: 13
+                    width: Math.max(13, notifBadgeText.implicitWidth + 5)
+                    radius: height / 2
+                    color: Notifs.dnd ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3primary
+                    border.width: 0
+                    border.color: "transparent"
+
+                    StyledText {
+                        id: notifBadgeText
+                        anchors.centerIn: parent
+                        text: notifWrap.unreadCount > 99 ? "99+" : String(notifWrap.unreadCount)
+                        textPointSize: 7
+                        font.family: Tokens.font.family.mono
+                        font.weight: Font.Bold
+                        color: Notifs.dnd ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onPrimary
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                    onEntered: root.setHoveredItem(notifWrap, notifWrap.tooltipStr)
+                    onExited: root.setHoveredItem(null, "")
+                }
+            }
+        }
 
         // Recording status
         WrappedLoader {
@@ -114,13 +193,20 @@ StyledRect {
         WrappedLoader {
             name: "lockstatus"
             active: Config.bar.status.showLockStatus
+            visible: active && (Hypr.capsLock || Hypr.numLock)
 
-            sourceComponent: ColumnLayout {
-                spacing: 0
+            sourceComponent: GridLayout {
+                columns: root.isHorizontal ? -1 : 1
+                rows: root.isHorizontal ? 1 : -1
+                flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+                rowSpacing: 0
+                columnSpacing: 0
 
                 Item {
-                    implicitWidth: capslockIcon.implicitWidth
-                    implicitHeight: Hypr.capsLock ? capslockIcon.implicitHeight : 0
+                    Layout.alignment: Qt.AlignCenter
+                    visible: implicitWidth > 0.5 && implicitHeight > 0.5
+                    implicitWidth: root.isHorizontal ? (Hypr.capsLock ? capslockIcon.implicitWidth : 0) : capslockIcon.implicitWidth
+                    implicitHeight: root.isHorizontal ? capslockIcon.implicitHeight : (Hypr.capsLock ? capslockIcon.implicitHeight : 0)
 
                     MaterialIcon {
                         id: capslockIcon
@@ -142,17 +228,26 @@ StyledRect {
                         }
                     }
 
+                    Behavior on implicitWidth {
+                        enabled: root.isHorizontal
+                        Anim {}
+                    }
+
                     Behavior on implicitHeight {
+                        enabled: !root.isHorizontal
                         Anim {}
                     }
                 }
 
                 Item {
                     id: numlockWrap
-                    Layout.topMargin: Hypr.capsLock && Hypr.numLock ? iconColumn.spacing : 0
+                    Layout.alignment: Qt.AlignCenter
+                    Layout.topMargin: !root.isHorizontal && Hypr.capsLock && Hypr.numLock ? iconColumn.spacing : 0
+                    Layout.leftMargin: root.isHorizontal && Hypr.capsLock && Hypr.numLock ? iconColumn.spacing : 0
+                    visible: implicitWidth > 0.5 && implicitHeight > 0.5
 
-                    implicitWidth: numlockIcon.implicitWidth
-                    implicitHeight: Hypr.numLock ? numlockIcon.implicitHeight : 0
+                    implicitWidth: root.isHorizontal ? (Hypr.numLock ? numlockIcon.implicitWidth : 0) : numlockIcon.implicitWidth
+                    implicitHeight: root.isHorizontal ? numlockIcon.implicitHeight : (Hypr.numLock ? numlockIcon.implicitHeight : 0)
                     readonly property string tooltipStr: Hypr.numLock ? qsTr("Num Lock: On") : qsTr("Num Lock: Off")
                     onTooltipStrChanged: {
                         if (root.activeHoveredItem === numlockWrap)
@@ -188,7 +283,13 @@ StyledRect {
                         onExited: root.setHoveredItem(null, "")
                     }
 
+                    Behavior on implicitWidth {
+                        enabled: root.isHorizontal
+                        Anim {}
+                    }
+
                     Behavior on implicitHeight {
+                        enabled: !root.isHorizontal
                         Anim {}
                     }
                 }
@@ -279,14 +380,19 @@ StyledRect {
 
         // Bluetooth section
         WrappedLoader {
-            Layout.preferredHeight: implicitHeight
+            Layout.preferredWidth: root.isHorizontal ? implicitWidth : -1
+            Layout.preferredHeight: root.isHorizontal ? -1 : implicitHeight
 
             name: "bluetooth"
             active: Config.bar.status.showBluetooth && (Bluetooth.defaultAdapter !== null)
 
-            sourceComponent: ColumnLayout {
+            sourceComponent: GridLayout {
                 id: btCol
-                spacing: Tokens.spacing.extraSmall
+                columns: root.isHorizontal ? -1 : 1
+                rows: root.isHorizontal ? 1 : -1
+                flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+                rowSpacing: Tokens.spacing.extraSmall
+                columnSpacing: Tokens.spacing.extraSmall
 
                 readonly property var connectedDevices: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
                 readonly property bool hasConnectedDevices: connectedDevices.length > 0
@@ -294,7 +400,7 @@ StyledRect {
                 // Bluetooth icon (shown when no devices connected)
                 Item {
                     id: btWrap
-                    Layout.alignment: Qt.AlignHCenter
+                    Layout.alignment: Qt.AlignCenter
                     visible: !btCol.hasConnectedDevices
                     implicitWidth: root.iconSize
                     implicitHeight: root.iconSize
@@ -328,7 +434,7 @@ StyledRect {
                     Item {
                         id: devWrap
                         required property BluetoothDevice modelData
-                        Layout.alignment: Qt.AlignHCenter
+                        Layout.alignment: Qt.AlignCenter
                         implicitWidth: root.iconSize
                         implicitHeight: root.iconSize
 
@@ -362,7 +468,13 @@ StyledRect {
                 }
             }
 
+            Behavior on Layout.preferredWidth {
+                enabled: root.isHorizontal
+                Anim {}
+            }
+
             Behavior on Layout.preferredHeight {
+                enabled: !root.isHorizontal
                 Anim {}
             }
         }
@@ -461,7 +573,7 @@ StyledRect {
     Controls.Tooltip {
         id: statusSlidingTooltip
         target: root.activeHoveredItem || root
-        side: Controls.Tooltip.Right
+        side: root.bar ? root.bar.tooltipSide : Controls.Tooltip.Right
         text: root.activeTooltipText
         tooltipVisible: root.tooltipDelayElapsed && root.activeHoveredItem !== null && root.activeTooltipText !== ""
     }
@@ -470,7 +582,7 @@ StyledRect {
         required property string name
 
         asynchronous: true
-        Layout.alignment: Qt.AlignHCenter
+        Layout.alignment: Qt.AlignCenter
         visible: active
     }
 }

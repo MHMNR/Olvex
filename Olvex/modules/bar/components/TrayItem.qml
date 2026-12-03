@@ -40,7 +40,9 @@ Item {
                 bar.popouts.hasCurrent = false;
             } else {
                 bar.popouts.currentName = menuName;
-                bar.popouts.currentCenter = Qt.binding(() => root.mapToItem(bar, 0, root.height / 2).y);
+                bar.popouts.currentCenter = Qt.binding(() => (bar && bar.isHorizontal)
+                    ? root.mapToItem(bar, root.width / 2, 0).x
+                    : root.mapToItem(bar, 0, root.height / 2).y);
                 bar.popouts.hasCurrent = true;
             }
         }

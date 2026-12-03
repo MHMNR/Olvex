@@ -9,6 +9,9 @@ import qs.services
 StyledRect {
     id: root
 
+    property var bar: null
+    property bool embedded: false
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
     readonly property color colour: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
     readonly property int padding: showBackground ? Tokens.padding.normal : Tokens.padding.small
 
@@ -68,10 +71,10 @@ StyledRect {
     readonly property var downFmt: NetworkUsage.formatBytes(NetworkUsage.downloadSpeed)
     readonly property var totalFmt: NetworkUsage.formatBytes(NetworkUsage.uploadSpeed + NetworkUsage.downloadSpeed)
 
-    implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: layout.implicitHeight + Tokens.padding.normal * 2
+    implicitWidth: embedded ? layout.implicitWidth : (root.isHorizontal ? (layout.implicitWidth + Tokens.padding.normal * 2) : Tokens.sizes.bar.innerWidth)
+    implicitHeight: embedded ? layout.implicitHeight : (root.isHorizontal ? Tokens.sizes.bar.innerWidth : (layout.implicitHeight + Tokens.padding.normal * 2))
 
-    color: Colours.tileSurface
+    color: embedded ? "transparent" : Colours.tileSurface
     radius: Tokens.rounding.full
 
     Component.onCompleted: {
@@ -80,17 +83,27 @@ StyledRect {
     }
     Component.onDestruction: NetworkUsage.refCount--
 
-    Column {
+    GridLayout {
         id: layout
 
-        anchors.centerIn: parent
-        width: parent.width
-        spacing: 0
+        columns: root.isHorizontal ? -1 : 1
+        rows: root.isHorizontal ? 1 : -1
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: 0
+        columnSpacing: 0
 
-        // ── SEPARATE mode (default): two distinct rows ──────────────────
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: -2
+        anchors.centerIn: parent
+        width: (root.embedded || root.isHorizontal) ? implicitWidth : parent.width
+        height: root.embedded ? implicitHeight : (root.isHorizontal ? parent.height : implicitHeight)
+
+        // ── SEPARATE mode (default): two distinct sections ──────────────────
+        GridLayout {
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: -2
+            columnSpacing: 2
+            Layout.alignment: Qt.AlignCenter
             visible: !root.combined
 
             MaterialIcon {
@@ -98,55 +111,70 @@ StyledRect {
                 text: "arrow_drop_up"
                 iconPointSize: root.fontSize + 2
                 color: root.colour
-                anchors.horizontalCenter: parent.horizontalCenter
+                Layout.alignment: Qt.AlignCenter
             }
 
-            StyledText {
-                readonly property int decimals: root.upFmt.unit.startsWith("B") ? 0 : root.maxDigits
-                text: root.upFmt.value.toFixed(decimals)
-                textPointSize: root.fontSize + 1
-                font.weight: Font.Bold
-                font.family: GlobalConfig.appearance.font.family.sans
-                color: root.colour
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
+            Column {
+                Layout.alignment: Qt.AlignCenter
+                spacing: -2
 
-            StyledText {
-                text: root.upFmt.unit
-                textPointSize: root.fontSize - 1
-                font.weight: Font.DemiBold
-                font.family: GlobalConfig.appearance.font.family.sans
-                color: Qt.alpha(root.colour, 0.78)
-                anchors.horizontalCenter: parent.horizontalCenter
+                StyledText {
+                    readonly property int decimals: root.upFmt.unit.startsWith("B") ? 0 : root.maxDigits
+                    text: root.upFmt.value.toFixed(decimals)
+                    textPointSize: root.fontSize + 1
+                    font.weight: Font.Bold
+                    font.family: GlobalConfig.appearance.font.family.sans
+                    color: root.colour
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+
+                StyledText {
+                    text: root.upFmt.unit
+                    textPointSize: root.fontSize - 1
+                    font.weight: Font.DemiBold
+                    font.family: GlobalConfig.appearance.font.family.sans
+                    color: Qt.alpha(root.colour, 0.78)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
             }
         }
 
         Item {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 1
-            height: root.combined ? 0 : Tokens.spacing.small
+            Layout.alignment: Qt.AlignCenter
+            Layout.preferredWidth: root.combined ? 0 : (root.isHorizontal ? Tokens.spacing.small : 1)
+            Layout.preferredHeight: root.combined ? 0 : (root.isHorizontal ? 1 : Tokens.spacing.small)
+            implicitWidth: Layout.preferredWidth
+            implicitHeight: Layout.preferredHeight
             visible: !root.combined
         }
 
         Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            height: root.combined ? 0 : 1
-            width: 24
+            Layout.alignment: Qt.AlignCenter
+            Layout.preferredWidth: root.combined ? 0 : (root.isHorizontal ? 1 : 24)
+            Layout.preferredHeight: root.combined ? 0 : (root.isHorizontal ? 18 : 1)
+            implicitWidth: Layout.preferredWidth
+            implicitHeight: Layout.preferredHeight
             color: root.colour
             opacity: root.combined ? 0 : (Colours.light ? 0.45 : 0.2)
             visible: !root.combined
         }
 
         Item {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 1
-            height: root.combined ? 0 : Tokens.spacing.small
+            Layout.alignment: Qt.AlignCenter
+            Layout.preferredWidth: root.combined ? 0 : (root.isHorizontal ? Tokens.spacing.small : 1)
+            Layout.preferredHeight: root.combined ? 0 : (root.isHorizontal ? 1 : Tokens.spacing.small)
+            implicitWidth: Layout.preferredWidth
+            implicitHeight: Layout.preferredHeight
             visible: !root.combined
         }
 
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: -2
+        GridLayout {
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: -2
+            columnSpacing: 2
+            Layout.alignment: Qt.AlignCenter
             visible: !root.combined
 
             MaterialIcon {
@@ -154,38 +182,51 @@ StyledRect {
                 text: "arrow_drop_down"
                 iconPointSize: root.fontSize + 2
                 color: root.colour
-                anchors.horizontalCenter: parent.horizontalCenter
+                Layout.alignment: Qt.AlignCenter
             }
 
-            StyledText {
-                readonly property int decimals: root.downFmt.unit.startsWith("B") ? 0 : root.maxDigits
-                text: root.downFmt.value.toFixed(decimals)
-                textPointSize: root.fontSize + 1
-                font.weight: Font.Bold
-                font.family: GlobalConfig.appearance.font.family.sans
-                color: root.colour
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
+            Column {
+                Layout.alignment: Qt.AlignCenter
+                spacing: -2
 
-            StyledText {
-                text: root.downFmt.unit
-                textPointSize: root.fontSize - 1
-                font.weight: Font.DemiBold
-                font.family: GlobalConfig.appearance.font.family.sans
-                color: Qt.alpha(root.colour, 0.78)
-                anchors.horizontalCenter: parent.horizontalCenter
+                StyledText {
+                    readonly property int decimals: root.downFmt.unit.startsWith("B") ? 0 : root.maxDigits
+                    text: root.downFmt.value.toFixed(decimals)
+                    textPointSize: root.fontSize + 1
+                    font.weight: Font.Bold
+                    font.family: GlobalConfig.appearance.font.family.sans
+                    color: root.colour
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+
+                StyledText {
+                    text: root.downFmt.unit
+                    textPointSize: root.fontSize - 1
+                    font.weight: Font.DemiBold
+                    font.family: GlobalConfig.appearance.font.family.sans
+                    color: Qt.alpha(root.colour, 0.78)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
             }
         }
 
-        // ── COMBINED mode: icons side-by-side on top, speeds stacked below ──
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: -1
+        // ── COMBINED mode ──
+        GridLayout {
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: -1
+            columnSpacing: 3
+            Layout.alignment: Qt.AlignCenter
             visible: root.combined
 
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 2
+            GridLayout {
+                columns: root.isHorizontal ? 1 : 2
+                rows: root.isHorizontal ? 2 : 1
+                flow: root.isHorizontal ? GridLayout.TopToBottom : GridLayout.LeftToRight
+                rowSpacing: -6
+                columnSpacing: 2
+                Layout.alignment: Qt.AlignCenter
 
                 MaterialIcon {
                     visible: root.showIcons
@@ -193,7 +234,7 @@ StyledRect {
                     iconPointSize: root.fontSize + 2
                     color: root.colour
                     opacity: NetworkUsage.uploadSpeed > NetworkUsage.downloadSpeed ? 1.0 : (Colours.light ? 0.65 : 0.4)
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.alignment: Qt.AlignCenter
 
                     Behavior on opacity {
                         Anim { type: Anim.FastEffects }
@@ -206,7 +247,7 @@ StyledRect {
                     iconPointSize: root.fontSize + 2
                     color: root.colour
                     opacity: NetworkUsage.downloadSpeed >= NetworkUsage.uploadSpeed ? 1.0 : (Colours.light ? 0.65 : 0.4)
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.alignment: Qt.AlignCenter
 
                     Behavior on opacity {
                         Anim { type: Anim.FastEffects }
@@ -214,23 +255,28 @@ StyledRect {
                 }
             }
 
-            StyledText {
-                readonly property int decimals: root.totalFmt.unit.startsWith("B") ? 0 : root.maxDigits
-                text: root.totalFmt.value.toFixed(decimals)
-                textPointSize: root.fontSize + 1
-                font.weight: Font.Bold
-                font.family: GlobalConfig.appearance.font.family.sans
-                color: root.colour
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
+            Column {
+                Layout.alignment: Qt.AlignCenter
+                spacing: -2
 
-            StyledText {
-                text: root.totalFmt.unit
-                textPointSize: root.fontSize - 1
-                font.weight: Font.DemiBold
-                font.family: GlobalConfig.appearance.font.family.sans
-                color: Qt.alpha(root.colour, 0.78)
-                anchors.horizontalCenter: parent.horizontalCenter
+                StyledText {
+                    readonly property int decimals: root.totalFmt.unit.startsWith("B") ? 0 : root.maxDigits
+                    text: root.totalFmt.value.toFixed(decimals)
+                    textPointSize: root.fontSize + 1
+                    font.weight: Font.Bold
+                    font.family: GlobalConfig.appearance.font.family.sans
+                    color: root.colour
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+
+                StyledText {
+                    text: root.totalFmt.unit
+                    textPointSize: root.fontSize - 1
+                    font.weight: Font.DemiBold
+                    font.family: GlobalConfig.appearance.font.family.sans
+                    color: Qt.alpha(root.colour, 0.78)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
             }
         }
     }

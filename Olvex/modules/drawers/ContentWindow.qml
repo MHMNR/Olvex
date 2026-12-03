@@ -69,11 +69,25 @@ StyledWindow {
     property real shadowOpacity: hasFullscreen ? 0 : 0.7
     readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
 
+    property real topBorderHeight: {
+        if (hasFullscreen)
+            return 0;
+        if (bar.isBottom && panels.secondaryPanelVisible)
+            return 80;
+        return root.borderThickness;
+    }
+
+    Behavior on topBorderHeight {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
     property real bottomBorderHeight: {
         if (hasFullscreen)
             return 0;
-        // Expand blob border to 80px whenever panel is visible (any mode)
-        if (panels.secondaryPanelVisible)
+        // Expand blob border to 80px whenever panel is visible at bottom edge
+        if (!bar.isBottom && panels.secondaryPanelVisible)
             return 80;
         return root.borderThickness;
     }
@@ -347,10 +361,10 @@ StyledWindow {
                 anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
                 group: blobGroup
                 radius: root.borderRounding
-                borderLeft: bar.implicitWidth - anchors.margins
-                borderRight: root.borderThickness - anchors.margins
-                borderTop: root.borderThickness - anchors.margins
-                borderBottom: root.bottomBorderHeight - anchors.margins
+                borderLeft: (bar.position === "left" ? bar.implicitWidth : root.borderThickness) - anchors.margins
+                borderRight: (bar.isRight ? bar.implicitWidth : root.borderThickness) - anchors.margins
+                borderTop: (bar.isTop ? bar.implicitHeight : root.topBorderHeight) - anchors.margins
+                borderBottom: (bar.isBottom ? bar.implicitHeight : root.bottomBorderHeight) - anchors.margins
             }
 
             PanelBg {
@@ -396,6 +410,13 @@ StyledWindow {
                 id: utilsBg
 
                 panel: panels.qspanel
+                deformAmount: 0.15
+            }
+
+            PanelBg {
+                id: notifCenterBg
+
+                panel: panels.notificationcenter
                 deformAmount: 0.15
             }
 
@@ -574,6 +595,9 @@ StyledWindow {
                 qspanel.transform: Matrix4x4 {
                     matrix: utilsBg.deformMatrix
                 }
+                notificationcenter.transform: Matrix4x4 {
+                    matrix: notifCenterBg.deformMatrix
+                }
                 popouts.transform: Matrix4x4 {
                     matrix: popoutBg.deformMatrix
                 }
@@ -582,8 +606,10 @@ StyledWindow {
             BarWrapper {
                 id: bar
 
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                x: bar.isRight ? (parent.width - width) : 0
+                y: bar.isBottom ? (parent.height - height) : 0
+                width: bar.isHorizontal ? parent.width : bar.implicitWidth
+                height: bar.isHorizontal ? bar.implicitHeight : parent.height
 
                 screen: root.screen
                 visibilities: visibilities
@@ -637,8 +663,9 @@ StyledWindow {
                     const osMapped = bar.osIcon.mapToItem(revealContainer, 0, 0);
                     inOsIcon = mouse.x >= osMapped.x && mouse.x <= osMapped.x + bar.osIcon.width && mouse.y >= osMapped.y && mouse.y <= osMapped.y + bar.osIcon.height;
                 }
+                const inLauncherCorner = interactions && interactions.inBottomLeftCorner(mouse.x, mouse.y);
 
-                if (!inLauncher && !inSecondaryPanel && !inOsIcon && !Visibilities.areaPickerActive) {
+                if (!inLauncher && !inSecondaryPanel && !inOsIcon && !inLauncherCorner && !Visibilities.areaPickerActive) {
                     visibilities.launcher = false;
                 }
                 // Always propagate — Interactions already handled the accept/reject decision

@@ -19,7 +19,7 @@ Item {
     readonly property int notifCount: Notifs.list.reduce((acc, n) => (n && !n.closed) ? acc + 1 : acc, 0)
 
     anchors.fill: parent
-    implicitHeight: title.implicitHeight + clipRect.anchors.topMargin + (notifCount > 0 ? notifList.implicitHeight : emptyState.implicitHeight)
+    implicitHeight: title.anchors.topMargin + title.implicitHeight + clipRect.anchors.topMargin + (notifCount > 0 ? notifList.implicitHeight : Math.max(emptyState.implicitHeight, 120))
     anchors.margins: Tokens.padding.normal
 
     Component.onCompleted: Notifs.list.forEach(n => { if (n) n.popup = false; })
@@ -28,6 +28,10 @@ Item {
         target: root.visibilities
         function onQspanelChanged() {
             if (root.visibilities.qspanel)
+                Notifs.list.forEach(n => { if (n) n.popup = false; });
+        }
+        function onNotificationcenterChanged() {
+            if (root.visibilities.notificationcenter)
                 Notifs.list.forEach(n => { if (n) n.popup = false; });
         }
     }

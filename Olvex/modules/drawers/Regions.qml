@@ -24,10 +24,18 @@ Region {
     readonly property real scaledClampedThickness: clampedThickness * s
     readonly property real scaledDragMaskPadding: win.dragMaskPadding * s
 
-    readonly property real topInset: Math.max(topEdgeTrigger, scaledClampedThickness)
-    readonly property real bottomInset: Math.max(bottomEdgeTrigger, scaledClampedThickness)
-    readonly property real rightInset: Math.max(rightEdgeTrigger, scaledClampedThickness)
-    readonly property real leftInset: root.bar.shouldBeVisible ? Math.max(root.bar.clampedWidth, root.bar.implicitWidth) * s : Math.max(leftEdgeTrigger, scaledClampedThickness)
+    readonly property real topInset: root.bar.isTop
+        ? (root.bar.shouldBeVisible ? Math.max(root.bar.clampedWidth, root.bar.implicitHeight) * s : Math.max(topEdgeTrigger, scaledClampedThickness))
+        : Math.max(topEdgeTrigger, scaledClampedThickness)
+    readonly property real bottomInset: root.bar.isBottom
+        ? (root.bar.shouldBeVisible ? Math.max(root.bar.clampedWidth, root.bar.implicitHeight) * s : Math.max(bottomEdgeTrigger, scaledClampedThickness))
+        : Math.max(bottomEdgeTrigger, scaledClampedThickness)
+    readonly property real rightInset: root.bar.isRight
+        ? (root.bar.shouldBeVisible ? Math.max(root.bar.clampedWidth, root.bar.implicitWidth) * s : Math.max(rightEdgeTrigger, scaledClampedThickness))
+        : Math.max(rightEdgeTrigger, scaledClampedThickness)
+    readonly property real leftInset: root.bar.position === "left"
+        ? (root.bar.shouldBeVisible ? Math.max(root.bar.clampedWidth, root.bar.implicitWidth) * s : Math.max(leftEdgeTrigger, scaledClampedThickness))
+        : Math.max(leftEdgeTrigger, scaledClampedThickness)
 
     x: leftInset + scaledDragMaskPadding
     y: topInset + scaledDragMaskPadding
@@ -37,7 +45,7 @@ Region {
 
     R {
         panel: root.panels.dashboard
-        y: 0
+        y: root.bar.isTop ? Math.ceil(root.bar.implicitHeight * root.s) : 0
         customHeight: {
             if (root.panels.dashboard.visible) {
                 if (root.panels.dashboard.offsetScale < 1) {
@@ -52,13 +60,13 @@ Region {
 
     R {
         panel: root.panels.launcher
-        y: root.win.height - height
+        y: Math.max(0, root.win.height - height - (root.bar.isBottom ? Math.ceil(root.bar.implicitHeight * root.s) : 0))
         customHeight: (1 - root.panels.launcher.offsetScale) > 0 ? (panel.height * (1 - root.panels.launcher.offsetScale) + root.borderThickness) : 0
     }
 
     R {
         panel: root.panels.wallpaperSelector
-        y: root.win.height - height
+        y: Math.max(0, root.win.height - height - (root.bar.isBottom ? Math.ceil(root.bar.implicitHeight * root.s) : 0))
         customHeight: (1 - root.panels.wallpaperSelector.offsetScale) > 0 ? (panel.height * (1 - root.panels.wallpaperSelector.offsetScale) + root.borderThickness) : 0
     }
 
@@ -66,35 +74,52 @@ Region {
         id: sessionRegion
 
         panel: root.panels.powermenuWrapper
-        x: root.win.width - width
+        x: Math.max(0, root.win.width - width - (root.bar.isRight ? Math.ceil(root.bar.implicitWidth * root.s) : 0))
         customWidth: (1 - root.panels.powermenu.offsetScale) > 0 ? (panel.width * (1 - root.panels.powermenu.offsetScale) + root.borderThickness) : 0
     }
 
     R {
         panel: root.panels.notifications
-        y: 0
+        y: root.bar.isTop ? Math.ceil(root.bar.implicitHeight * root.s) : 0
         customHeight: panel.height > 0 ? (panel.height + root.borderThickness) : 0
     }
 
     R {
-        // QS / qspanel panel slides in from the right
+        // QS / qspanel slides in from right (or left when bar is right)
         panel: root.panels.qspanel
-        x: root.win.width - width
+        readonly property real exTop: panel.expansionExtraTop ?? 0
+        readonly property real exBot: panel.expansionExtraBottom ?? 0
+        readonly property real exLeft: panel.expansionExtraLeft ?? 0
+        readonly property real exRight: panel.expansionExtraRight ?? 0
+        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        y: Math.max(0, Math.floor((panel.y - exTop + root.panels.topMargin) * root.s))
         customWidth: (1 - root.panels.qspanel.offsetScale) > 0
-            ? (panel.width * (1 - root.panels.qspanel.offsetScale) + root.borderThickness)
+            ? ((panel.width + exLeft + exRight) * (1 - root.panels.qspanel.offsetScale) + root.borderThickness)
+            : 0
+        customHeight: panel.height > 0 ? (panel.height + exTop + exBot + root.borderThickness) : 0
+    }
+
+    R {
+        // Separated Notification Center panel slides in from right (or left when bar is right)
+        panel: root.panels.notificationcenter
+        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        y: Math.max(0, Math.floor((panel.y + root.panels.topMargin) * root.s))
+        customWidth: (1 - root.panels.notificationcenter.offsetScale) > 0
+            ? (panel.width * (1 - root.panels.notificationcenter.offsetScale) + root.borderThickness)
             : 0
         customHeight: panel.height > 0 ? (panel.height + root.borderThickness) : 0
     }
 
     R {
         panel: root.panels.secondaryPanel
-        y: root.win.height - height
+        y: root.bar.isBottom ? 0 : (root.win.height - height)
         customHeight: root.panels.secondaryPanelVisible ? panel.height : 0
     }
 
     R {
         panel: root.panels.popoutsWrapper
-        customWidth: (1 - root.panels.popoutsWrapper.offsetScale) > 0 ? (panel.width * (1 - root.panels.popoutsWrapper.offsetScale)) : 0
+        customWidth: root.bar.isHorizontal ? panel.width : ((1 - root.panels.popoutsWrapper.offsetScale) > 0 ? (panel.width * (1 - root.panels.popoutsWrapper.offsetScale)) : 0)
+        customHeight: root.bar.isHorizontal ? ((1 - root.panels.popoutsWrapper.offsetScale) > 0 ? (panel.height * (1 - root.panels.popoutsWrapper.offsetScale)) : 0) : panel.height
     }
 
     R {
@@ -104,20 +129,20 @@ Region {
     }
 
     Region {
-        // Bottom-left corner hot zone (Launcher trigger) - strictly confined to bar width and bottom edge
-        x: 0
-        width: Math.max(48 * root.s, Math.max(root.bar.clampedWidth, root.bar.implicitWidth) * root.s)
-        height: Math.max(4, root.scaledClampedThickness)
-        y: root.win.height - height
+        // Launcher corner hot zone matching OsIcon corner (top-left on top bar, bottom-right on right bar, bottom-left otherwise)
+        x: root.bar.isRight ? (root.win.width - width) : 0
+        width: Math.max(48 * root.s, root.bar.isHorizontal ? (48 * root.s) : Math.max(root.bar.clampedWidth, root.bar.implicitWidth) * root.s)
+        height: Math.max(6, root.scaledClampedThickness)
+        y: root.bar.isTop ? 0 : Math.max(0, root.win.height - height)
         intersection: Intersection.Subtract
     }
 
     Region {
-        // Bottom-right corner hot zone (QS panel trigger) - tight corner target
+        // Bottom panel-side corner hot zone (bottom-left when bar is right, bottom-right otherwise)
         width: Math.max(12 * root.s, root.scaledClampedThickness)
         height: Math.max(12 * root.s, root.scaledClampedThickness)
-        x: root.win.width - width
-        y: root.win.height - height
+        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        y: Math.max(0, root.win.height - height - (root.bar.isBottom ? Math.ceil(root.bar.implicitHeight * root.s) : 0))
         intersection: Intersection.Subtract
     }
 
@@ -128,8 +153,8 @@ Region {
 
         readonly property int gap: root.borderFloating ? (win.safeBorder.gap ?? 5) : 0
 
-        x: Math.floor((panel.x + root.bar.implicitWidth + gap) * root.s)
-        y: Math.floor((panel.y + root.borderThickness + gap) * root.s)
+        x: Math.floor((panel.x + (root.bar.position === "left" ? root.bar.implicitWidth : root.borderThickness) + gap) * root.s)
+        y: Math.floor((panel.y + (root.bar.isTop ? root.bar.implicitHeight : root.borderThickness) + gap) * root.s)
         width: customWidth > 0 && customHeight > 0 ? Math.ceil(customWidth * root.s) : 0
         height: customWidth > 0 && customHeight > 0 ? Math.ceil(customHeight * root.s) : 0
         intersection: Intersection.Subtract

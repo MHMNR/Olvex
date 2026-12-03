@@ -31,15 +31,39 @@ CustomMouseArea {
     readonly property int floatingGap: safeBorder.floating ? (safeBorder.gap ?? 5) : 0
     readonly property real hoverTolerance: root.borderThickness + floatingGap
     readonly property real verticalTolerance: root.borderThickness + floatingGap
+    readonly property bool panelsOnLeft: bar.isRight
+    readonly property bool qsOnTop: Boolean(Config.qspanel && Config.qspanel.togglesPosition === "top")
 
     function inLeftBarArea(x: real, y: real): bool {
+        if (bar.isTop) {
+            if (bar.shouldBeVisible && bar.implicitHeight > 0)
+                return y <= bar.implicitHeight + 12;
+            return y <= Math.max(8, safeBorder.thickness + floatingGap);
+        }
+        if (bar.isBottom) {
+            if (bar.shouldBeVisible && bar.implicitHeight > 0)
+                return y >= height - bar.implicitHeight - 12;
+            return y >= height - Math.max(8, safeBorder.thickness + floatingGap);
+        }
+        if (bar.isRight) {
+            if (bar.shouldBeVisible && bar.implicitWidth > 0)
+                return x >= width - bar.implicitWidth - 12;
+            return x >= width - Math.max(8, safeBorder.thickness + floatingGap);
+        }
         if (bar.shouldBeVisible && bar.implicitWidth > 0)
             return x <= bar.implicitWidth + 12;
         return x <= Math.max(8, safeBorder.thickness + floatingGap);
     }
     function inSecondaryPanelArea(x: real, y: real): bool {
-        if (x < bar.implicitWidth)
+        if (bar.position === "left" && x < bar.implicitWidth)
             return false;
+        if (bar.isRight && x > width - bar.implicitWidth)
+            return false;
+        if (bar.isBottom) {
+            if (visibilities.secondaryPanel)
+                return y <= 80;
+            return y <= 4;
+        }
         if (visibilities.secondaryPanel) {
             return y >= height - 80;
         }
@@ -47,12 +71,14 @@ CustomMouseArea {
     }
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
-        const panelY = root.borderThickness + floatingGap + panel.y;
+        const topBase = bar.isTop ? bar.implicitHeight : (bar.isBottom && panels.secondaryPanelVisible ? 80 : root.borderThickness);
+        const panelY = topBase + floatingGap + panel.y;
         return y >= panelY && y <= panelY + panel.height;
     }
 
     function withinPanelWidth(panel: Item, x: real, y: real): bool {
-        const panelX = bar.implicitWidth + floatingGap + panel.x;
+        const leftBase = (bar.position === "left") ? bar.implicitWidth : root.borderThickness;
+        const panelX = leftBase + floatingGap + panel.x;
         return x >= panelX && x <= panelX + panel.width;
     }
 
@@ -74,9 +100,20 @@ CustomMouseArea {
             return true;
 
         // 2. Continuous bridge corridor between the bar edge and the popout
+        if (bar.isHorizontal) {
+            const inHorizontalRange = x >= (pop.x - 32) && x <= (pop.x + cWidth + 32);
+            if (bar.isTop)
+                return y >= (bar.implicitHeight - 16) && y <= (bar.implicitHeight + cHeight + 32) && inHorizontalRange;
+            return y <= (height - bar.implicitHeight + 16) && y >= (height - bar.implicitHeight - cHeight - 32) && inHorizontalRange;
+        }
+        const inVerticalRange = y >= (pop.y - 32) && y <= (pop.y + cHeight + 32);
+        if (bar.isRight) {
+            const leftOfBar = x <= (width - bar.implicitWidth + 16);
+            const rightOfPopout = x >= (width - bar.implicitWidth - cWidth - 32);
+            return leftOfBar && rightOfPopout && inVerticalRange;
+        }
         const rightOfBar = x >= (bar.implicitWidth - 16);
         const leftOfPopout = x <= (bar.implicitWidth + cWidth + 32);
-        const inVerticalRange = y >= (pop.y - 32) && y <= (pop.y + cHeight + 32);
 
         return rightOfBar && leftOfPopout && inVerticalRange;
     }
@@ -85,22 +122,36 @@ CustomMouseArea {
         return inPopout(x, y);
     }
 
-    // Right-edge panels (OSD, powermenu, QS qspanel).
+    // Panel-side edge panels (right side normally, opposite left side when taskbar is on right).
     function inRightPanel(panel: Item, x: real, y: real): bool {
         const offset = panel.offsetScale ?? 0; // qmllint disable missing-property
+        if (root.panelsOnLeft) {
+            if (offset < 1 && panel.width > 0) {
+                const leftBase = root.borderThickness + floatingGap;
+                return x <= leftBase + panel.x + panel.width && withinPanelHeight(panel, x, y);
+            }
+            return x <= 4 && withinPanelHeight(panel, x, y);
+        }
         if (offset < 1 && panel.width > 0) {
             // Open / peeking — use live panel geometry
-            return x >= bar.implicitWidth + floatingGap + panel.x && withinPanelHeight(panel, x, y);
+            const leftBase = (bar.position === "left") ? bar.implicitWidth : root.borderThickness;
+            return x >= leftBase + floatingGap + panel.x && withinPanelHeight(panel, x, y);
         }
-        // Fully closed — right-edge hot zone (narrow edge trigger only)
-        const inX = x >= width - 4;
+        // Fully closed — right-edge hot zone inside bar edge
+        const inX = x >= width - 4 && x <= width;
         return inX && withinPanelHeight(panel, x, y);
     }
 
-    // Top-right corner hot zone — drag-only opens QS qspanel panel (no click).
+    // Top panel-side corner hot zone — drag inward opens top-docked panel (or combined qspanel).
     function inTopRightCorner(x: real, y: real): bool {
         const edge = Math.max(6, safeBorder.thickness + floatingGap);
-        return (x >= width - 80 && y <= edge) || (x >= width - edge && y <= 80);
+        const topBound = bar.isTop ? Math.ceil(bar.implicitHeight) : 0;
+        if (root.panelsOnLeft) {
+            return (x >= 0 && x <= 80 && y >= topBound && y <= topBound + edge)
+                || (x >= 0 && x <= edge && y >= topBound && y <= topBound + 80);
+        }
+        return (x >= width - 80 && x <= width && y >= topBound && y <= topBound + edge)
+            || (x >= width - edge && x <= width && y >= topBound && y <= topBound + 80);
     }
 
     // Heads-up notifs sit top-right — never steal their press/drag (expand / dismiss)
@@ -115,44 +166,53 @@ CustomMouseArea {
     function inTopPanel(panel: Item, x: real, y: real): bool {
         if (!withinPanelWidth(panel, x, y))
             return false;
+        const topBase = bar.isTop ? bar.implicitHeight : ((bar.isBottom && panels.secondaryPanelVisible) ? 80 : safeBorder.thickness);
         if (panel.offsetScale !== undefined && panel.offsetScale < 1) {
             const panelHeight = panel.height * (1 - panel.offsetScale);
-            return y <= safeBorder.thickness + floatingGap + panelHeight;
+            return y >= topBase && y <= topBase + floatingGap + panelHeight;
         }
         if (panel.peekOffset !== undefined && panel.peekOffset > 0) {
-            return y <= Math.max(7, panel.peekOffset - 10);
+            return y >= topBase && y <= topBase + Math.max(7, panel.peekOffset - 10);
         }
-        // Closed state: edge hover trigger at the very top edge only
-        return y <= Math.max(4, safeBorder.thickness + floatingGap);
+        // Closed state: edge hover trigger right below Top Bar (or screen top)
+        const triggerH = Math.max(4, safeBorder.thickness + floatingGap);
+        return y >= topBase && y <= topBase + triggerH;
     }
 
-    // Bottom-left corner hot zone (launcher trigger) - strictly confined to bar width and bottom edge
+    // Screen corner matching launcher button (top-left on top bar, bottom-right on right bar, bottom-left otherwise)
     function inBottomLeftCorner(x: real, y: real): bool {
-        const edgeH = Math.max(4, safeBorder.thickness + floatingGap);
-        return x <= Math.max(48, bar.clampedWidth, bar.implicitWidth) && y >= height - edgeH;
+        const edgeH = Math.max(6, safeBorder.thickness + floatingGap);
+        const barW = bar.isHorizontal ? 48 : Math.max(48, bar.clampedWidth, bar.implicitWidth);
+        const inCornerX = bar.isRight ? (x >= width - barW) : (x <= barW);
+        const inCornerY = bar.isTop ? (y <= edgeH) : (y >= height - edgeH);
+        return inCornerX && inCornerY;
     }
 
-    // Bottom-right corner hot zone (QS panel trigger) - tight corner target
+    // Bottom panel-side corner hot zone (bottom-left when bar is right, bottom-right otherwise)
     function inBottomRightCorner(x: real, y: real): bool {
         const cornerSize = Math.max(12, safeBorder.thickness + floatingGap);
-        return x >= width - cornerSize && y >= height - cornerSize;
+        const bottomBound = height - (bar.isBottom ? Math.ceil(bar.implicitHeight) : 0);
+        const inX = root.panelsOnLeft ? (x >= 0 && x <= cornerSize) : (x >= width - cornerSize && x <= width);
+        return inX && y >= bottomBound - cornerSize && y <= bottomBound;
     }
 
     function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
         if (!withinPanelWidth(panel, x, y))
             return false;
+        const bottomBase = bar.isBottom ? bar.implicitHeight : safeBorder.thickness;
         if (panel.offsetScale !== undefined && panel.offsetScale < 1) {
             const panelHeight = panel.height * (1 - panel.offsetScale);
-            return y >= height - safeBorder.thickness - floatingGap - panelHeight;
+            return y >= height - bottomBase - floatingGap - panelHeight;
         }
-        return y >= height - Math.max(4, safeBorder.thickness + floatingGap);
+        return y >= height - bottomBase - Math.max(4, floatingGap);
     }
 
     function onWheel(event) {
         if (fullscreen)
             return;
-        if (event.x < bar.implicitWidth) {
-            bar.handleWheel(event.y, event.angleDelta);
+        if (bar.isHorizontal ? (bar.isTop ? event.y < bar.implicitHeight : event.y >= height - bar.implicitHeight)
+                             : (bar.isRight ? event.x >= width - bar.implicitWidth : event.x < bar.implicitWidth)) {
+            bar.handleWheel(bar.isHorizontal ? event.x : event.y, event.angleDelta);
             event.accepted = true;
             return;
         }
@@ -204,18 +264,25 @@ CustomMouseArea {
 
         dragStart = Qt.point(event.x, event.y);
 
-        // Click bottom-left corner to toggle launcher
+        // Click launcher corner to toggle launcher
         if (inBottomLeftCorner(event.x, event.y)) {
             visibilities.launcher = !visibilities.launcher;
+            if (!visibilities.launcher)
+                root.launcherHoverDisabled = true;
             event.accepted = true;
             return;
         }
 
-        // Click bottom-right corner to toggle QS panel
+        // Click bottom panel-side corner to toggle bottom-docked panel (or combined QS panel)
         if (inBottomRightCorner(event.x, event.y)) {
-            visibilities.qspanel = !visibilities.qspanel;
-            if (visibilities.qspanel)
-                qspanelShortcutActive = true;
+            const isSeparatePanel = Boolean(Config.qspanel && Config.qspanel.panelMode === "separate");
+            if (isSeparatePanel && root.qsOnTop) {
+                if (Config.notificationcenter.enabled)
+                    visibilities.notificationcenter = !visibilities.notificationcenter;
+            } else if (Config.qspanel.enabled) {
+                visibilities.qspanel = !visibilities.qspanel;
+                qspanelShortcutActive = visibilities.qspanel;
+            }
             event.accepted = true;
             return;
         }
@@ -230,7 +297,9 @@ CustomMouseArea {
 
         // ── Determine which panels/surfaces contain the click ──────────────
         const inBar = inLeftBarArea(event.x, event.y);
-        const inBp = panels.secondaryPanel.visible && event.y >= (height - panels.secondaryPanel.height - root.borderThickness - floatingGap);
+        const inBp = panels.secondaryPanel.visible && (bar.isBottom
+            ? (event.y <= panels.secondaryPanel.height + root.borderThickness + floatingGap)
+            : (event.y >= (height - panels.secondaryPanel.height - root.borderThickness - floatingGap)));
 
         let inPopoutContent = false;
         if (popouts.hasCurrent) {
@@ -260,7 +329,19 @@ CustomMouseArea {
         if (visibilities.qspanel) {
             const util = panels.qspanel;
             const utilMapped = util ? util.mapFromItem(root, event.x, event.y) : ({ x: -1, y: -1 });
-            inUtil = utilMapped.x >= 0 && utilMapped.y >= 0 && utilMapped.x <= util.width && utilMapped.y <= util.height;
+            const exL = util ? (util.expansionExtraLeft ?? 0) : 0;
+            const exR = util ? (util.expansionExtraRight ?? 0) : 0;
+            const exT = util ? (util.expansionExtraTop ?? 0) : 0;
+            const exB = util ? (util.expansionExtraBottom ?? 0) : 0;
+            inUtil = util && utilMapped.x >= -exL && utilMapped.y >= -exT
+                && utilMapped.x <= util.width + exR && utilMapped.y <= util.height + exB;
+        }
+
+        let inNotifCenter = false;
+        if (visibilities.notificationcenter) {
+            const nc = panels.notificationcenter;
+            const ncMapped = nc ? nc.mapFromItem(root, event.x, event.y) : ({ x: -1, y: -1 });
+            inNotifCenter = nc && ncMapped.x >= 0 && ncMapped.y >= 0 && ncMapped.x <= nc.width && ncMapped.y <= nc.height;
         }
 
         let inDash = false;
@@ -322,14 +403,9 @@ CustomMouseArea {
             visibilities.wallpaperLauncher = false;
             dismissedAny = true;
         }
-        if (visibilities.notificationcenter) {
-            const notifPanel = panels.notifications;
-            const notifMapped = notifPanel ? notifPanel.mapFromItem(root, event.x, event.y) : ({ x: -1, y: -1 });
-            const inNotif = notifMapped.x >= 0 && notifMapped.y >= 0 && notifMapped.x <= notifPanel.width && notifMapped.y <= notifPanel.height;
-            if (!inNotif) {
-                visibilities.notificationcenter = false;
-                dismissedAny = true;
-            }
+        if (visibilities.notificationcenter && !inNotifCenter) {
+            visibilities.notificationcenter = false;
+            dismissedAny = true;
         }
         if (visibilities.powermenu) {
             const pm = panels.powermenu;
@@ -349,10 +425,11 @@ CustomMouseArea {
                            || inTopPanel(panels.dashboard, event.x, event.y)
                            || inBottomPanel(panels.launcher, event.x, event.y)
                            || inRightPanel(panels.qspanel, event.x, event.y)
+                           || inRightPanel(panels.notificationcenter, event.x, event.y)
                            || inBar
                            || inBp;
 
-        if (!isDragTrigger && !inUtil && !inDash && !inLaunch && !inWallpaper && !inPopoutContent && !inFlyout && !inMenu) {
+        if (!isDragTrigger && !inUtil && !inNotifCenter && !inDash && !inLaunch && !inWallpaper && !inPopoutContent && !inFlyout && !inMenu) {
             event.accepted = false;
             return;
         }
@@ -399,9 +476,12 @@ CustomMouseArea {
 
         // Show/hide bar in non-exclusive mode on hover when not persistent
         if (Config.bar.showOnHover && !visibilities.bar && !Config.bar.persistent) {
+            const outsideBar = bar.isTop ? (y > bar.implicitHeight + 16)
+                : (bar.isBottom ? (y < height - bar.implicitHeight - 16)
+                : (bar.isRight ? (x < width - bar.implicitWidth - 16) : (x > bar.implicitWidth + 16)));
             if (inLeftBarArea(x, y) || inPopout(x, y)) {
                 bar.isHovered = true;
-            } else if (x > bar.implicitWidth + 16 && !inPopout(x, y)) {
+            } else if (outsideBar && !inPopout(x, y)) {
                 bar.isHovered = false;
             }
         } else if (!Config.bar.showOnHover && !visibilities.bar) {
@@ -410,13 +490,18 @@ CustomMouseArea {
 
         // Show/hide bar on drag
         const barDragThresh = Config.bar.dragThreshold ?? 20;
-        const dragStartMaxX = (bar.shouldBeVisible && bar.implicitWidth > 0)
-            ? bar.implicitWidth + 16
+        const barThicknessNow = bar.isHorizontal ? bar.implicitHeight : bar.implicitWidth;
+        const dragStartMax = (bar.shouldBeVisible && barThicknessNow > 0)
+            ? barThicknessNow + 16
             : Math.max(24, barDragThresh);
-        if (pressed && dragStart.x <= dragStartMaxX) {
-            if (dragX > barDragThresh) {
+        const startedInBar = bar.isTop ? (dragStart.y <= dragStartMax)
+            : (bar.isBottom ? (dragStart.y >= height - dragStartMax)
+            : (bar.isRight ? (dragStart.x >= width - dragStartMax) : (dragStart.x <= dragStartMax)));
+        if (pressed && startedInBar) {
+            const inwardDrag = bar.isTop ? dragY : (bar.isBottom ? -dragY : (bar.isRight ? -dragX : dragX));
+            if (inwardDrag > barDragThresh) {
                 visibilities.bar = true;
-            } else if (dragX < -barDragThresh) {
+            } else if (inwardDrag < -barDragThresh) {
                 visibilities.bar = false;
                 bar.isHovered = false;
             }
@@ -428,24 +513,41 @@ CustomMouseArea {
                 visibilities.powermenu = false;
         }
 
-        // QS qspanel: drag left from top-right → open; drag right from right edge → close.
-        // Inward (left) only — pure down/up would steal heads-up notif expand.
-        // Hugging: slightly lower threshold (thinner chrome).
-        if (pressed && Config.qspanel.enabled) {
-            const baseThresh = Config.qspanel.dragThreshold ?? 40;
+        // Top panel-side corner drag inward → top-docked panel in separate mode, or QS panel in combined mode.
+        // Panel-side edge drag outward → close active panel.
+        if (pressed) {
+            const isSeparatePanel = Boolean(Config.qspanel && Config.qspanel.panelMode === "separate");
+            const topIsQs = !isSeparatePanel || root.qsOnTop;
+            const baseThresh = topIsQs
+                ? (Config.qspanel.dragThreshold ?? 40)
+                : (Config.notificationcenter.dragThreshold ?? 80);
             const utilThresh = safeBorder.floating ? baseThresh : Math.max(20, Math.round(baseThresh * 0.65));
-            if (!visibilities.qspanel
-                    && inTopRightCorner(dragStart.x, dragStart.y)
-                    && !overNotifications(dragStart.x, dragStart.y)) {
-                // Require clear leftward drag; horizontal must dominate vertical
-                if (dragX < -utilThresh && Math.abs(dragX) >= Math.abs(dragY) * 0.55) {
-                    visibilities.qspanel = true;
-                    qspanelShortcutActive = true;
+            const inwardDrag = root.panelsOnLeft ? dragX : -dragX;
+            const outwardDrag = -inwardDrag;
+            const startedAtPanelEdge = root.panelsOnLeft
+                ? (dragStart.x >= 0 && dragStart.x < Math.max(60, utilThresh + 20))
+                : (dragStart.x > width - Math.max(60, utilThresh + 20) && dragStart.x <= width);
+
+            if (inTopRightCorner(dragStart.x, dragStart.y) && !overNotifications(dragStart.x, dragStart.y)) {
+                // Require clear inward drag; horizontal must dominate vertical
+                if (inwardDrag > utilThresh && Math.abs(dragX) >= Math.abs(dragY) * 0.55) {
+                    if (isSeparatePanel && !root.qsOnTop) {
+                        if (Config.notificationcenter.enabled && !visibilities.notificationcenter)
+                            visibilities.notificationcenter = true;
+                    } else if (Config.qspanel.enabled && !visibilities.qspanel) {
+                        visibilities.qspanel = true;
+                        qspanelShortcutActive = true;
+                    }
                 }
-            } else if (visibilities.qspanel && dragStart.x > width - Math.max(60, utilThresh + 20)) {
-                if (dragX > utilThresh) {
-                    visibilities.qspanel = false;
-                    qspanelShortcutActive = false;
+            } else if ((visibilities.qspanel || visibilities.notificationcenter) && startedAtPanelEdge) {
+                if (outwardDrag > utilThresh) {
+                    if (visibilities.qspanel) {
+                        visibilities.qspanel = false;
+                        qspanelShortcutActive = false;
+                    }
+                    if (visibilities.notificationcenter) {
+                        visibilities.notificationcenter = false;
+                    }
                 }
             }
         }
@@ -505,9 +607,12 @@ CustomMouseArea {
         }
 
         // Show popouts on hover
-        if (x < bar.implicitWidth) {
+        const onBarEdge = bar.isHorizontal
+            ? (bar.isTop ? (y < bar.implicitHeight) : (y >= height - bar.implicitHeight))
+            : (bar.isRight ? (x >= width - bar.implicitWidth) : (x < bar.implicitWidth));
+        if (onBarEdge) {
             if (!popouts.currentName.startsWith("traymenu")) {
-                bar.checkPopout(y);
+                bar.checkPopout(bar.isHorizontal ? x : y);
             }
         } else if (inPopout(x, y)) {
             // Mouse is inside or transitioning into the popout menu — keep open!

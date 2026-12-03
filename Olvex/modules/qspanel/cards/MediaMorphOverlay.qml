@@ -65,8 +65,8 @@ Item {
     readonly property real expandedSkipIconScale: 1.0
     readonly property real expandedProgressY: 128
     readonly property real expandedProgressHeight: 36
-    readonly property real startRadius: startW / 2
-    readonly property bool isDockCircle: startH <= (startW + 12)
+    readonly property real startRadius: Math.min(startW, startH) / 2
+    readonly property bool isDockCircle: Math.abs(startH - startW) <= 12
     signal requestDockSync()
     // ── M3 Expressive Tokens (Identical to NotificationMorphOverlay) ──────────
     readonly property int expandDur: 420
@@ -76,6 +76,8 @@ Item {
     readonly property int contentRevealDelay: 130
     readonly property int progressRevealDelay: 150
     readonly property bool morphAnimating: expandTransition.running || collapseTransition.running
+    readonly property string barPosition: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
+    readonly property bool isHorizontalBar: barPosition === "top" || barPosition === "bottom"
     readonly property bool opensRight: startX < root.width / 2
     readonly property bool ownsDockedPill: root.dockLayoutReady && !!Players.active
     // The overlay handles the full morph animation both ways
@@ -147,7 +149,7 @@ Item {
     readonly property real pillY: musicPill.y
     readonly property real pillW: musicPill.width
     readonly property real pillH: musicPill.height
-    readonly property real targetEndX: opensRight ? startX + startW + 24 : startX - endW - 24
+    readonly property real targetEndX: isHorizontalBar ? (startX + (startW - endW) / 2) : (opensRight ? startX + startW + 24 : startX - endW - 24)
     property real currentExpandedX: 0
     property real currentExpandedY: 0
     readonly property real calculatedEndX: {
@@ -155,7 +157,9 @@ Item {
         return Math.max(16, Math.min(maxX, root.targetEndX));
     }
     readonly property real calculatedEndY: {
-        const targetY = startY + (startH - endH) / 2;
+        const targetY = isHorizontalBar
+            ? (barPosition === "top" ? (startY + startH + 20) : (startY - endH - 20))
+            : (startY + (startH - endH) / 2);
         const maxY = Math.max(16, root.height - root.endH - 16);
         return Math.max(16, Math.min(maxY, targetY));
     }

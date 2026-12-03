@@ -10,6 +10,7 @@ import qs.utils
 Item {
     id: root
 
+    property var bar: null
     property DrawerVisibilities visibilities: null
     readonly property bool isLauncherOpen: visibilities ? visibilities.launcher : (Visibilities.getForActive() ? Visibilities.getForActive().launcher : false)
 
@@ -38,7 +39,7 @@ Item {
 
     Controls.Tooltip {
         target: mouseArea
-        side: Controls.Tooltip.Right
+        side: root.bar ? root.bar.tooltipSide : Controls.Tooltip.Right
         text: qsTr("Launcher")
     }
 

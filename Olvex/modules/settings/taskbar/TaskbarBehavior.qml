@@ -23,8 +23,8 @@ Item {
     
     ParallelAnimation {
         id: cascadeIn
-        NumberAnimation { target: root; property: "opacity"; to: 1.0; duration: Tokens.anim.durations.slow; easing.type: Easing.OutCubic }
-        NumberAnimation { target: root; property: "y"; to: 0; duration: Tokens.anim.durations.slow; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "opacity"; to: 1.0; duration: Tokens.anim.durations.large; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "y"; to: 0; duration: Tokens.anim.durations.large; easing.type: Easing.OutCubic }
     }
 
     implicitHeight: (col ? col.implicitHeight : 0) + Tokens.padding.large * 2
@@ -45,6 +45,29 @@ Item {
             description: qsTr("Window overlap and edge gesture behavior")
             icon: "dock"
             accentColor: Colours.palette.m3secondary
+
+            SettingRow {
+                title: qsTr("Position")
+                description: qsTr("Screen edge where the taskbar is docked")
+                OptionPicker {
+                    readonly property var posOptions: [
+                        { label: qsTr("Left"), val: "left" },
+                        { label: qsTr("Right"), val: "right" },
+                        { label: qsTr("Top"), val: "top" },
+                        { label: qsTr("Bottom"), val: "bottom" }
+                    ]
+                    model: posOptions
+                    currentIndex: {
+                        const pos = (Config.bar && Config.bar.position) ? Config.bar.position : "left";
+                        const idx = posOptions.findIndex(o => o.val === pos);
+                        return idx >= 0 ? idx : 0;
+                    }
+                    onSelected: i => {
+                        GlobalConfig.bar.position = posOptions[i].val;
+                        GlobalConfig.save();
+                    }
+                }
+            }
 
             SettingRow {
                 title: qsTr("Persistent")

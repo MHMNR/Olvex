@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import Olvex.Config
 import qs.components
 import qs.services
@@ -9,32 +8,22 @@ Item {
 
     required property Props props
     required property DrawerVisibilities visibilities
+    readonly property real naturalContentHeight: Math.max(200, notifDock.implicitHeight + Tokens.padding.large * 2 + Tokens.padding.small)
 
-    ColumnLayout {
-        id: layout
-
+    StyledRect {
         anchors.fill: parent
-        spacing: Tokens.spacing.normal
+        radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
+        color: Colours.tileSurface
+        clip: true
+        border.width: 0
+        border.color: "transparent"
 
-        StyledRect {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            radius: Tokens.rounding.normal
-            color: Colours.tPalette.m3surfaceContainerLow
-
-            NotifDock {
-                props: root.props
-                visibilities: root.visibilities
-            }
-        }
-
-        StyledRect {
-            Layout.topMargin: Tokens.padding.large - layout.spacing
-            Layout.fillWidth: true
-            implicitHeight: 1
-
-            color: Colours.tPalette.m3outlineVariant
+        NotifDock {
+            id: notifDock
+            props: root.props
+            visibilities: root.visibilities
+            anchors.fill: parent
+            anchors.margins: Tokens.padding.large
         }
     }
 }

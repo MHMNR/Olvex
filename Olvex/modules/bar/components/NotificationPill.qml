@@ -14,6 +14,11 @@ Item {
     id: root
 
     required property var bar
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
+    readonly property real mainSpan: isHorizontal ? root.width : root.height
+    readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    // Active notif area before the permanent trailing 48x48 bell circle in separate mode
+    readonly property real contentSpan: isSeparateMode ? Math.max(0, root.mainSpan - root.anchorSize - Tokens.spacing.normal) : root.mainSpan
     clip: false
 
     readonly property bool hasNotif: Notifs.hasBarNotif
@@ -78,40 +83,41 @@ Item {
         }
     }
 
+    readonly property int anchorSize: Tokens.sizes.bar.innerWidth
     readonly property int pillWidth: 48
     readonly property real pillRadius: pillWidth / 2
 
     readonly property int pillMorphDuration: 430
 
-    // ── Dynamic visible slot & overflow calculations ──
+    // ── Dynamic visible slot & overflow calculations (inside contentSpan before trailing bell circle) ──
     readonly property int maxOlderSlots: {
-        if (root.height <= 0) return 1;
-        const available = root.height - 96 - Tokens.spacing.small;
+        if (root.contentSpan <= 0) return 0;
+        const available = root.contentSpan - root.pillWidth - Tokens.spacing.small;
+        if (available <= 0) return 0;
         const slotH = root.pillWidth + Tokens.spacing.small;
-        return Math.max(1, Math.min(5, Math.floor(available / slotH)));
+        return Math.min(5, Math.floor(available / slotH));
     }
 
     readonly property bool hasOverflow: olderCirclesModel.count > maxOlderSlots
-    readonly property int maxVisibleCircles: hasOverflow ? (maxOlderSlots - 1) : maxOlderSlots
+    readonly property int maxVisibleCircles: maxOlderSlots
     readonly property int overflowCount: Math.max(0, olderCirclesModel.count - maxVisibleCircles)
-    readonly property int displayedSlotCount: hasOverflow ? maxOlderSlots : olderCirclesModel.count
+    readonly property int displayedSlotCount: Math.min(olderCirclesModel.count, maxOlderSlots)
 
     function getOlderStackHeight(count) {
-        if (count <= 0) return 0;
+        if (count <= 0 || root.maxOlderSlots <= 0) return 0;
         const slots = count > root.maxOlderSlots ? root.maxOlderSlots : count;
         return slots * root.pillWidth + Math.max(0, slots - 1) * Tokens.spacing.small;
     }
 
     function getDisplayedSlotCount(count) {
-        if (count <= 0) return 0;
+        if (count <= 0 || root.maxOlderSlots <= 0) return 0;
         return count > root.maxOlderSlots ? root.maxOlderSlots : count;
     }
 
     function computeStackOffset(idx, totalCount) {
-        if (totalCount <= 0) return 0;
+        if (totalCount <= 0 || root.maxOlderSlots <= 0) return 0;
         const slots = root.getDisplayedSlotCount(totalCount);
-        const isOver = root.hasOverflow && idx >= root.maxVisibleCircles;
-        const slot = isOver ? (slots - 1) : Math.min(idx, slots - 1);
+        const slot = Math.min(idx, slots - 1);
         return (slots - slot) * root.pillWidth + Math.max(0, slots - 1 - slot) * Tokens.spacing.small;
     }
 
@@ -134,24 +140,27 @@ Item {
         }
     }
 
-    readonly property real availableTopHeight: Math.max(0, root.height - currentOlderCirclesHeight - currentOlderCirclesSpacing)
-    readonly property real targetTopHeight: Math.max(0, Math.min(availableTopHeight, root.height))
+    readonly property real availableTopHeight: Math.max(0, root.contentSpan - currentOlderCirclesHeight - currentOlderCirclesSpacing)
+    readonly property real targetTopHeight: Math.max(0, Math.min(availableTopHeight, root.contentSpan))
 
-    opacity: (root.hasNotif || root.isDismissingLast) ? 1 : 0
-    visible: (root.hasNotif || root.isDismissingLast) && opacity > 0.01
+    opacity: 1
+    visible: true
 
-    implicitWidth: pillWidth
-    implicitHeight: root.hasNotif ? (160 + displayedSlotCount * (pillWidth + Tokens.spacing.small)) : 0
-
-    Behavior on implicitHeight {
+    readonly property real targetMainSpan: root.hasNotif ? (160 + (displayedSlotCount + 1) * (pillWidth + Tokens.spacing.small)) : pillWidth
+    property real animatedMainSpan: targetMainSpan
+    Behavior on animatedMainSpan {
         NumberAnimation {
             duration: root.pillMorphDuration
             easing: Tokens.anim.expressiveSubtleSpatial
         }
     }
 
-    Layout.preferredWidth: pillWidth
-    Layout.alignment: Qt.AlignHCenter
+    implicitWidth: isHorizontal ? animatedMainSpan : pillWidth
+    implicitHeight: isHorizontal ? pillWidth : animatedMainSpan
+
+    Layout.preferredWidth: isHorizontal ? animatedMainSpan : pillWidth
+    Layout.preferredHeight: isHorizontal ? pillWidth : animatedMainSpan
+    Layout.alignment: isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter
 
     function triggerExpand(sourceItem, iconItem, notifData) {
         if (!notifData)
@@ -230,9 +239,11 @@ Item {
             return 0;
         let push = entryPushOffset;
         if (incomingPill && incomingPill.visible) {
-            const incY = incomingPill.useBottomEdge ? (incomingPill.targetBottomEdge - incomingPill.height) : incomingPill.y;
-            if (incY < 0) {
-                push = Math.max(push, -incY);
+            const incPos = incomingPill.useBottomEdge
+                ? (incomingPill.targetBottomEdge - incomingPill.computedSize)
+                : (root.isHorizontal ? incomingPill.x : incomingPill.y);
+            if (incPos < 0) {
+                push = Math.max(push, -incPos);
             }
         }
         return Math.min(18, push);
@@ -260,12 +271,12 @@ Item {
                 
                 const olderCountBefore = Math.max(0, olderCirclesModel.count - 1);
                 const olderHeightBefore = root.getOlderStackHeight(olderCountBefore);
-                const oldTopH = Math.max(root.pillWidth, root.height - olderHeightBefore - (olderCountBefore > 0 ? Tokens.spacing.small : 0));
+                const oldTopH = Math.max(root.pillWidth, root.contentSpan - olderHeightBefore - (olderCountBefore > 0 ? Tokens.spacing.small : 0));
                 
                 const olderCountAfter = olderCirclesModel.count;
                 const olderHeightAfter = root.getOlderStackHeight(olderCountAfter);
-                const targetCircY = Math.max(0, root.height - olderHeightAfter);
-                const targetTopH = Math.max(root.pillWidth, root.height - olderHeightAfter - Tokens.spacing.small);
+                const targetCircY = Math.max(0, root.contentSpan - olderHeightAfter);
+                const targetTopH = Math.max(root.pillWidth, root.contentSpan - olderHeightAfter - (olderCountAfter > 0 ? Tokens.spacing.small : 0));
 
                 incomingPill.useBottomEdge = false;
                 incomingPill.manualY = 0;
@@ -306,11 +317,11 @@ Item {
 
                 const oldCount = actualOldCount;
                 const oldOlderCirclesHeight = root.getOlderStackHeight(oldCount);
-                const oldTargetCircY = Math.max(0, root.height - oldOlderCirclesHeight);
-                const oldTopH = Math.max(root.pillWidth, root.height - oldOlderCirclesHeight - (oldCount > 0 ? Tokens.spacing.small : 0));
+                const oldTargetCircY = Math.max(0, root.contentSpan - oldOlderCirclesHeight);
+                const oldTopH = Math.max(root.pillWidth, root.contentSpan - oldOlderCirclesHeight - (oldCount > 0 ? Tokens.spacing.small : 0));
 
                 const newOlderCirclesHeight = root.getOlderStackHeight(actualNewCount);
-                const finalTargetTopH = Math.max(root.pillWidth, root.height - newOlderCirclesHeight - (actualNewCount > 0 ? Tokens.spacing.small : 0));
+                const finalTargetTopH = Math.max(root.pillWidth, root.contentSpan - newOlderCirclesHeight - (actualNewCount > 0 ? Tokens.spacing.small : 0));
 
                 shrinkingPill.manualY = 0;
                 shrinkingPill.animHeight = oldTopH;
@@ -342,7 +353,8 @@ Item {
 
                 const isFromOverlay = (Notifs.activeMorphNotif && Notifs.activeMorphNotif.id === poppedNotif.id) || (Notifs.notifMorphRendering && Notifs.activeMorphNotif);
 
-                const currentH = (topPill && topPill.height > 0) ? topPill.height : (root.height > 0 ? root.height : root.pillWidth);
+                const topPillSpan = topPill ? (root.isHorizontal ? topPill.width : topPill.height) : 0;
+                const currentH = topPillSpan > 0 ? topPillSpan : (root.contentSpan > 0 ? root.contentSpan : root.pillWidth);
                 root.lastDismissHeight = currentH;
 
                 shrinkingPill.manualY = 0;
@@ -525,11 +537,15 @@ Item {
     // ── Transient Shrinking Pill (Active during Push-Down Animation) ──
     StyledRect {
         id: shrinkingPill
-        width: root.pillWidth
         property real animHeight: root.pillWidth
         property real manualY: 0
-        y: Math.min(root.height - root.pillWidth, manualY)
-        height: Math.max(root.pillWidth, Math.min(animHeight, Math.max(root.pillWidth, root.height - y)))
+        readonly property real computedPos: Math.min(Math.max(0, root.contentSpan - root.pillWidth), manualY)
+        readonly property real computedSize: Math.max(root.pillWidth, Math.min(animHeight, Math.max(root.pillWidth, root.contentSpan - computedPos)))
+
+        x: root.isHorizontal ? computedPos : (parent ? (parent.width - width) / 2 : 0)
+        y: root.isHorizontal ? (parent ? (parent.height - height) / 2 : 0) : computedPos
+        width: root.isHorizontal ? computedSize : root.pillWidth
+        height: root.isHorizontal ? root.pillWidth : computedSize
         radius: Math.min(width / 2, height / 2)
         color: Colours.tileSurface
         visible: root.isPushingDown || root.isPoppingUp || root.isDismissingLast
@@ -537,11 +553,14 @@ Item {
         clip: true
 
         property real textAlpha: 1.0
-        readonly property bool isCompactCircle: height <= 52
+        readonly property bool isCompactCircle: (root.isHorizontal ? width : height) <= 52
+        readonly property real cascadeLimit: Math.max(0, root.contentSpan - (root.isHorizontal ? (shrinkingPill.x + shrinkingPill.width) : (shrinkingPill.y + shrinkingPill.height)))
+        readonly property real clampedCascade: Math.min(root.olderCascadeOffset, cascadeLimit)
 
         transform: [
             Translate {
-                y: Math.min(root.olderCascadeOffset, Math.max(0, root.height - (shrinkingPill.y + shrinkingPill.height)))
+                x: root.isHorizontal ? shrinkingPill.clampedCascade : 0
+                y: root.isHorizontal ? 0 : shrinkingPill.clampedCascade
             }
         ]
 
@@ -549,9 +568,8 @@ Item {
             id: shrinkingBg
             width: 36
             height: 36
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: shrinkingPill.isCompactCircle ? Math.max(0, (shrinkingPill.height - height) / 2) : 6
+            x: root.isHorizontal ? (shrinkingPill.isCompactCircle ? Math.max(0, (shrinkingPill.width - width) / 2) : 6) : ((parent.width - width) / 2)
+            y: root.isHorizontal ? ((parent.height - height) / 2) : (shrinkingPill.isCompactCircle ? Math.max(0, (shrinkingPill.height - height) / 2) : 6)
             layer.enabled: true
             layer.smooth: true
             layer.effect: CircleMask {}
@@ -570,23 +588,19 @@ Item {
 
         Item {
             id: shrinkingTextContainer
-            anchors.top: shrinkingBg.bottom
-            anchors.topMargin: 6
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 2
-            anchors.rightMargin: 2
+            x: root.isHorizontal ? (shrinkingBg.x + shrinkingBg.width + 6) : 2
+            y: root.isHorizontal ? 2 : (shrinkingBg.y + shrinkingBg.height + 6)
+            width: Math.max(0, root.isHorizontal ? (parent.width - 6 - (shrinkingBg.x + shrinkingBg.width + 6)) : (parent.width - 4))
+            height: Math.max(0, root.isHorizontal ? (parent.height - 4) : (parent.height - 6 - (shrinkingBg.y + shrinkingBg.height + 6)))
             clip: true
             visible: !shrinkingPill.isCompactCircle && shrinkingPill.textAlpha > 0.01
             opacity: shrinkingPill.textAlpha
 
             Item {
                 anchors.centerIn: parent
-                width: Math.max(1, parent.height)
-                height: parent.width
-                transform: [ Rotation { angle: 90; origin.x: width / 2; origin.y: height / 2 } ]
+                width: Math.max(1, root.isHorizontal ? parent.width : parent.height)
+                height: root.isHorizontal ? parent.height : parent.width
+                transform: [ Rotation { angle: root.isHorizontal ? 0 : 90; origin.x: width / 2; origin.y: height / 2 } ]
 
                 MarqueeText {
                     anchors.fill: parent
@@ -601,9 +615,14 @@ Item {
     // ── Transient Incoming Pill (Active during Push-Down Animation) ──
     StyledRect {
         id: incomingPill
-        width: root.pillWidth
         property real animHeight: root.pillWidth
-        height: Math.max(root.pillWidth, animHeight)
+        readonly property real computedSize: Math.max(root.pillWidth, animHeight)
+        readonly property real computedPos: useBottomEdge ? targetBottomEdge - computedSize : manualY
+
+        x: root.isHorizontal ? computedPos : (parent ? (parent.width - width) / 2 : 0)
+        y: root.isHorizontal ? (parent ? (parent.height - height) / 2 : 0) : computedPos
+        width: root.isHorizontal ? computedSize : root.pillWidth
+        height: root.isHorizontal ? root.pillWidth : computedSize
         radius: Math.min(width / 2, height / 2)
         color: Colours.tileSurface
         visible: root.isPushingDown || root.isPoppingUp
@@ -613,22 +632,21 @@ Item {
         property bool useBottomEdge: false
         property real targetBottomEdge: 0
         property real manualY: 0
-        y: useBottomEdge ? targetBottomEdge - height : manualY
 
         property real textAlpha: 0.0
-        readonly property bool isCompactCircle: height <= 52
+        readonly property bool isCompactCircle: (root.isHorizontal ? width : height) <= 52
 
         transform: Translate {
-            y: -root.entryPushOffset
+            x: root.isHorizontal ? -root.entryPushOffset : 0
+            y: root.isHorizontal ? 0 : -root.entryPushOffset
         }
 
         Item {
             id: incomingBg
             width: 36
             height: 36
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: incomingPill.isCompactCircle ? Math.max(0, (incomingPill.height - height) / 2) : 6
+            x: root.isHorizontal ? (incomingPill.isCompactCircle ? Math.max(0, (incomingPill.width - width) / 2) : 6) : ((parent.width - width) / 2)
+            y: root.isHorizontal ? ((parent.height - height) / 2) : (incomingPill.isCompactCircle ? Math.max(0, (incomingPill.height - height) / 2) : 6)
             layer.enabled: true
             layer.smooth: true
             layer.effect: CircleMask {}
@@ -647,23 +665,19 @@ Item {
 
         Item {
             id: incomingTextContainer
-            anchors.top: incomingBg.bottom
-            anchors.topMargin: 6
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 2
-            anchors.rightMargin: 2
+            x: root.isHorizontal ? (incomingBg.x + incomingBg.width + 6) : 2
+            y: root.isHorizontal ? 2 : (incomingBg.y + incomingBg.height + 6)
+            width: Math.max(0, root.isHorizontal ? (parent.width - 6 - (incomingBg.x + incomingBg.width + 6)) : (parent.width - 4))
+            height: Math.max(0, root.isHorizontal ? (parent.height - 4) : (parent.height - 6 - (incomingBg.y + incomingBg.height + 6)))
             clip: true
             visible: !incomingPill.isCompactCircle && incomingPill.textAlpha > 0.01
             opacity: incomingPill.textAlpha
 
             Item {
                 anchors.centerIn: parent
-                width: Math.max(1, parent.height)
-                height: parent.width
-                transform: [ Rotation { angle: 90; origin.x: width / 2; origin.y: height / 2 } ]
+                width: Math.max(1, root.isHorizontal ? parent.width : parent.height)
+                height: root.isHorizontal ? parent.height : parent.width
+                transform: [ Rotation { angle: root.isHorizontal ? 0 : 90; origin.x: width / 2; origin.y: height / 2 } ]
 
                 MarqueeText {
                     anchors.fill: parent
@@ -735,19 +749,23 @@ Item {
                     Anim { type: Anim.FastSpatial }
                 }
 
-                x: (parent.width - width) / 2
-                y: Math.min(root.height - root.pillWidth, Math.max(0, root.height - currentStackOffset))
+                x: root.isHorizontal ? Math.min(Math.max(0, root.contentSpan - root.pillWidth), Math.max(0, root.contentSpan - currentStackOffset)) : (parent.width - width) / 2
+                y: root.isHorizontal ? (parent.height - height) / 2 : Math.min(Math.max(0, root.contentSpan - root.pillWidth), Math.max(0, root.contentSpan - currentStackOffset))
                 width: root.pillWidth
                 height: root.pillWidth
                 radius: root.pillRadius
                 color: Colours.tileSurface
 
+                readonly property real cascadeLimit: Math.max(0, root.contentSpan - (root.isHorizontal ? (olderCircleDelegate.x + olderCircleDelegate.width) : (olderCircleDelegate.y + olderCircleDelegate.height)))
+                readonly property real clampedCascade: Math.min(
+                    root.olderCascadeOffset * Math.pow(0.75, Math.min(index, root.maxOlderSlots)) + olderCircleDelegate.animatedCircleShiftY,
+                    cascadeLimit
+                )
+
                 transform: [
                     Translate {
-                        y: Math.min(
-                            root.olderCascadeOffset * Math.pow(0.75, Math.min(index, root.maxOlderSlots)) + olderCircleDelegate.animatedCircleShiftY,
-                            Math.max(0, root.height - (olderCircleDelegate.y + olderCircleDelegate.height))
-                        )
+                        x: root.isHorizontal ? olderCircleDelegate.clampedCascade : 0
+                        y: root.isHorizontal ? 0 : olderCircleDelegate.clampedCascade
                     },
                     Scale {
                         origin.x: olderCircleDelegate.width / 2
@@ -821,61 +839,59 @@ Item {
             }
         }
 
-        // ── Overflow Indicator Badge ─────────────────────────────────────
+        // ── Permanent Trailing Notification Circle (acts as +N overflow target too) ──
         StyledRect {
             id: overflowBadge
             z: 2
-            x: (parent.width - width) / 2
-            y: Math.min(root.height - root.pillWidth, Math.max(0, root.height - root.pillWidth))
-            width: root.pillWidth
-            height: root.pillWidth
-            radius: root.pillRadius
-            color: Colours.tPalette.m3surfaceContainerHighest
+            readonly property real badgeSize: root.isSeparateMode ? root.anchorSize : root.pillWidth
+            x: root.isHorizontal ? Math.max(0, root.width - width) : (parent.width - width) / 2
+            y: root.isHorizontal ? (parent.height - height) / 2 : Math.max(0, root.height - height)
+            width: badgeSize
+            height: badgeSize
+            radius: badgeSize / 2
+            color: root.hasOverflow ? Colours.tPalette.m3surfaceContainerHighest : Colours.tileSurface
+            border.width: 0
+            border.color: "transparent"
 
-            visible: root.hasOverflow && opacity > 0.01
-            opacity: root.hasOverflow ? 1.0 : 0.0
-            scale: root.hasOverflow ? badgePulseScale : 0.6
+            visible: root.isSeparateMode || (root.hasOverflow && opacity > 0.01)
+            opacity: (root.isSeparateMode || root.hasOverflow) ? 1.0 : 0.0
+            scale: (root.isSeparateMode || root.hasOverflow) ? badgePulseScale : 0.6
 
             property real badgePulseScale: 1.0
+            readonly property int unreadCount: Notifs.notClosed.length
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Math.round(root.pillMorphDuration * 0.5)
-                    easing: Tokens.anim.expressiveSubtleSpatial
-                }
-            }
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: root.pillMorphDuration
-                    easing: Tokens.anim.expressiveDefaultSpatial
-                }
+            Behavior on color {
+                CAnim {}
             }
 
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
-                color: Qt.alpha(Colours.palette.m3primary, 0.14)
+                color: Qt.alpha(Colours.palette.m3primary, root.hasOverflow ? 0.14 : 0.0)
                 antialiasing: true
                 smooth: true
+
+                Behavior on color {
+                    CAnim {
+                        duration: Tokens.anim.durations.expressiveFastEffects
+                    }
+                }
             }
 
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.4)
-                antialiasing: true
-                smooth: true
+            readonly property real barCascadeForce: (root.bar && typeof root.bar.cascadeForce === "number" && !isNaN(root.bar.cascadeForce)) ? root.bar.cascadeForce : 0
+            readonly property real targetBadgeShift: barCascadeForce * 0.58 + root.olderCascadeOffset * 0.5
+            property real animatedBadgeShift: targetBadgeShift
+            Behavior on animatedBadgeShift {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.OutCubic
+                }
             }
 
             transform: [
                 Translate {
-                    y: Math.min(
-                        root.olderCascadeOffset * 0.5 + Math.min(10, (root.wsPushForce + root.notifDownwardForce) * 0.08),
-                        Math.max(0, root.height - (overflowBadge.y + overflowBadge.height))
-                    )
+                    x: root.isHorizontal ? overflowBadge.animatedBadgeShift : 0
+                    y: root.isHorizontal ? 0 : overflowBadge.animatedBadgeShift
                 },
                 Scale {
                     origin.x: overflowBadge.width / 2
@@ -906,9 +922,69 @@ Item {
                 }
             }
 
+            // Bell icon when idle/non-overflow
+            Item {
+                anchors.centerIn: parent
+                width: 24
+                height: 24
+                visible: opacity > 0.01
+                opacity: root.hasOverflow ? 0.0 : 1.0
+
+                Behavior on opacity {
+                    Anim { type: Anim.FastEffects }
+                }
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: Notifs.dnd ? "notifications_off" : (overflowBadge.unreadCount > 0 ? "notifications_active" : "notifications")
+                    fill: overflowBadge.unreadCount > 0 && !Notifs.dnd ? 1 : 0
+                    iconPointSize: 17
+                    color: (overflowBadge.unreadCount > 0 && !Notifs.dnd)
+                        ? Colours.palette.m3primary
+                        : (Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
+
+                    Behavior on color {
+                        CAnim {
+                            duration: Tokens.anim.durations.expressiveFastEffects
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: overflowBadge.unreadCount > 0
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.topMargin: -2
+                    anchors.rightMargin: -4
+                    height: 13
+                    width: Math.max(13, notifBadgeText.implicitWidth + 5)
+                    radius: height / 2
+                    color: Notifs.dnd ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3primary
+                    border.width: 0
+                    border.color: "transparent"
+
+                    StyledText {
+                        id: notifBadgeText
+                        anchors.centerIn: parent
+                        text: overflowBadge.unreadCount > 99 ? "99+" : String(overflowBadge.unreadCount)
+                        textPointSize: 7
+                        font.family: Tokens.font.family.mono
+                        font.weight: Font.Bold
+                        color: Notifs.dnd ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onPrimary
+                    }
+                }
+            }
+
+            // +N count when bar notification queue overflows
             Row {
                 anchors.centerIn: parent
                 spacing: 1
+                visible: opacity > 0.01
+                opacity: root.hasOverflow ? 1.0 : 0.0
+
+                Behavior on opacity {
+                    Anim { type: Anim.FastEffects }
+                }
 
                 StyledText {
                     text: "+"
@@ -934,7 +1010,7 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
+                    if (root.hasOverflow && (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton)) {
                         const notifsToDismiss = [];
                         for (let i = root.olderNotifs.length - 1; i >= root.maxVisibleCircles; i--) {
                             const n = root.olderNotifs[i];
@@ -946,22 +1022,26 @@ Item {
                         return;
                     }
                     badgePressSpring.start();
-                    const vis = Visibilities.getForActive();
+                    const vis = (root.bar && root.bar.visibilities) ? root.bar.visibilities : Visibilities.getForActive();
                     if (vis) {
-                        vis.notificationcenter = !vis.notificationcenter;
+                        if (root.isSeparateMode) {
+                            vis.notificationcenter = !vis.notificationcenter;
+                        } else {
+                            vis.qspanel = !vis.qspanel;
+                        }
                     }
                 }
             }
         }
     }
 
-    // ── Settled Top / Newest Notification: PILL (occupies all space above older circles with smooth height animation) ──
+    // ── Settled Top / Newest Notification: PILL (occupies all space above older circles with smooth height/width animation) ──
     StyledRect {
         id: topPill
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: root.pillWidth
-        height: root.targetTopHeight
+        x: root.isHorizontal ? 0 : (parent ? (parent.width - width) / 2 : 0)
+        y: root.isHorizontal ? (parent ? (parent.height - height) / 2 : 0) : 0
+        width: root.isHorizontal ? root.targetTopHeight : root.pillWidth
+        height: root.isHorizontal ? root.pillWidth : root.targetTopHeight
         radius: Math.min(width / 2, height / 2)
         color: Colours.tileSurface
         visible: !root.isPushingDown && !root.isPoppingUp && !root.isDismissingLast && root.hasNotif
@@ -969,7 +1049,7 @@ Item {
         z: 2
         clip: true
 
-        readonly property bool isCompactCircle: height <= 52
+        readonly property bool isCompactCircle: (root.isHorizontal ? width : height) <= 52
 
         Behavior on color {
             CAnim {
@@ -982,11 +1062,12 @@ Item {
 
         transform: [
             Translate {
-                y: -root.entryPushOffset
+                x: root.isHorizontal ? -root.entryPushOffset : 0
+                y: root.isHorizontal ? 0 : -root.entryPushOffset
             },
             Scale {
-                origin.x: topPill.width / 2
-                origin.y: 0
+                origin.x: root.isHorizontal ? 0 : topPill.width / 2
+                origin.y: root.isHorizontal ? topPill.height / 2 : 0
                 xScale: topPill.pillScale
                 yScale: topPill.pillScale
             }
@@ -1002,9 +1083,8 @@ Item {
             id: topAppBg
             width: 36
             height: 36
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: topPill.isCompactCircle ? Math.max(0, (topPill.height - height) / 2) : 6
+            x: root.isHorizontal ? (topPill.isCompactCircle ? Math.max(0, (topPill.width - width) / 2) : 6) : ((parent.width - width) / 2)
+            y: root.isHorizontal ? ((parent.height - height) / 2) : (topPill.isCompactCircle ? Math.max(0, (topPill.height - height) / 2) : 6)
             layer.enabled: true
             layer.smooth: true
             layer.effect: CircleMask {}
@@ -1023,14 +1103,10 @@ Item {
 
         Item {
             id: topTextFrame
-            anchors.top: topAppBg.bottom
-            anchors.topMargin: 6
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 2
-            anchors.rightMargin: 2
+            x: root.isHorizontal ? (topAppBg.x + topAppBg.width + 6) : 2
+            y: root.isHorizontal ? 2 : (topAppBg.y + topAppBg.height + 6)
+            width: Math.max(0, root.isHorizontal ? (parent.width - 6 - (topAppBg.x + topAppBg.width + 6)) : (parent.width - 4))
+            height: Math.max(0, root.isHorizontal ? (parent.height - 4) : (parent.height - 6 - (topAppBg.y + topAppBg.height + 6)))
             clip: true
             visible: root.hasNotif && !topPill.isCompactCircle
             opacity: (root.hasNotif && !topPill.isCompactCircle) ? 1.0 : 0.0
@@ -1045,14 +1121,14 @@ Item {
             Item {
                 id: rotatedMarqueeWrapper
                 anchors.centerIn: parent
-                width: Math.max(1, topTextFrame.height)
-                height: parent.width
+                width: Math.max(1, root.isHorizontal ? topTextFrame.width : topTextFrame.height)
+                height: root.isHorizontal ? topTextFrame.height : topTextFrame.width
 
                 property real slideOffset: 0
 
                 transform: [
                     Rotation {
-                        angle: 90
+                        angle: root.isHorizontal ? 0 : 90
                         origin.x: rotatedMarqueeWrapper.width / 2
                         origin.y: rotatedMarqueeWrapper.height / 2
                     },

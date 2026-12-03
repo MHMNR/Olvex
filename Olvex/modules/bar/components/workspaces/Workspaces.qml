@@ -115,6 +115,7 @@ StyledRect {
     property real blur: onSpecial ? 1 : 0
 
     property var bar: null
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
     readonly property real pushOffset: {
         const p = (root.bar && typeof root.bar.workspacePush === "number") ? root.bar.workspacePush : 0;
         return Math.max(0, p);
@@ -127,7 +128,8 @@ StyledRect {
             baseH += item ? (item.isCurrent ? item.detailHeight : item.collapsedHeight) : 0;
         }
         baseH += Math.max(0, wsRepeater.count - 1) * layout.spacing + Tokens.padding.small * 2;
-        return Math.max(0, root.height - baseH);
+        const mainSize = root.isHorizontal ? root.width : root.height;
+        return Math.max(0, mainSize - baseH);
     }
 
     property real wsPulseForce: 0
@@ -165,8 +167,8 @@ StyledRect {
         when: root.bar !== null
     }
 
-    implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: layout.implicitHeight + Tokens.padding.small * 2
+    implicitWidth: isHorizontal ? (layout.implicitWidth + Tokens.padding.small * 2) : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (layout.implicitHeight + Tokens.padding.small * 2)
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
     width: implicitWidth
@@ -176,15 +178,16 @@ StyledRect {
     radius: Tokens.rounding.full
 
     transform: Translate {
-        y: -root.pushOffset
+        x: root.isHorizontal ? -root.pushOffset : 0
+        y: root.isHorizontal ? 0 : -root.pushOffset
     }
 
     MouseArea {
         id: hoverArea
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: parent.width
-        height: root.expanded ? Math.max(parent.height, root.expandedContentHeight + Tokens.padding.small * 2) : parent.height
+        x: 0
+        y: 0
+        width: root.isHorizontal ? (root.expanded ? Math.max(parent.width, root.expandedContentHeight + Tokens.padding.small * 2) : parent.width) : parent.width
+        height: root.isHorizontal ? parent.height : (root.expanded ? Math.max(parent.height, root.expandedContentHeight + Tokens.padding.small * 2) : parent.height)
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         propagateComposedEvents: true
@@ -212,13 +215,18 @@ StyledRect {
             blurMax: 32
         }
 
-        ColumnLayout {
+        GridLayout {
             id: layout
 
-            anchors.top: parent.top
-            anchors.topMargin: Tokens.padding.small
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Tokens.spacing.small
+            readonly property int spacing: Tokens.spacing.small
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: Tokens.spacing.small
+            columnSpacing: Tokens.spacing.small
+
+            x: root.isHorizontal ? Tokens.padding.small : (parent.width - width) / 2
+            y: root.isHorizontal ? (parent.height - height) / 2 : Tokens.padding.small
 
             Repeater {
                 id: wsRepeater
@@ -226,6 +234,7 @@ StyledRect {
                 model: Config.bar.workspaces.shown
 
                 Workspace {
+                    isHorizontal: root.isHorizontal
                     activeWsId: root.activeWsId
                     occupied: root.occupied
                     groupOffset: root.groupOffset
@@ -236,10 +245,12 @@ StyledRect {
 
         Loader {
             asynchronous: true
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: 0
+            y: 0
             active: Config.bar.workspaces.activeIndicator
 
             sourceComponent: ActiveIndicator {
+                isHorizontal: root.isHorizontal
                 activeWsId: root.activeWsId
                 workspaces: wsRepeater
                 mask: layout
@@ -291,6 +302,7 @@ StyledRect {
 
         sourceComponent: SpecialWorkspaces {
             screen: root.screen
+            isHorizontal: root.isHorizontal
         }
 
         Behavior on scale {

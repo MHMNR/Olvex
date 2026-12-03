@@ -1285,6 +1285,30 @@ QtObject {
             accentRole: "m3secondary",
             keywords: "launcher app apps applications search grid fuzzy search calculator qalculate math runner"
         },
+        {
+            id: "panels_qspanel_layout",
+            pageId: "panels",
+            sectionId: "qspanel",
+            rowTitle: "Panel mode",
+            title: "Quick Settings & Notification Mode",
+            sub: "Combined or separate Quick Settings and Notification panels and top/bottom placement",
+            breadcrumb: "Settings › Panels › Quick Settings",
+            icon: "view_sidebar",
+            accentRole: "m3primary",
+            keywords: "quick settings notification panel combined separate top bottom toggles card order position",
+            isOption: true
+        },
+        {
+            id: "panels_qspanel",
+            pageId: "panels",
+            sectionId: "qspanel",
+            title: "Quick Settings Panel",
+            sub: "Panel mode, top/bottom position, grid columns/rows, and sliders",
+            breadcrumb: "Settings › Panels › Quick Settings",
+            icon: "tune",
+            accentRole: "m3primary",
+            keywords: "quick settings qspanel notification panel combined separate top bottom grid sliders toggles"
+        },
 
         // ═════════════════════════════════════════════════════════════════════
         // ── 7. POWER & BATTERY ──────────────────────────────────────────────

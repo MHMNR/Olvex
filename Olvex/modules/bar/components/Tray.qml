@@ -19,6 +19,7 @@ StyledRect {
     readonly property int spacing: compactMode ? 4 : 6
 
     property var bar: null
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
     property var popouts: bar ? bar.popouts : null
 
     property bool expanded: !compactMode
@@ -53,24 +54,28 @@ StyledRect {
     }
 
     readonly property real collapsedSize: Tokens.sizes.bar.innerWidth
-    readonly property real contentHeight: {
+    readonly property real contentSize: {
         if (!TrayService.hasItems) return 0;
+        const itemsSize = isHorizontal ? layout.implicitWidth : layout.implicitHeight;
+        const btnSize = isHorizontal ? expandBtn.implicitWidth : expandBtn.implicitHeight;
         if (!compactMode) {
-            return layout.implicitHeight + padding * 2;
+            return itemsSize + padding * 2;
         }
-        return root.expanded ? (layout.implicitHeight + expandBtn.implicitHeight + spacing + padding * 2) : collapsedSize;
+        return root.expanded ? (itemsSize + btnSize + spacing + padding * 2) : collapsedSize;
     }
 
-    clip: true
-    visible: TrayService.hasItems || implicitHeight > 0.5
+    property real animatedContentSize: 0
 
-    implicitWidth: collapsedSize
-    implicitHeight: 0
+    clip: true
+    visible: TrayService.hasItems || animatedContentSize > 0.5
+
+    implicitWidth: isHorizontal ? animatedContentSize : collapsedSize
+    implicitHeight: isHorizontal ? collapsedSize : animatedContentSize
     width: implicitWidth
     height: implicitHeight
 
     Component.onCompleted: {
-        implicitHeight = Qt.binding(() => root.contentHeight);
+        animatedContentSize = Qt.binding(() => root.contentSize);
     }
 
     Layout.preferredWidth: width
@@ -79,14 +84,14 @@ StyledRect {
     color: trayBackground ? Colours.tileSurface : "transparent"
     radius: Tokens.rounding.full
 
-    border.width: trayBackground ? 1 : 0
-    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.14)
+    border.width: 0
+    border.color: "transparent"
 
     Behavior on color {
         CAnim {}
     }
 
-    Behavior on implicitHeight {
+    Behavior on animatedContentSize {
         Anim {
             type: Anim.DefaultSpatial
         }
@@ -133,31 +138,40 @@ StyledRect {
         }
     }
 
-    function trayItemAtY(globalY) {
+    function trayItemAtY(globalPos) {
         if (!items || items.count === 0) return null;
         for (let i = 0; i < items.count; i++) {
             const itm = items.itemAt(i);
             if (!itm) continue;
-            const pt = itm.mapFromItem(null, 0, globalY);
-            if (pt.y >= 0 && pt.y <= itm.height) {
+            const pt = itm.mapFromItem(null, root.isHorizontal ? globalPos : 0, root.isHorizontal ? 0 : globalPos);
+            if (root.isHorizontal ? (pt.x >= 0 && pt.x <= itm.width) : (pt.y >= 0 && pt.y <= itm.height)) {
                 return { item: itm, index: i };
             }
         }
         return null;
     }
 
-    Column {
+    GridLayout {
         id: mainColumn
 
+        columns: root.isHorizontal ? -1 : 1
+        rows: root.isHorizontal ? 1 : -1
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: root.spacing
+        columnSpacing: root.spacing
+
         anchors.centerIn: parent
-        spacing: root.spacing
         z: 1
 
         // ── Tray items stack ──
-        Column {
+        GridLayout {
             id: layout
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: root.spacing
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: root.spacing
+            columnSpacing: root.spacing
+            Layout.alignment: Qt.AlignCenter
 
             visible: !root.compactMode || root.expanded
             opacity: visible ? 1.0 : 0.0
@@ -174,6 +188,7 @@ StyledRect {
                     required property int index
                     itemIndex: index
                     bar: root.bar
+                    Layout.alignment: Qt.AlignCenter
                 }
             }
         }
@@ -181,9 +196,9 @@ StyledRect {
         // ── Expand/collapse chevron button ──
         Item {
             id: expandBtn
-            anchors.horizontalCenter: parent.horizontalCenter
+            Layout.alignment: Qt.AlignCenter
             visible: root.compactMode && TrayService.hasItems
-            implicitWidth: 28
+            implicitWidth: visible ? 28 : 0
             implicitHeight: visible ? 28 : 0
             width: implicitWidth
             height: implicitHeight
@@ -216,7 +231,7 @@ StyledRect {
                 anchors.centerIn: parent
                 width: 20
                 height: 20
-                rotation: root.expanded ? 180 : 0
+                rotation: root.isHorizontal ? (root.expanded ? 90 : -90) : (root.expanded ? 180 : 0)
 
                 Behavior on rotation {
                     NumberAnimation {

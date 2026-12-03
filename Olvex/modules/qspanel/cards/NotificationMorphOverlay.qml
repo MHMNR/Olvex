@@ -35,7 +35,7 @@ Item {
     property real realIconH: 40
 
     readonly property real endRadius: 28
-    readonly property real startRadius: startW / 2
+    readonly property real startRadius: Math.min(startW, startH) / 2
 
     function getMarqueeText(notif) {
         if (!notif) return qsTr("Notification");
@@ -75,11 +75,21 @@ Item {
 
     readonly property real endW: 360
     
+    readonly property string barPosition: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
+    readonly property bool isHorizontalBar: barPosition === "top" || barPosition === "bottom"
     readonly property bool opensRight: startX < root.width / 2
-    readonly property real targetEndX: opensRight ? startX + startW + 20 : startX - endW - 20
+    readonly property real targetEndX: isHorizontalBar ? (startX + (startW - endW) / 2) : (opensRight ? startX + startW + 20 : startX - endW - 20)
     readonly property real endX: Math.max(16, Math.min(root.width - root.endW - 16, targetEndX))
-    
-    readonly property real targetEndY: Math.max(16, Math.min(root.height - targetEndH - 16, startY + (startH - targetEndH) / 2))
+
+    readonly property real targetEndY: Math.max(
+        16,
+        Math.min(
+            root.height - targetEndH - 16,
+            isHorizontalBar
+                ? (barPosition === "top" ? (startY + startH + 20) : (startY - targetEndH - 20))
+                : (startY + (startH - targetEndH) / 2)
+        )
+    )
     property real endY: targetEndY
     Behavior on endY {
         enabled: notifCard.state === "expanded" && !root.morphAnimating

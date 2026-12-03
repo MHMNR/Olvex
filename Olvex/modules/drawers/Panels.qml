@@ -16,6 +16,7 @@ import qs.modules.bar as Bar
 import qs.modules.dashboard as Dashboard
 import qs.modules.launcher as Launcher
 import qs.modules.notifications as Notifications
+import qs.modules.notificationcenter as NotificationCenter
 import qs.modules.powermenu as Session
 import qs.modules.qspanel as Utilities
 import qs.modules.bar.popouts as BarPopouts
@@ -35,6 +36,7 @@ Item {
     required property var safeBorder
 
     readonly property alias notifications: notifications
+    readonly property bool qsOnTop: Boolean(Config.qspanel && Config.qspanel.togglesPosition === "top")
     readonly property alias powermenu: powermenu
     readonly property alias powermenuWrapper: powermenuWrapper
     readonly property alias launcher: launcher
@@ -43,6 +45,7 @@ Item {
     readonly property alias popouts: popoutsWrapper.content
     readonly property alias popoutsWrapper: popoutsWrapper
     readonly property alias qspanel: qspanel
+    readonly property alias notificationcenter: notificationcenter
     readonly property alias toasts: toasts
     readonly property alias secondaryPanel: secondaryPanel
     readonly property alias bottomPanel: secondaryPanel
@@ -108,14 +111,23 @@ Item {
         }
     }
 
-    // Expand bottom margin to 80px whenever panel is visible (any mode)
-    // so the border blob expands and panel sits inside it. Only always mode
-    // sets exclusiveZone=80 to push windows.
+    // Expand top/bottom margin to 80px for secondaryPanel; reserve bar thickness on active edge.
+    property real topMargin: {
+        const gap = safeBorder.floating ? safeBorder.gap : 0;
+        if (bar.isTop)
+            return bar.implicitHeight + gap;
+        if (bar.isBottom && secondaryPanelVisible)
+            return 80 + gap;
+        return borderThickness + gap;
+    }
+
     property real bottomMargin: {
-        const baseMargin = borderThickness + (safeBorder.floating ? safeBorder.gap : 0);
+        const gap = safeBorder.floating ? safeBorder.gap : 0;
+        if (bar.isBottom)
+            return bar.implicitHeight + gap;
         if (secondaryPanelVisible)
-            return 80 + (safeBorder.floating ? safeBorder.gap : 0);
-        return baseMargin;
+            return 80 + gap;
+        return borderThickness + gap;
     }
 
     // Secondary panel config
@@ -590,6 +602,12 @@ Item {
         geometrySyncLoop.kick(10);
     }
 
+    Behavior on topMargin {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
     Behavior on bottomMargin {
         Anim {
             type: Anim.DefaultSpatial
@@ -597,10 +615,10 @@ Item {
     }
 
     anchors.fill: parent
-    anchors.topMargin: borderThickness + (safeBorder.floating ? safeBorder.gap : 0)
+    anchors.topMargin: topMargin
     anchors.bottomMargin: bottomMargin
-    anchors.leftMargin: bar.implicitWidth + (safeBorder.floating ? safeBorder.gap : 0)
-    anchors.rightMargin: borderThickness + (safeBorder.floating ? safeBorder.gap : 0)
+    anchors.leftMargin: (bar.position === "left" ? bar.implicitWidth : borderThickness) + (safeBorder.floating ? safeBorder.gap : 0)
+    anchors.rightMargin: (bar.isRight ? bar.implicitWidth : borderThickness) + (safeBorder.floating ? safeBorder.gap : 0)
 
     Notifications.Wrapper {
         id: notifications
@@ -618,7 +636,7 @@ Item {
         id: powermenuWrapper
 
         anchors.fill: parent
-        anchors.leftMargin: -bar.implicitWidth
+        anchors.leftMargin: -root.anchors.leftMargin
         anchors.topMargin: -root.anchors.topMargin
         anchors.rightMargin: -root.anchors.rightMargin
         anchors.bottomMargin: -root.anchors.bottomMargin
@@ -641,7 +659,7 @@ Item {
         panels: root
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: -(bar.implicitWidth - root.borderThickness) / 2
+        anchors.horizontalCenterOffset: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
         anchors.bottom: parent.bottom
     }
 
@@ -654,7 +672,7 @@ Item {
         panels: root
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: -(bar.implicitWidth - root.borderThickness) / 2
+        anchors.horizontalCenterOffset: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
         anchors.bottom: parent.bottom
         width: Math.min(parent.width - 32, 1030)
     }
@@ -665,7 +683,7 @@ Item {
         visibilities: root.visibilities
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: -(bar.implicitWidth - root.borderThickness) / 2
+        anchors.horizontalCenterOffset: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
         anchors.top: parent.top
     }
 
@@ -673,6 +691,7 @@ Item {
         id: popoutsWrapper
 
         screen: root.screen
+        bar: root.bar
         borderThickness: root.borderThickness
     }
 
@@ -681,12 +700,50 @@ Item {
 
         visibilities: root.visibilities
         popouts: popoutsWrapper.content
+        slideFromLeft: bar.isRight
+        panelSpaceAbove: Math.max(0, y - (safeBorder.floating ? 1 : 0))
+        panelSpaceBelow: Math.max(0, fullH - (y + height))
+        panelSpaceInward: Math.max(0, parent.width - width - (bar.isHorizontal ? 0 : bar.implicitWidth) - 48)
 
-        anchors.top: parent.top
-        anchors.topMargin: safeBorder.floating ? 1 : 0
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: safeBorder.floating ? 1 : 0
-        anchors.right: parent.right
+        readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
+        y: qspanel.isSeparateMode
+            ? (root.qsOnTop ? (safeBorder.floating ? 1 : 0) : (parent.height - height - (safeBorder.floating ? 1 : 0)))
+            : (safeBorder.floating ? 1 : 0)
+        height: qspanel.isSeparateMode ? Math.min(fullH, qspanel.compactHeight) : fullH
+    }
+
+    NotificationCenter.Wrapper {
+        id: notificationcenter
+
+        visibilities: root.visibilities
+        slideFromLeft: bar.isRight
+
+        readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
+        y: root.qsOnTop ? (parent.height - height - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0)
+        height: Math.min(fullH, notificationcenter.animatedHeight)
+    }
+
+    Connections {
+        target: root.visibilities
+        function onQspanelChanged() {
+            if (root.visibilities.qspanel && root.visibilities.notificationcenter) {
+                root.visibilities.notificationcenter = false;
+            }
+        }
+        function onNotificationcenterChanged() {
+            if (root.visibilities.notificationcenter && root.visibilities.qspanel) {
+                root.visibilities.qspanel = false;
+            }
+        }
+    }
+
+    Connections {
+        target: root.Config.qspanel
+        function onPanelModeChanged() {
+            if (root.Config.qspanel.panelMode !== "separate" && root.visibilities.notificationcenter) {
+                root.visibilities.notificationcenter = false;
+            }
+        }
     }
 
     Toasts.Toasts {
@@ -695,8 +752,8 @@ Item {
 
         // Float above secondary panel / screen bottom in bottom-center
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: (root.secondaryPanelEnabled && root.secondaryPanelVisible) ? secondaryPanel.top : parent.bottom
-        anchors.bottomMargin: Tokens.padding.large + ((root.secondaryPanelEnabled && root.secondaryPanelVisible) ? 12 : 24)
+        anchors.bottom: (!bar.isBottom && root.secondaryPanelEnabled && root.secondaryPanelVisible) ? secondaryPanel.top : parent.bottom
+        anchors.bottomMargin: Tokens.padding.large + ((!bar.isBottom && root.secondaryPanelEnabled && root.secondaryPanelVisible) ? 12 : 24)
         z: 35
     }
 
@@ -707,18 +764,20 @@ Item {
 
         // Anchor horizontally to cover the full width of the content area
         anchors.left: parent.left
-        anchors.leftMargin: 0
+        anchors.leftMargin: bar.position === "left" ? 0 : -(root.borderThickness + (safeBorder.floating ? safeBorder.gap : 0))
         anchors.right: parent.right
-        anchors.rightMargin: -(root.borderThickness + (safeBorder.floating ? safeBorder.gap : 0))
+        anchors.rightMargin: bar.isRight ? 0 : -(root.borderThickness + (safeBorder.floating ? safeBorder.gap : 0))
 
         height: 80
         visible: root.secondaryPanelEnabled
         // Float above content in overlay modes; behind nothing in always mode
         z: root.secondaryPanelMode === "always" ? 0 : 10
 
-        // Slide-up behavior relative to parent (which has bottomMargin)
+        // Slide relative to parent; auto-flips to Top edge when taskbar is Bottom
         opacity: root.secondaryPanelVisible ? 1 : 0
-        y: root.secondaryPanelVisible ? safeParentHeight + root.bottomMargin - height : safeParentHeight + root.bottomMargin
+        y: bar.isBottom
+            ? (root.secondaryPanelVisible ? -root.topMargin : (-root.topMargin - height))
+            : (root.secondaryPanelVisible ? safeParentHeight + root.bottomMargin - height : safeParentHeight + root.bottomMargin)
 
         property real unlockSlideY: 0
         transform: Translate {
@@ -747,13 +806,13 @@ Item {
                 if (LockState.locked) {
                     unlockDockDelay.stop();
                     unlockDockAnim.stop();
-                    secondaryPanel.unlockSlideY = 24;
+                    secondaryPanel.unlockSlideY = bar.isBottom ? -24 : 24;
                 }
             }
             function onDesktopReveal(style, originNorm) {
                 if (root.secondaryPanelEnabled && root.secondaryPanelVisible) {
                     unlockDockAnim.stop();
-                    secondaryPanel.unlockSlideY = 24;
+                    secondaryPanel.unlockSlideY = bar.isBottom ? -24 : 24;
                     unlockDockDelay.interval = (style === "unified-dock" || style === "command-bar") ? 0 : 30;
                     unlockDockDelay.restart();
                 } else {
@@ -792,8 +851,15 @@ Item {
                         root.hideContextMenu();
                         return;
                     }
-                    if (mouse.x >= width - 12 && mouse.y >= height - 12) {
-                        root.visibilities.qspanel = !root.visibilities.qspanel;
+                    const isPanelCorner = bar.isRight ? (mouse.x <= 12 && mouse.y >= height - 12) : (mouse.x >= width - 12 && mouse.y >= height - 12);
+                    if (!bar.isBottom && isPanelCorner) {
+                        const isSeparatePanel = Boolean(Config.qspanel && Config.qspanel.panelMode === "separate");
+                        if (isSeparatePanel && root.qsOnTop) {
+                            if (Config.notificationcenter.enabled)
+                                root.visibilities.notificationcenter = !root.visibilities.notificationcenter;
+                        } else if (Config.qspanel.enabled) {
+                            root.visibilities.qspanel = !root.visibilities.qspanel;
+                        }
                         return;
                     }
                     if (root.visibilities.launcher) {
@@ -802,6 +868,9 @@ Item {
                     }
                     if (root.visibilities.qspanel) {
                         root.visibilities.qspanel = false;
+                    }
+                    if (root.visibilities.notificationcenter) {
+                        root.visibilities.notificationcenter = false;
                     }
                 }
             }

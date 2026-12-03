@@ -22,6 +22,7 @@ Item {
 
     required property var bar
     required property Brightness.Monitor monitor
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
     readonly property var mediaMorph: {
         if (root.bar && root.bar.mediaMorph)
             return root.bar.mediaMorph;
@@ -56,6 +57,9 @@ Item {
     property bool isLoaded: false
     readonly property int musicPillWidth: 48
     readonly property int musicPillHeight: 160
+    readonly property bool isSeparateNotifPanel: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property real notifAnchorSize: Tokens.sizes.bar.innerWidth
+    readonly property real notifReserve: isSeparateNotifPanel ? (notifAnchorSize + Tokens.spacing.normal) : 0
     readonly property int musicArtSize: 40
     readonly property int musicButtonSize: 30
     readonly property int pillSideMargin: (root.musicPillWidth - root.musicArtSize) / 2
@@ -96,20 +100,24 @@ Item {
             return null;
 
         const isCircle = root.isNotificationPushed;
-        const pillW = root.musicPillWidth;
-        const pillH = isCircle ? root.musicPillWidth : root.musicPillHeight;
+        const pillW = root.isHorizontal ? (isCircle ? root.musicPillWidth : root.musicPillHeight) : root.musicPillWidth;
+        const pillH = root.isHorizontal ? root.musicPillWidth : (isCircle ? root.musicPillWidth : root.musicPillHeight);
         const pillX = rootPos.x + musicPill.x;
         const pillY = rootPos.y + musicPill.y;
 
         const artSize = root.musicArtSize;
-        const artX = (pillW - artSize) / 2;
-        const artY = isCircle ? (pillH - artSize) / 2 : 4;
+        const artX = root.isHorizontal ? (isCircle ? (pillW - artSize) / 2 : 4) : (pillW - artSize) / 2;
+        const artY = root.isHorizontal ? (pillH - artSize) / 2 : (isCircle ? (pillH - artSize) / 2 : 4);
 
         const btnSize = root.musicButtonSize;
         const btnX = (pillW - btnSize) / 2;
-        const b1Y = isCircle ? (pillH - btnSize) / 2 : 50;
-        const b2Y = isCircle ? (pillH - btnSize) / 2 : 86;
-        const b3Y = isCircle ? (pillH - btnSize) / 2 : 122;
+        const btnY = (pillH - btnSize) / 2;
+        const b1X = root.isHorizontal ? (isCircle ? (pillW - btnSize) / 2 : 50) : btnX;
+        const b2X = root.isHorizontal ? (isCircle ? (pillW - btnSize) / 2 : 86) : btnX;
+        const b3X = root.isHorizontal ? (isCircle ? (pillW - btnSize) / 2 : 122) : btnX;
+        const b1Y = root.isHorizontal ? btnY : (isCircle ? (pillH - btnSize) / 2 : 50);
+        const b2Y = root.isHorizontal ? btnY : (isCircle ? (pillH - btnSize) / 2 : 86);
+        const b3Y = root.isHorizontal ? btnY : (isCircle ? (pillH - btnSize) / 2 : 122);
 
         return {
             x: pillX,
@@ -120,11 +128,11 @@ Item {
             artY: artY,
             artW: artSize,
             artH: artSize,
-            b1X: btnX,
+            b1X: b1X,
             b1Y: b1Y,
-            b2X: btnX,
+            b2X: b2X,
             b2Y: b2Y,
-            b3X: btnX,
+            b3X: b3X,
             b3Y: b3Y,
             btnSize: btnSize
         };
@@ -395,20 +403,24 @@ Item {
         return title;
     }
 
-    readonly property int preferredTitleHeight: Math.max(64, Math.round((bar ? bar.height : 0) * 0.18))
-    // Non-music pill is flex-sized by Bar.qml (Layout.fillHeight: true), so
+    readonly property int preferredTitleHeight: Math.max(64, Math.round((bar ? (root.isHorizontal ? bar.width : bar.height) : 0) * 0.18))
+    // Non-music pill is flex-sized by Bar.qml (Layout.fillHeight/Width), so
     // the title spans whatever the pill actually rendered, not a calc against
-    // the full bar height. 64px floor keeps the title legible if the bar is
+    // the full bar extent. 64px floor keeps the title legible if the bar is
     // crushed by a fully-expanded workspace pill.
-    readonly property int titleSlotHeight: Math.max(64, root.height - icon.height - Tokens.spacing.small * 4 - Math.round((root.musicPillWidth + Tokens.spacing.small) * audioCircle.animatedRevealProgress))
+    readonly property int titleSlotHeight: Math.max(64, (root.isHorizontal ? (root.width - icon.width) : (root.height - icon.height)) - Tokens.spacing.small * 4 - root.notifReserve - Math.round((root.musicPillWidth + Tokens.spacing.small) * audioCircle.animatedRevealProgress))
 
     readonly property bool isNotificationPushed: Notifs.hasBarNotif
 
     clip: false
     anchors.fill: parent
-    implicitWidth: (root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth
+    implicitWidth: root.isHorizontal
+        ? (root.playerActive ? (root.musicPillHeight + root.notifReserve) : (icon.implicitWidth + root.preferredTitleHeight + Tokens.spacing.small + root.notifReserve))
+        : ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
 
-    implicitHeight: root.playerActive ? root.musicPillHeight : (icon.implicitHeight + root.preferredTitleHeight + Tokens.spacing.small)
+    implicitHeight: root.isHorizontal
+        ? ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
+        : (root.playerActive ? (root.musicPillHeight + root.notifReserve) : (icon.implicitHeight + root.preferredTitleHeight + Tokens.spacing.small + root.notifReserve))
     
     readonly property real morphProgress: root.playerActive ? 1.0 : 0.0
     property real animatedMorphProgress: 0.0
@@ -464,16 +476,22 @@ Item {
 
 
 
-    // Top: Notification Pill (flexible, fills available space down to musicPill circle with kinetic tracking)
+    // Trailing: Notification Pill (+ Permanent Notification Anchor Circle in separate panelMode)
     NotificationPill {
         id: notifPill
         bar: root.bar
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: root.musicPillWidth
-        height: root.isNotificationPushed ? Math.max(0, (musicPill.y - Tokens.spacing.small) * root.animatedNotifProgress) : (notifPill.isDismissingLast ? notifPill.lastDismissHeight : 0)
-        opacity: (root.isNotificationPushed || notifPill.isDismissingLast) ? 1 : 0
-        visible: opacity > 0.01
+        readonly property real leadingEnd: (root.isHorizontal ? (musicPill.x + musicPill.width) : (musicPill.y + musicPill.height)) + Tokens.spacing.normal
+        readonly property real availableSpan: Math.max(root.isSeparateNotifPanel ? root.notifAnchorSize : 0, (root.isHorizontal ? root.width : root.height) - musicPill.audioReservedSpace - leadingEnd)
+        readonly property real activeSpan: root.isSeparateNotifPanel
+            ? Math.max(root.notifAnchorSize, root.notifAnchorSize + (availableSpan - root.notifAnchorSize) * root.animatedNotifProgress)
+            : (root.isNotificationPushed ? (availableSpan * root.animatedNotifProgress) : (notifPill.isDismissingLast ? notifPill.lastDismissHeight : 0))
+
+        x: root.isHorizontal ? Math.max(0, (root.width - musicPill.audioReservedSpace) - width) : (parent.width - width) / 2
+        y: root.isHorizontal ? (parent.height - height) / 2 : Math.max(0, (root.height - musicPill.audioReservedSpace) - height)
+        width: root.isHorizontal ? activeSpan : root.musicPillWidth
+        height: root.isHorizontal ? root.musicPillWidth : activeSpan
+        opacity: root.isSeparateNotifPanel ? 1 : ((root.isNotificationPushed || notifPill.isDismissingLast) ? 1 : 0)
+        visible: root.isSeparateNotifPanel || opacity > 0.01
         z: 3
     }
 
@@ -484,14 +502,14 @@ Item {
         when: root.bar !== undefined && root.bar !== null
     }
 
-    // Audio / Brightness Reactive Circle (pops up below ActiveWindow pill on volume/brightness change)
+    // Audio / Brightness Reactive Circle (pops up at end of ActiveWindow pill on volume/brightness change)
     AudioBrightnessCircle {
         id: audioCircle
         bar: root.bar
         monitor: root.monitor
         circleSize: root.musicPillWidth
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        x: root.isHorizontal ? (parent.width - width) : (parent.width - width) / 2
+        y: root.isHorizontal ? (parent.height - height) / 2 : (parent.height - height)
         z: 4
     }
 
@@ -518,8 +536,6 @@ Item {
             }
         }
 
-        anchors.horizontalCenter: parent.horizontalCenter
-
         readonly property real kineticShift: {
             if (!root.bar) return 0;
             const force = (typeof root.bar.cascadeForce === "number" && !isNaN(root.bar.cascadeForce)) ? root.bar.cascadeForce : 0;
@@ -536,15 +552,23 @@ Item {
 
         readonly property real audioGap: Tokens.spacing.normal
         readonly property real audioReservedSpace: (audioCircle.circleSize + audioGap) * audioCircle.animatedRevealProgress
+        readonly property real trailingReserved: audioReservedSpace + root.notifReserve
         readonly property real p: root.animatedMorphProgress
         readonly property real n: root.animatedNotifProgress
+        readonly property real mainSpan: root.isHorizontal ? root.width : root.height
 
-        readonly property real baseH: Math.max(root.musicPillWidth, (root.height - audioReservedSpace) * (1.0 - p) + root.musicPillHeight * p) + (animatedKineticShift * (1.0 - n) * (1.0 - p))
-        readonly property real baseY: (p * Math.max(0, (root.height - audioReservedSpace - root.musicPillHeight) / 2)) + (animatedKineticShift * (p * 0.65))
+        readonly property real baseH: Math.max(root.musicPillWidth, (mainSpan - trailingReserved) * (1.0 - p) + root.musicPillHeight * p) + (animatedKineticShift * (1.0 - n) * (1.0 - p))
+        readonly property real baseY: (p * Math.max(0, (mainSpan - trailingReserved - root.musicPillHeight) / 2)) + (animatedKineticShift * (p * 0.65))
+        readonly property real finalMainSize: baseH * (1.0 - n) + root.musicPillWidth * n
+        readonly property real finalMainPos: baseY * (1.0 - n)
+        readonly property real crossSize: parent
+            ? (root.isHorizontal ? parent.height : parent.width)
+            : ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
 
-        height: baseH * (1.0 - n) + root.musicPillWidth * n
-        y: baseY * (1.0 - n) + (Math.max(0, root.height - root.musicPillWidth - audioReservedSpace) + animatedKineticShift) * n
-        width: parent ? parent.width : ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
+        x: root.isHorizontal ? finalMainPos : (parent ? (parent.width - width) / 2 : 0)
+        y: root.isHorizontal ? (parent ? (parent.height - height) / 2 : 0) : finalMainPos
+        width: root.isHorizontal ? finalMainSize : crossSize
+        height: root.isHorizontal ? crossSize : finalMainSize
 
         property real pillAlpha: 1
 
@@ -645,19 +669,26 @@ Item {
 
                 Item {
                     id: controlsContainer
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: root.isNotificationPushed ? root.musicPillWidth : root.musicPillHeight
+                    anchors.centerIn: parent
+                    width: root.isHorizontal ? (root.isNotificationPushed ? root.musicPillWidth : root.musicPillHeight) : parent.width
+                    height: root.isHorizontal ? parent.height : (root.isNotificationPushed ? root.musicPillWidth : root.musicPillHeight)
 
                     Item {
                         id: artFrame
-                        x: (parent.width - width) / 2
-                        y: root.isNotificationPushed ? ((parent.height - height) / 2) : 4
+                        x: root.isHorizontal ? (root.isNotificationPushed ? ((parent.width - width) / 2) : 4) : ((parent.width - width) / 2)
+                        y: root.isHorizontal ? ((parent.height - height) / 2) : (root.isNotificationPushed ? ((parent.height - height) / 2) : 4)
                         width: root.musicArtSize
                         height: root.musicArtSize
 
+                        Behavior on x {
+                            enabled: root.isHorizontal
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
+
                         Behavior on y {
+                            enabled: !root.isHorizontal
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
@@ -725,12 +756,14 @@ Item {
                     }
 
                     // Transport controls — smooth slide & fade during circle ↔ pill morph
-                    Column {
+                    GridLayout {
                         id: transportControls
-                        anchors.top: parent.top
-                        anchors.topMargin: 50
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 6
+                        columns: root.isHorizontal ? 3 : 1
+                        rows: root.isHorizontal ? 1 : 3
+                        rowSpacing: 6
+                        columnSpacing: 6
+                        x: root.isHorizontal ? 50 : (parent.width - width) / 2
+                        y: root.isHorizontal ? (parent.height - height) / 2 : 50
                         opacity: root.isNotificationPushed ? 0 : 1
                         visible: opacity > 0.01
 
@@ -739,8 +772,17 @@ Item {
                         }
 
                         transform: Translate {
-                            y: root.isNotificationPushed ? 18 : 0
+                            x: root.isHorizontal ? (root.isNotificationPushed ? 18 : 0) : 0
+                            y: root.isHorizontal ? 0 : (root.isNotificationPushed ? 18 : 0)
+                            Behavior on x {
+                                enabled: root.isHorizontal
+                                Anim {
+                                    duration: 300
+                                    easing: Tokens.anim.expressiveDefaultSpatial
+                                }
+                            }
                             Behavior on y {
+                                enabled: !root.isHorizontal
                                 Anim {
                                     duration: 300
                                     easing: Tokens.anim.expressiveDefaultSpatial
@@ -790,18 +832,26 @@ Item {
                 Item {
                     id: windowInfoContent
                     anchors.centerIn: parent
-                    width: parent.width
-                    height: root.isNotificationPushed ? root.musicPillWidth : (icon.height + Tokens.spacing.small + windowTitleText.height)
+                    width: root.isHorizontal ? (root.isNotificationPushed ? root.musicPillWidth : (icon.width + Tokens.spacing.small + windowTitleText.width)) : parent.width
+                    height: root.isHorizontal ? parent.height : (root.isNotificationPushed ? root.musicPillWidth : (icon.height + Tokens.spacing.small + windowTitleText.height))
 
                     MaterialIcon {
                         id: icon
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: root.isNotificationPushed ? ((parent.height - height) / 2) : 0
+                        x: root.isHorizontal ? (root.isNotificationPushed ? ((parent.width - width) / 2) : 0) : ((parent.width - width) / 2)
+                        y: root.isHorizontal ? ((parent.height - height) / 2) : (root.isNotificationPushed ? ((parent.height - height) / 2) : 0)
                         animate: false
                         text: root.isMusicPlaying ? "music_note" : Icons.getAppCategoryIcon((Hypr.activeToplevel && Hypr.activeToplevel.lastIpcObject) ? Hypr.activeToplevel.lastIpcObject.class : "", "desktop_windows")
                         color: root.colour
 
+                        Behavior on x {
+                            enabled: root.isHorizontal
+                            Anim {
+                                type: Anim.DefaultSpatial
+                            }
+                        }
+
                         Behavior on y {
+                            enabled: !root.isHorizontal
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
@@ -810,14 +860,13 @@ Item {
 
                     StyledText {
                         id: windowTitleText
-                        anchors.horizontalCenter: icon.horizontalCenter
-                        anchors.top: icon.bottom
-                        anchors.topMargin: Tokens.spacing.small
+                        x: root.isHorizontal ? (icon.x + icon.width + Tokens.spacing.small) : ((parent.width - width) / 2)
+                        y: root.isHorizontal ? ((parent.height - height) / 2) : (icon.y + icon.height + Tokens.spacing.small)
                         textPointSize: Tokens.font.size.smaller
                         font.family: Tokens.font.family.mono
                         color: root.colour
-                        width: implicitHeight
-                        height: implicitWidth
+                        width: root.isHorizontal ? implicitWidth : implicitHeight
+                        height: root.isHorizontal ? implicitHeight : implicitWidth
                         visible: opacity > 0.01
                         opacity: (root.playerActive || root.isNotificationPushed) ? 0 : 1
 
@@ -827,10 +876,10 @@ Item {
 
                         transform: [
                             Translate {
-                                x: root.Config.bar.activeWindow.inverted ? -windowTitleText.implicitWidth + windowTitleText.implicitHeight : 0
+                                x: (!root.isHorizontal && root.Config.bar.activeWindow.inverted) ? (-windowTitleText.implicitWidth + windowTitleText.implicitHeight) : 0
                             },
                             Rotation {
-                                angle: root.Config.bar.activeWindow.inverted ? 270 : 90
+                                angle: root.isHorizontal ? 0 : (root.Config.bar.activeWindow.inverted ? 270 : 90)
                                 origin.x: windowTitleText.implicitHeight / 2
                                 origin.y: windowTitleText.implicitHeight / 2
                             }
@@ -880,6 +929,15 @@ Item {
     }
 
     Behavior on implicitWidth {
+        enabled: !root.isHorizontal
+        Anim {
+            duration: root.playerActive ? 420 : 260
+            easing: root.playerActive ? Tokens.anim.expressiveDefaultSpatial : Tokens.anim.expressiveSubtleSpatial
+        }
+    }
+
+    Behavior on implicitHeight {
+        enabled: root.isHorizontal
         Anim {
             duration: root.playerActive ? 420 : 260
             easing: root.playerActive ? Tokens.anim.expressiveDefaultSpatial : Tokens.anim.expressiveSubtleSpatial

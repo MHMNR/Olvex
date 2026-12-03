@@ -9,8 +9,17 @@ Item {
 
     required property DrawerVisibilities visibilities
     required property BarPopouts.Wrapper popouts
+    property bool slideFromLeft: false
+    property real panelSpaceAbove: 0
+    property real panelSpaceBelow: 0
+    property real panelSpaceInward: 0
     property real horizontalStretch
     property matrix4x4 deformMatrix
+
+    readonly property real expansionExtraTop: content.item ? content.item.expansionExtraTop : 0
+    readonly property real expansionExtraBottom: content.item ? content.item.expansionExtraBottom : 0
+    readonly property real expansionExtraLeft: content.item ? content.item.expansionExtraLeft : 0
+    readonly property real expansionExtraRight: content.item ? content.item.expansionExtraRight : 0
 
     readonly property PersistentProperties props: PersistentProperties {
         property bool recordingListExpanded: false
@@ -39,6 +48,8 @@ Item {
     }
 
     readonly property bool qspanelEnabled: Config.qspanel.enabled
+    readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property real compactHeight: (content.item ? content.item.cardContentHeight : 420) + Tokens.padding.large * 2
     readonly property bool shouldBeActive: visibilities.qspanel && qspanelEnabled && !(visibilities.powermenu && Config.powermenu.enabled)
     readonly property bool contentReady: content.status === Loader.Ready
     property bool _warmedUp: false
@@ -67,10 +78,12 @@ Item {
     }
 
     visible: offsetScale < 1 || (peekOffset > 0 && Config.qspanel.enabled)
-    // Slide from right → left: offsetScale 1 = fully off-screen right, 0 = docked
+    // Slide from left or right edge: offsetScale 1 = fully off-screen, 0 = docked
     // peekOffset pulls a thin strip into view while closed
-    anchors.rightMargin: (-implicitWidth - 6) * offsetScale + peekOffset * offsetScale
-    // Height comes from Panels anchors (top + bottom) — full column
+    x: slideFromLeft
+        ? ((-implicitWidth - 6) * offsetScale + peekOffset * offsetScale)
+        : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale - peekOffset * offsetScale)
+    width: implicitWidth
     implicitWidth: Math.min(parent ? Math.max(300, parent.width - 24) : Tokens.sizes.qspanel.width, Tokens.sizes.qspanel.width)
     // Fallback when not yet anchored
     implicitHeight: parent ? parent.height : ((content.item?.implicitHeight || 0) + content.anchors.margins * 2)
@@ -129,6 +142,10 @@ Item {
             visibilities: root.visibilities
             popouts: root.popouts
             deformMatrix: root.deformMatrix
+            slideFromLeft: root.slideFromLeft
+            panelSpaceAbove: root.panelSpaceAbove
+            panelSpaceBelow: root.panelSpaceBelow
+            panelSpaceInward: root.panelSpaceInward
         }
     }
 

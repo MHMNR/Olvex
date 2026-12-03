@@ -63,6 +63,7 @@ class QspanelConfig : public ConfigObject {
     CONFIG_PROPERTY(bool, useM3Shapes, true)
     CONFIG_PROPERTY(QString, sliderPosition, u"bottom"_s)
     CONFIG_PROPERTY(QString, togglesPosition, u"bottom"_s)
+    CONFIG_PROPERTY(QString, panelMode, u"combined"_s)
     CONFIG_GLOBAL_PROPERTY(bool, keepAwake, true)
     CONFIG_SUBOBJECT(UtilitiesToasts, toasts)
     CONFIG_SUBOBJECT(UtilitiesVpn, vpn)

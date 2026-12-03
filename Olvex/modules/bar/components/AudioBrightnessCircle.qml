@@ -13,6 +13,7 @@ Item {
 
     required property var bar
     required property Brightness.Monitor monitor
+    readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
 
     property string activeMetric: "volume" // "volume" | "brightness" | "mic"
     property bool isAutoRevealed: false
@@ -151,8 +152,8 @@ Item {
         }
     }
 
-    implicitWidth: circleSize
-    implicitHeight: Math.max(0, (circleSize + 8) * animatedRevealProgress)
+    implicitWidth: isHorizontal ? Math.max(0, (circleSize + 8) * animatedRevealProgress) : circleSize
+    implicitHeight: isHorizontal ? circleSize : Math.max(0, (circleSize + 8) * animatedRevealProgress)
     visible: animatedRevealProgress > 0.005
 
     function expand() {
@@ -166,17 +167,19 @@ Item {
         id: circleBox
         width: root.circleSize
         height: root.circleSize
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 4
+        x: root.isHorizontal ? (parent.width - width - 4) : (parent.width - width) / 2
+        y: root.isHorizontal ? (parent.height - height) / 2 : (parent.height - height - 4)
         transformOrigin: Item.Center
         opacity: root.isOverlayRendering ? 0 : Math.min(1.0, root.animatedRevealProgress * 2.0)
         visible: !root.isOverlayRendering && root.animatedRevealProgress > 0.005
         enabled: !root.isOverlayRendering && root.shouldBeVisible
         scale: 0.88 + 0.12 * root.animatedRevealProgress
 
+        readonly property real slideOffset: root.animatedKineticShift + (1.0 - root.animatedRevealProgress) * 4
+
         transform: Translate {
-            y: root.animatedKineticShift + (1.0 - root.animatedRevealProgress) * 4
+            x: root.isHorizontal ? circleBox.slideOffset : 0
+            y: root.isHorizontal ? 0 : circleBox.slideOffset
         }
 
         // Clean M3 Surface (Border-free, Shadow-free)

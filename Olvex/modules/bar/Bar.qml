@@ -8,15 +8,25 @@ import QtQuick.Layouts
 import Quickshell
 import Olvex.Config
 import qs.components
+import qs.components.controls as Controls
 import qs.services
 
-ColumnLayout {
+GridLayout {
     id: root
 
     required property ShellScreen screen
     required property DrawerVisibilities visibilities
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
+    property string position: "left"
+    property bool isHorizontal: false
+    readonly property int tooltipSide: position === "right" ? Controls.Tooltip.Left : (position === "top" ? Controls.Tooltip.Bottom : (position === "bottom" ? Controls.Tooltip.Top : Controls.Tooltip.Right))
+
+    columns: isHorizontal ? -1 : 1
+    rows: isHorizontal ? 1 : -1
+    flow: isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+    rowSpacing: Tokens.spacing.normal
+    columnSpacing: Tokens.spacing.normal
     property real workspacePush: 0
     property real wsPushForce: 0
     property real notifPushForce: 0
@@ -93,7 +103,17 @@ ColumnLayout {
         );
     }
     // OS/launcher icon is pinned to the bar bottom — never part of reorderable entries.
-    readonly property var barEntries: (Config.bar.entries ?? []).filter(entry => entry && entry.id !== "logo")
+    readonly property var barEntries: (Config.bar.entries ?? []).filter(entry => entry && entry.id !== "logo" && entry.id !== "spacer" && entry.id !== "power")
+
+    readonly property int visibleEntryCount: {
+        let count = 0;
+        for (let i = 0; i < repeater.count; i++) {
+            const it = repeater.itemAt(i);
+            if (it && it.visible)
+                count += 1;
+        }
+        return count;
+    }
 
     readonly property bool isMusicMode: {
         if (Notifs.hasBarNotif)
@@ -125,17 +145,9 @@ ColumnLayout {
             }
             if (foundAw && it.visible && it.width > 0 && it.height > 0) {
                 if (it.id === elementId) {
-                    if (elementId === "systemPill") {
-                        const idx = isSubElement ? (order + 1) : order;
-                        return force * 0.50 * Math.pow(0.72, idx);
-                    }
                     return force * 0.50 * Math.pow(0.72, order);
                 }
-                if (it.id === "systemPill") {
-                    order += 2;
-                } else {
-                    order += 1;
-                }
+                order += 1;
             }
         }
 
@@ -151,18 +163,19 @@ ColumnLayout {
         }
     }
 
-    function checkPopout(y) {
+    function checkPopout(pos) {
         if (popouts.hasCurrent && popouts.currentName.startsWith("traymenu"))
             return;
 
-        const ch = childAt(width / 2, y) as WrappedLoader;
+        const ch = childAt(root.isHorizontal ? pos : width / 2, root.isHorizontal ? height / 2 : pos) as WrappedLoader;
 
         if (ch && ch.id !== "tray")
             closeTray();
     }
 
-    function handleWheel(y, angleDelta) {
-        const ch = childAt(width / 2, y) as WrappedLoader;
+    function handleWheel(pos, angleDelta) {
+        const ch = childAt(root.isHorizontal ? pos : width / 2, root.isHorizontal ? height / 2 : pos) as WrappedLoader;
+        const span = root.isHorizontal ? width : height;
         if (ch && ch.id === "workspaces" && Config.bar.scrollActions.workspaces) {
             // Workspace scroll
             const mon = (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor);
@@ -171,23 +184,21 @@ ColumnLayout {
                 Hypr.dispatch(`togglespecialworkspace ${specialWs.slice(8)}`);
             else if (angleDelta.y < 0 || (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? (mon && mon.activeWorkspace ? mon.activeWorkspace.id : 1) : Hypr.activeWsId) > 1)
                 Hypr.dispatch(`workspace r${angleDelta.y > 0 ? "-" : "+"}1`);
-        } else if (y < height / 2 && Config.bar.scrollActions.brightness) {
-            // Brightness scroll on top half (top corner / top region)
+        } else if (pos < span / 2 && Config.bar.scrollActions.brightness) {
+            // Brightness scroll on first half
             const monitor = Brightness.getMonitorForScreen(screen);
             if (angleDelta.y > 0)
                 monitor.setBrightness(monitor.brightness + GlobalConfig.services.brightnessIncrement);
             else if (angleDelta.y < 0)
                 monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
         } else if (Config.bar.scrollActions.volume) {
-            // Sound / Volume scroll on bottom half (bottom corner / bottom region)
+            // Sound / Volume scroll on second half
             if (angleDelta.y > 0)
                 Audio.incrementVolume();
             else if (angleDelta.y < 0)
                 Audio.decrementVolume();
         }
     }
-
-    spacing: Tokens.spacing.normal
 
     Repeater {
         id: repeater
@@ -202,6 +213,7 @@ ColumnLayout {
                 delegate: WrappedLoader {
                     visible: false
                     Layout.fillHeight: false
+                    Layout.fillWidth: false
                     active: false
                 }
             }
@@ -219,8 +231,10 @@ ColumnLayout {
                 roleValue: "activeWindow"
                 delegate: WrappedLoader {
                     visible: !root.fullscreen
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 64
+                    Layout.fillHeight: !root.isHorizontal
+                    Layout.fillWidth: root.isHorizontal
+                    Layout.minimumHeight: root.isHorizontal ? Tokens.sizes.bar.innerWidth : 64
+                    Layout.minimumWidth: root.isHorizontal ? 64 : Tokens.sizes.bar.innerWidth
                     sourceComponent: ActiveWindow {
                         bar: root
                         monitor: Brightness.getMonitorForScreen(root.screen)
@@ -230,7 +244,7 @@ ColumnLayout {
             DelegateChoice {
                 roleValue: "tray"
                 delegate: WrappedLoader {
-                    visible: !root.fullscreen && (TrayService.hasItems || (item && item.implicitHeight > 0.5))
+                    visible: !root.fullscreen && (TrayService.hasItems || (item && (root.isHorizontal ? item.implicitWidth : item.implicitHeight) > 0.5))
                     sourceComponent: Tray {
                         bar: root
                         popouts: root.popouts
@@ -242,58 +256,91 @@ ColumnLayout {
                 roleValue: "clock"
                 delegate: WrappedLoader {
                     visible: !root.fullscreen
-                    sourceComponent: Clock {}
+                    sourceComponent: StyledRect {
+                        id: clockPillContainer
+
+                        readonly property bool showBg: ((Config.bar ? Config.bar.clock.background : GlobalConfig.bar.clock.background) ?? true) || netSpeedWidget.visible
+
+                        implicitWidth: root.isHorizontal ? (clockPillLayout.implicitWidth + Tokens.padding.normal * 2) : Tokens.sizes.bar.innerWidth
+                        implicitHeight: root.isHorizontal ? Tokens.sizes.bar.innerWidth : (clockPillLayout.implicitHeight + Tokens.padding.normal * 2)
+
+                        color: showBg ? Colours.tileSurface : "transparent"
+                        radius: Tokens.rounding.full
+                        border.width: 0
+                        border.color: "transparent"
+
+                        MouseArea {
+                            id: clockPillHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const vis = root.visibilities ?? Visibilities.getForActive();
+                                if (vis)
+                                    vis.dashboard = !vis.dashboard;
+                            }
+                        }
+
+                        Controls.Tooltip {
+                            target: clockPillHover
+                            side: root.tooltipSide
+                            text: Time.format("dddd, MMMM d, yyyy")
+                        }
+
+                        GridLayout {
+                            id: clockPillLayout
+
+                            anchors.centerIn: parent
+                            columns: root.isHorizontal ? -1 : 1
+                            rows: root.isHorizontal ? 1 : -1
+                            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+                            rowSpacing: Tokens.spacing.small
+                            columnSpacing: Tokens.spacing.small
+
+                            OlvexBar.NetSpeedWidget {
+                                id: netSpeedWidget
+                                bar: root
+                                embedded: true
+                                Layout.alignment: Qt.AlignCenter
+                            }
+
+                            Rectangle {
+                                visible: netSpeedWidget.visible
+                                Layout.alignment: Qt.AlignCenter
+                                Layout.preferredWidth: root.isHorizontal ? 1 : 22
+                                Layout.preferredHeight: root.isHorizontal ? 20 : 1
+                                implicitWidth: Layout.preferredWidth
+                                implicitHeight: Layout.preferredHeight
+                                radius: 1
+                                color: Qt.alpha(Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant, Colours.light ? 0.35 : 0.22)
+                            }
+
+                            Clock {
+                                id: clockWidget
+                                bar: root
+                                embedded: true
+                                Layout.alignment: Qt.AlignCenter
+                            }
+                        }
+                    }
                 }
             }
             DelegateChoice {
                 roleValue: "systemPill"
                 delegate: WrappedLoader {
                     visible: !root.fullscreen
-                    sourceComponent: Item {
-                        id: sysPillContainer
-                        implicitWidth: Tokens.sizes.bar.innerWidth
-                        implicitHeight: netSpeedWidget.implicitHeight + Tokens.spacing.normal + statusIcons.implicitHeight
+                    sourceComponent: StatusIcons {
+                        id: statusIcons
+                        bar: root
 
-                        readonly property alias item: statusIcons.items
-                        readonly property alias statusIcons: statusIcons
-                        readonly property alias netSpeedWidget: netSpeedWidget
-
-                        readonly property real innerKineticShift: {
-                            const netShift = root.getElementKineticShift("systemPill", false);
-                            const statusShift = root.getElementKineticShift("systemPill", true);
-                            return statusShift - netShift;
-                        }
-                        property real animatedInnerShift: innerKineticShift
-                        Behavior on animatedInnerShift {
-                            NumberAnimation {
-                                duration: 260
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-
-                        OlvexBar.NetSpeedWidget {
-                            id: netSpeedWidget
-                            anchors.top: parent.top
-                            anchors.horizontalCenter: parent.horizontalCenter
-                        }
-
-                        StatusIcons {
-                            id: statusIcons
-                            anchors.top: netSpeedWidget.bottom
-                            anchors.topMargin: Tokens.spacing.normal
-                            anchors.horizontalCenter: parent.horizontalCenter
-
-                            transform: Translate {
-                                y: sysPillContainer.animatedInnerShift
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.LeftButton
-                                onClicked: {
-                                    if (root.visibilities) {
-                                        root.visibilities.qspanel = !root.visibilities.qspanel;
-                                    }
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.visibilities) {
+                                    root.visibilities.qspanel = !root.visibilities.qspanel;
                                 }
                             }
                         }
@@ -329,11 +376,35 @@ ColumnLayout {
             return null;
         }
 
-        asynchronous: true
-        Layout.alignment: Qt.AlignHCenter
+        function findLastEnabled() {
+            for (let i = repeater.count - 1; i >= 0; i--) {
+                const item = repeater.itemAt(i);
+                if (item && item.enabled)
+                    return item;
+            }
+            return null;
+        }
 
-        // Top padding on first entry; bottom padding is on the hardcoded OsIcon below.
-        Layout.topMargin: findFirstEnabled() === this ? root.vPadding : 0
+        readonly property int visibleSlot: {
+            let slot = 0;
+            for (let i = 0; i < wrapperItem.index; i++) {
+                const it = repeater.itemAt(i);
+                if (it && it.visible)
+                    slot += 1;
+            }
+            return slot;
+        }
+
+        asynchronous: true
+        Layout.row: root.isHorizontal ? 0 : (wrapperItem.visible ? wrapperItem.visibleSlot : (repeater.count + 1 + wrapperItem.index))
+        Layout.column: root.isHorizontal ? (wrapperItem.visible ? (wrapperItem.visibleSlot + 1) : (repeater.count + 2 + wrapperItem.index)) : 0
+        Layout.alignment: root.isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter
+
+        // Vertical: start padding on first entry, bottom padding on OsIcon.
+        // Horizontal: left padding on OsIcon (col 0), right padding on last entry.
+        Layout.topMargin: !root.isHorizontal && findFirstEnabled() === this ? root.vPadding : 0
+        Layout.leftMargin: 0
+        Layout.rightMargin: root.isHorizontal && findLastEnabled() === this ? root.vPadding : 0
 
         visible: enabled
         active: enabled
@@ -358,16 +429,19 @@ ColumnLayout {
             return idx * 14;
         }
 
-        property real entryXOffset: -24
+        property real entryXOffset: 0
         opacity: 0
         scale: 1.0
         transform: [
-            Translate { x: wrapperItem.entryXOffset },
-            Translate { y: wrapperItem.animatedShiftY }
+            Translate {
+                x: root.isHorizontal ? wrapperItem.animatedShiftY : wrapperItem.entryXOffset
+                y: root.isHorizontal ? wrapperItem.entryXOffset : wrapperItem.animatedShiftY
+            }
         ]
 
         Component.onCompleted: {
             if (enabled) {
+                entryXOffset = root.isHorizontal ? (root.position === "bottom" ? 24 : -24) : (root.position === "right" ? 24 : -24);
                 entryAnim.start();
             }
         }
@@ -426,12 +500,16 @@ ColumnLayout {
 
     Item {
         id: osIconWrapper
-        Layout.alignment: Qt.AlignHCenter
-        Layout.bottomMargin: root.vPadding
+        Layout.row: root.isHorizontal ? 0 : root.visibleEntryCount
+        Layout.column: 0
+        Layout.alignment: root.isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter
+        Layout.bottomMargin: !root.isHorizontal ? root.vPadding : 0
+        Layout.leftMargin: root.isHorizontal ? root.vPadding : 0
+        Layout.rightMargin: 0
         implicitWidth: osIconLoader.implicitWidth
         implicitHeight: osIconLoader.implicitHeight
 
-        readonly property real kineticShiftY: root.getElementKineticShift("osIcon", false)
+        readonly property real kineticShiftY: root.isHorizontal ? 0 : root.getElementKineticShift("osIcon", false)
         property real animatedShiftY: kineticShiftY
         Behavior on animatedShiftY {
             NumberAnimation {
@@ -445,15 +523,18 @@ ColumnLayout {
             return bottomUp ? 0 : (root.barEntries.length * 14);
         }
 
-        property real entryXOffset: -24
+        property real entryXOffset: 0
         opacity: 0
         scale: 1.0
         transform: [
-            Translate { x: osIconWrapper.entryXOffset },
-            Translate { y: osIconWrapper.animatedShiftY }
+            Translate {
+                x: root.isHorizontal ? osIconWrapper.animatedShiftY : osIconWrapper.entryXOffset
+                y: root.isHorizontal ? osIconWrapper.entryXOffset : osIconWrapper.animatedShiftY
+            }
         ]
 
         Component.onCompleted: {
+            entryXOffset = root.isHorizontal ? (root.position === "bottom" ? 24 : -24) : (root.position === "right" ? 24 : -24);
             entryAnim.start();
         }
 
@@ -512,6 +593,7 @@ ColumnLayout {
             anchors.centerIn: parent
             asynchronous: true
             sourceComponent: OsIcon {
+                bar: root
                 visibilities: root.visibilities
             }
         }

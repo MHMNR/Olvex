@@ -13,6 +13,7 @@ Item {
     id: root
 
     property Session session
+    readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
 
     opacity: 0
     y: 10
@@ -35,6 +36,72 @@ Item {
         anchors.rightMargin: Tokens.padding.large
         anchors.topMargin: Tokens.padding.large
         spacing: Tokens.spacing.large
+
+        Section {
+            Layout.fillWidth: true
+            title: qsTr("Panel Mode & Position")
+            description: qsTr("Choose combined or separate panels and control vertical placement")
+            icon: "view_sidebar"
+            accentColor: Colours.palette.m3primary
+
+            SettingRow {
+                title: qsTr("Panel mode")
+                description: qsTr("Combine notifications with Quick Settings or split into a dedicated notification panel")
+                divider: true
+                Segmented {
+                    minSegmentWidth: 84
+                    model: [
+                        { label: qsTr("Combined") },
+                        { label: qsTr("Separate") }
+                    ]
+                    currentIndex: root.isSeparateMode ? 1 : 0
+                    onSelected: i => {
+                        if (GlobalConfig.qspanel) {
+                            GlobalConfig.qspanel.panelMode = (i === 1) ? "separate" : "combined";
+                            GlobalConfig.save();
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                title: root.isSeparateMode ? qsTr("Vertical position") : qsTr("Card order")
+                description: root.isSeparateMode
+                    ? qsTr("Place Quick Settings at the top or bottom and Notifications on the opposite vertical corner")
+                    : qsTr("Place Quick Settings above Notifications or Notifications above Quick Settings")
+                divider: root.isSeparateMode
+                Segmented {
+                    minSegmentWidth: 84
+                    model: [
+                        { label: qsTr("QS Top") },
+                        { label: qsTr("Notif Top") }
+                    ]
+                    currentIndex: (Config.qspanel && Config.qspanel.togglesPosition === "top") ? 0 : 1
+                    onSelected: i => {
+                        if (GlobalConfig.qspanel) {
+                            GlobalConfig.qspanel.togglesPosition = (i === 0) ? "top" : "bottom";
+                            GlobalConfig.save();
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                visible: root.isSeparateMode
+                title: qsTr("Notification panel")
+                description: qsTr("Enable the dedicated notification drawer")
+                divider: false
+                StyledSwitch {
+                    checked: (Config.notificationcenter && Config.notificationcenter.enabled !== undefined) ? Config.notificationcenter.enabled : true
+                    onToggled: {
+                        if (GlobalConfig.notificationcenter) {
+                            GlobalConfig.notificationcenter.enabled = checked;
+                            GlobalConfig.save();
+                        }
+                    }
+                }
+            }
+        }
 
         Section {
             Layout.fillWidth: true
@@ -97,8 +164,8 @@ Item {
 
         Section {
             Layout.fillWidth: true
-            title: qsTr("Sliders & Card Layout")
-            description: qsTr("Control brightness/volume sliders and card ordering inside the Quick Settings panel")
+            title: qsTr("Sliders")
+            description: qsTr("Control brightness and volume sliders inside the Quick Settings card")
             icon: "tune"
             accentColor: Colours.palette.m3secondary
 
@@ -135,7 +202,7 @@ Item {
             SettingRow {
                 title: qsTr("Slider position")
                 description: qsTr("Place sliders at the top or bottom of the toggles card")
-                divider: true
+                divider: false
                 enabled: ((Config.qspanel && Config.qspanel.showBrightnessSlider !== undefined) ? Config.qspanel.showBrightnessSlider : true)
                     || ((Config.qspanel && Config.qspanel.showVolumeSlider !== undefined) ? Config.qspanel.showVolumeSlider : true)
                 opacity: enabled ? 1.0 : 0.45
@@ -149,26 +216,6 @@ Item {
                     onSelected: i => {
                         if (GlobalConfig.qspanel) {
                             GlobalConfig.qspanel.sliderPosition = (i === 0) ? "top" : "bottom";
-                            GlobalConfig.save();
-                        }
-                    }
-                }
-            }
-
-            SettingRow {
-                title: qsTr("Toggles card position")
-                description: qsTr("Place the toggles card above or below the notification card")
-                divider: false
-                Segmented {
-                    minSegmentWidth: 72
-                    model: [
-                        { label: qsTr("Top") },
-                        { label: qsTr("Bottom") }
-                    ]
-                    currentIndex: (Config.qspanel && Config.qspanel.togglesPosition === "top") ? 0 : 1
-                    onSelected: i => {
-                        if (GlobalConfig.qspanel) {
-                            GlobalConfig.qspanel.togglesPosition = (i === 0) ? "top" : "bottom";
                             GlobalConfig.save();
                         }
                     }

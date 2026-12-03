@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.bar as Bar
+import qs.services
 
 Region {
     id: root
@@ -16,7 +17,7 @@ Region {
     readonly property int blobPad: Math.ceil(((win.safeBorder ? win.safeBorder.smoothing : 32) * 2 + 40) * s)
     readonly property int panelPad: blobPad + Math.ceil(48 * s)
     readonly property int cornerCap: win.borderRounding > 0 ? Math.ceil((win.borderRounding + 8) * s) + blobPad : 0
-    readonly property bool bottomStripActive: win.bottomBorderHeight > 0.5 || (panels.secondaryPanel.visible && panels.secondaryPanel.opacity > 0.001)
+    readonly property bool bottomStripActive: (bar.isBottom ? win.topBorderHeight : win.bottomBorderHeight) > 0.5 || (panels.secondaryPanel.visible && panels.secondaryPanel.opacity > 0.001)
 
     x: 0
     y: 0
@@ -24,43 +25,45 @@ Region {
     height: 0
     intersection: Intersection.Combine
 
-    // Left bar + left screen rounded corners
+    // Bar edge strip + screen rounded corners
     Region {
-        x: 0
-        y: 0
+        x: root.bar.isHorizontal ? 0 : (root.bar.isRight ? Math.max(0, root.win.width - width) : 0)
+        y: root.bar.isBottom ? Math.max(0, root.win.height - height) : 0
         width: (root.bar.visible || root.win.borderRounding > 0)
-            ? Math.min(root.win.width, Math.ceil((root.bar.implicitWidth + root.win.borderRounding + 12) * root.s) + root.blobPad)
+            ? (root.bar.isHorizontal ? root.win.width : Math.min(root.win.width, Math.ceil((root.bar.implicitWidth + root.win.borderRounding + 12) * root.s) + root.blobPad))
             : 0
-        height: width > 0 ? root.win.height : 0
+        height: (root.bar.visible || root.win.borderRounding > 0)
+            ? (root.bar.isHorizontal ? Math.min(root.win.height, Math.ceil((root.bar.implicitHeight + root.win.borderRounding + 12) * root.s) + root.blobPad) : root.win.height)
+            : 0
         intersection: Intersection.Combine
     }
 
-    // Top-right concave screen corner cap
+    // Opposite-edge top/left concave screen corner cap
     Region {
         width: root.cornerCap
         height: root.cornerCap
-        x: Math.max(0, root.win.width - width)
-        y: 0
+        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        y: root.bar.isTop ? Math.max(0, root.win.height - height) : 0
         intersection: Intersection.Combine
     }
 
-    // Bottom-right concave screen corner cap (when bottom dock strip is hidden)
+    // Opposite-edge bottom/left concave screen corner cap
     Region {
         width: !root.bottomStripActive ? root.cornerCap : 0
         height: width
-        x: Math.max(0, root.win.width - width)
-        y: Math.max(0, root.win.height - height)
+        x: (root.bar.isRight || root.bar.isTop || root.bar.isBottom) ? 0 : Math.max(0, root.win.width - width)
+        y: root.bar.isBottom ? 0 : Math.max(0, root.win.height - height)
         intersection: Intersection.Combine
     }
 
-    // Bottom dock / secondary panel strip (includes dock tooltips)
+    // Secondary panel strip (flips to top when bar is bottom)
     Region {
         x: 0
         width: root.bottomStripActive ? root.win.width : 0
         height: root.bottomStripActive
-            ? Math.min(root.win.height, Math.ceil((Math.max(root.win.bottomBorderHeight, 96) + root.win.borderRounding) * root.s) + root.blobPad)
+            ? Math.min(root.win.height, Math.ceil((Math.max(root.bar.isBottom ? root.win.topBorderHeight : root.win.bottomBorderHeight, 96) + root.win.borderRounding) * root.s) + root.blobPad)
             : 0
-        y: Math.max(0, root.win.height - height)
+        y: root.bar.isBottom ? 0 : Math.max(0, root.win.height - height)
         intersection: Intersection.Combine
     }
 
@@ -83,6 +86,14 @@ Region {
 
     PanelRegion {
         panel: root.panels.qspanel
+        extraTop: panel.expansionExtraTop ?? 0
+        extraBottom: panel.expansionExtraBottom ?? 0
+        extraLeft: panel.expansionExtraLeft ?? 0
+        extraRight: panel.expansionExtraRight ?? 0
+    }
+
+    PanelRegion {
+        panel: root.panels.notificationcenter
     }
 
     PanelRegion {
@@ -123,14 +134,19 @@ Region {
 
     // Active Tooltip popup (reparented to revealContainer)
     Region {
-        readonly property var tip: root.win.activeTooltipPopup
-        readonly property bool tipActive: Boolean(tip && tip.visible && tip.width > 0 && tip.height > 0)
+        readonly property var tip: Visibilities.activeTooltipPopup || (root.win ? root.win.activeTooltipPopup : null)
+        readonly property bool sameWindow: Boolean(tip && tip.parent && root.win && root.win.scaledContentRoot && (tip.parent === root.win.scaledContentRoot || tip.parent.Window.window === root.win.scaledContentRoot.Window.window))
+        readonly property real tipW: tip ? Math.max(tip.width || 0, tip.targetWidth || 0) : 0
+        readonly property real tipH: tip ? Math.max(tip.height || 0, tip.targetHeight || 0) : 0
+        readonly property bool tipActive: Boolean(sameWindow && tip.visible && tipW > 0 && tipH > 0)
+        readonly property point p0: tipActive ? tip.parent.mapToItem(null, tip.x, tip.y) : Qt.point(0, 0)
+        readonly property point p1: tipActive ? tip.parent.mapToItem(null, tip.x + tipW, tip.y + tipH) : Qt.point(0, 0)
         readonly property int tipPad: Math.ceil(20 * root.s)
 
-        x: tipActive ? Math.max(0, Math.floor(tip.x * root.s) - tipPad) : 0
-        y: tipActive ? Math.max(0, Math.floor(tip.y * root.s) - tipPad) : 0
-        width: tipActive ? Math.max(0, Math.min(root.win.width - x, Math.ceil(tip.width * root.s) + tipPad * 2)) : 0
-        height: tipActive ? Math.max(0, Math.min(root.win.height - y, Math.ceil(tip.height * root.s) + tipPad * 2)) : 0
+        x: tipActive ? Math.max(0, Math.floor(Math.min(p0.x, p1.x)) - tipPad) : 0
+        y: tipActive ? Math.max(0, Math.floor(Math.min(p0.y, p1.y)) - tipPad) : 0
+        width: tipActive ? Math.max(0, Math.min(root.win.width, Math.ceil(Math.max(p0.x, p1.x)) + tipPad) - x) : 0
+        height: tipActive ? Math.max(0, Math.min(root.win.height, Math.ceil(Math.max(p0.y, p1.y)) + tipPad) - y) : 0
         intersection: Intersection.Combine
     }
 
@@ -138,11 +154,15 @@ Region {
         required property Item panel
         property bool active: panel !== null && panel.visible && panel.width > 0 && panel.height > 0
         property int pad: root.panelPad
+        property real extraTop: 0
+        property real extraBottom: 0
+        property real extraLeft: 0
+        property real extraRight: 0
 
-        readonly property int rawX: active ? Math.floor((root.panels.x + panel.x) * root.s) - pad : 0
-        readonly property int rawY: active ? Math.floor((root.panels.y + panel.y) * root.s) - pad : 0
-        readonly property int rawRight: active ? Math.ceil((root.panels.x + panel.x + panel.width) * root.s) + pad : 0
-        readonly property int rawBottom: active ? Math.ceil((root.panels.y + panel.y + panel.height) * root.s) + pad : 0
+        readonly property int rawX: active ? Math.floor((root.panels.x + panel.x - extraLeft) * root.s) - pad : 0
+        readonly property int rawY: active ? Math.floor((root.panels.y + panel.y - extraTop) * root.s) - pad : 0
+        readonly property int rawRight: active ? Math.ceil((root.panels.x + panel.x + panel.width + extraRight) * root.s) + pad : 0
+        readonly property int rawBottom: active ? Math.ceil((root.panels.y + panel.y + panel.height + extraBottom) * root.s) + pad : 0
 
         x: active ? Math.max(0, rawX) : 0
         y: active ? Math.max(0, rawY) : 0

@@ -12,6 +12,7 @@ StyledRect {
     required property Repeater workspaces
     required property Item mask
     required property bool fullscreen
+    property bool isHorizontal: false
 
     readonly property int currentWsIdx: {
         let i = activeWsId - 1;
@@ -23,9 +24,9 @@ StyledRect {
     readonly property Workspace activeWsItem: (workspaces && workspaces.count > currentWsIdx && currentWsIdx >= 0)
         ? (workspaces.itemAt(currentWsIdx) as Workspace) : null
 
-    // Live geometry — directly from the ColumnLayout's current frame
-    readonly property real liveY: activeWsItem ? activeWsItem.y : 0
-    readonly property real liveH: activeWsItem ? (activeWsItem.currentHeight > 0 ? activeWsItem.currentHeight : activeWsItem.height) : (Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2)
+    // Live geometry — directly from the GridLayout's current frame
+    readonly property real liveY: activeWsItem ? (isHorizontal ? activeWsItem.x : activeWsItem.y) : 0
+    readonly property real liveH: activeWsItem ? (activeWsItem.currentHeight > 0 ? activeWsItem.currentHeight : (isHorizontal ? activeWsItem.width : activeWsItem.height)) : (Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2)
 
     // ── Trail mode state ────────────────────────────────────────────
     property real leading: liveY
@@ -49,8 +50,8 @@ StyledRect {
 
         if (!Config.bar.workspaces.activeTrail) {
             // Capture current animated values as start point
-            switchFromY = root.y - mask.y;
-            switchFromH = root.height;
+            switchFromY = root.isHorizontal ? (root.x - mask.x) : (root.y - mask.y);
+            switchFromH = root.isHorizontal ? root.width : root.height;
             switching = true;
             switchAnim.restart();
         }
@@ -82,7 +83,9 @@ StyledRect {
             const s = Math.abs(leading - trailing) + trailSize;
             if (lastWs > currentWsIdx && workspaces.itemAt(lastWs)) {
                 const lastItem = workspaces.itemAt(lastWs) as Workspace;
-                const lastBottom = lastItem ? lastItem.y + (lastItem.currentHeight > 0 ? lastItem.currentHeight : lastItem.height) : 0;
+                const lastPos = lastItem ? (isHorizontal ? lastItem.x : lastItem.y) : 0;
+                const lastExtent = lastItem ? (lastItem.currentHeight > 0 ? lastItem.currentHeight : (isHorizontal ? lastItem.width : lastItem.height)) : 0;
+                const lastBottom = lastPos + lastExtent;
                 return Math.min(lastBottom - offset, s);
             }
             return s;
@@ -92,12 +95,15 @@ StyledRect {
         return liveH;
     }
 
+    readonly property real crossSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2
+
     clip: true
-    y: offset + mask.y
-    width: implicitWidth
-    height: size
-    implicitWidth: Tokens.sizes.bar.innerWidth - Tokens.padding.small * 2
-    implicitHeight: size
+    x: isHorizontal ? (offset + mask.x) : mask.x
+    y: isHorizontal ? mask.y : (offset + mask.y)
+    width: isHorizontal ? size : crossSize
+    height: isHorizontal ? crossSize : size
+    implicitWidth: width
+    implicitHeight: height
     radius: Tokens.rounding.full
     color: Colours.palette.m3primary
 
@@ -106,13 +112,12 @@ StyledRect {
         sourceColor: Colours.palette.m3onPrimary
         colorizationColor: Colours.palette.m3onPrimary
 
-        y: -root.offset
+        x: root.isHorizontal ? -root.offset : 0
+        y: root.isHorizontal ? 0 : -root.offset
         width: root.mask.width
         height: root.mask.height
         implicitWidth: root.mask.implicitWidth
         implicitHeight: root.mask.implicitHeight
-
-        anchors.horizontalCenter: parent.horizontalCenter
     }
 
     Behavior on leading {
