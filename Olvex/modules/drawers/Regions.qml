@@ -156,20 +156,49 @@ Region {
     }
 
     Region {
-        // Launcher corner hot zone matching OsIcon corner (top-left on top bar, bottom-right on right bar, bottom-left otherwise)
-        x: root.bar.isRight ? (root.win.width - width) : 0
+        // Launcher corner hot zone (opposite QS horizontal side so corners never collide)
+        x: (root.panels.edgeLayout.qsEdge === "left") ? (root.win.width - width) : 0
         width: Math.max(48 * root.s, root.bar.isHorizontal ? (48 * root.s) : Math.max(root.bar.clampedWidth, root.bar.implicitWidth) * root.s)
         height: Math.max(6, root.scaledClampedThickness)
         y: root.bar.isTop ? 0 : Math.max(0, root.win.height - height)
         intersection: Intersection.Subtract
     }
 
+    // Top QS-edge corner hot zone: outer edge strip + top-bound strip (handles bars on top/bottom/left/right)
+    readonly property bool qsOnLeft: root.panels.edgeLayout.qsEdge === "left"
+    readonly property real topCornerOffset: root.bar.isTop ? Math.ceil(root.bar.implicitHeight * root.s) : 0
+
     Region {
-        // Bottom panel-side corner hot zone (bottom-left when bar is right, bottom-right otherwise)
         width: Math.max(12 * root.s, root.scaledClampedThickness)
-        height: Math.max(12 * root.s, root.scaledClampedThickness)
-        x: (root.panels.edgeLayout.qsEdge === "left") ? 0 : Math.max(0, root.win.width - width)
-        y: Math.max(0, root.win.height - height - (root.bar.isBottom ? Math.ceil(root.bar.implicitHeight * root.s) : 0))
+        height: Math.max(48 * root.s, root.topCornerOffset + 24 * root.s)
+        x: root.qsOnLeft ? 0 : Math.max(0, root.win.width - width)
+        y: 0
+        intersection: Intersection.Subtract
+    }
+
+    Region {
+        width: Math.ceil(48 * root.s)
+        height: Math.max(10 * root.s, root.scaledClampedThickness)
+        x: root.qsOnLeft ? 0 : Math.max(0, root.win.width - width)
+        y: root.topCornerOffset
+        intersection: Intersection.Subtract
+    }
+
+    Region {
+        // Physical bottom QS-edge corner hot zone (always active)
+        width: Math.max(18 * root.s, root.scaledClampedThickness)
+        height: Math.max(18 * root.s, root.scaledClampedThickness)
+        x: root.qsOnLeft ? 0 : Math.max(0, root.win.width - width)
+        y: Math.max(0, root.win.height - height)
+        intersection: Intersection.Subtract
+    }
+
+    Region {
+        // Bar-adjacent bottom QS-edge corner hot zone (when primary bar is bottom)
+        width: root.bar.isBottom ? Math.max(18 * root.s, root.scaledClampedThickness) : 0
+        height: root.bar.isBottom ? Math.max(18 * root.s, root.scaledClampedThickness) : 0
+        x: root.qsOnLeft ? 0 : Math.max(0, root.win.width - width)
+        y: Math.max(0, root.win.height - height - Math.ceil(root.bar.implicitHeight * root.s))
         intersection: Intersection.Subtract
     }
 

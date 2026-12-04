@@ -22,6 +22,7 @@ CustomMouseArea {
     property var oskWindow: null
 
     property point dragStart
+    property bool cornerPressConsumed: false
     property bool dashboardShortcutActive
     property bool qspanelShortcutActive: false
     property bool secondaryPanelShortcutActive: false
@@ -144,14 +145,15 @@ CustomMouseArea {
 
     // Top panel-side corner hot zone — drag inward opens top-docked panel (or combined qspanel).
     function inTopRightCorner(x: real, y: real): bool {
-        const edge = Math.max(12, safeBorder.thickness + floatingGap);
+        const edge = Math.max(14, safeBorder.thickness + floatingGap);
         const topBound = bar.isTop ? Math.ceil(bar.implicitHeight) : 0;
         if (root.panelsOnLeft) {
-            return (x >= 0 && x <= 80 && y >= 0 && y <= topBound + edge)
+            return (x >= 0 && x <= 80 && y >= 0 && y <= edge)
+                || (topBound > 0 && x >= 0 && x <= 80 && y >= topBound && y <= topBound + edge)
                 || (x >= 0 && x <= edge && y >= 0 && y <= topBound + 80);
         }
         return (x >= width - 80 && x <= width && y >= 0 && y <= edge)
-            || (bar.isTop && x >= width - 80 && x <= width && y >= topBound && y <= topBound + edge)
+            || (topBound > 0 && x >= width - 80 && x <= width && y >= topBound && y <= topBound + edge)
             || (x >= width - edge && x <= width && y >= 0 && y <= topBound + 80);
     }
 
@@ -228,21 +230,28 @@ CustomMouseArea {
         return inTopPanel(panel, x, y);
     }
 
-    // Screen corner matching launcher button (top-left on top bar, bottom-right on right bar, bottom-left otherwise)
+    // Screen corner matching launcher button (opposite QS horizontal side so corners never collide)
     function inBottomLeftCorner(x: real, y: real): bool {
         const edgeH = Math.max(6, safeBorder.thickness + floatingGap);
         const barW = bar.isHorizontal ? 48 : Math.max(48, bar.clampedWidth, bar.implicitWidth);
-        const inCornerX = bar.isRight ? (x >= width - barW) : (x <= barW);
+        const inCornerX = root.panelsOnLeft ? (x >= width - barW) : (x <= barW);
         const inCornerY = bar.isTop ? (y <= edgeH) : (y >= height - edgeH);
         return inCornerX && inCornerY;
     }
 
-    // Bottom panel-side corner hot zone (bottom-left when bar is right, bottom-right otherwise)
+    // Bottom panel-side corner hot zone (bottom-left when qsEdge is left, bottom-right otherwise)
     function inBottomRightCorner(x: real, y: real): bool {
-        const cornerSize = Math.max(12, safeBorder.thickness + floatingGap);
-        const bottomBound = height - (bar.isBottom ? Math.ceil(bar.implicitHeight) : 0);
+        const cornerSize = Math.max(18, safeBorder.thickness + floatingGap);
         const inX = root.panelsOnLeft ? (x >= 0 && x <= cornerSize) : (x >= width - cornerSize && x <= width);
-        return inX && y >= bottomBound - cornerSize && y <= bottomBound;
+        if (!inX)
+            return false;
+        if (y >= height - cornerSize && y <= height)
+            return true;
+        if (bar.isBottom) {
+            const bottomBound = height - Math.ceil(bar.implicitHeight);
+            return y >= bottomBound - cornerSize && y <= bottomBound;
+        }
+        return false;
     }
 
     function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
@@ -312,9 +321,11 @@ CustomMouseArea {
         }
 
         dragStart = Qt.point(event.x, event.y);
+        cornerPressConsumed = false;
 
         // Click launcher corner to toggle launcher
         if (inBottomLeftCorner(event.x, event.y)) {
+            cornerPressConsumed = true;
             visibilities.launcher = !visibilities.launcher;
             if (!visibilities.launcher)
                 root.launcherHoverDisabled = true;
@@ -324,6 +335,7 @@ CustomMouseArea {
 
         // Click bottom panel-side corner to toggle bottom-docked panel (or combined QS panel)
         if (inBottomRightCorner(event.x, event.y)) {
+            cornerPressConsumed = true;
             const isSeparatePanel = Boolean(Config.qspanel && Config.qspanel.panelMode === "separate");
             if (isSeparatePanel && root.qsOnTop) {
                 if (Config.notificationcenter.enabled)
@@ -493,6 +505,15 @@ CustomMouseArea {
 
         dragStart = Qt.point(event.x, event.y);
         event.accepted = true;
+    }
+
+    onClicked: event => {
+        if (cornerPressConsumed || inBottomLeftCorner(dragStart.x, dragStart.y) || inBottomRightCorner(dragStart.x, dragStart.y)) {
+            cornerPressConsumed = false;
+            event.accepted = true;
+            return;
+        }
+        event.accepted = false;
     }
 
     // No click-to-open on top-right — drag only (see onPositionChanged).

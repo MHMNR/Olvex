@@ -1232,27 +1232,40 @@ Item {
             anchors.fill: parent
             color: "transparent"
 
-            // Dismiss open drawers when clicking empty space in the bottom panel
+            // Dismiss open drawers when clicking empty space in the secondary panel
             MouseArea {
                 anchors.fill: parent
+                property bool pressOwned: false
+                function isPassthroughCorner(mx, my) {
+                    const inter = root.parent;
+                    if (!inter)
+                        return false;
+                    const p = mapToItem(inter, mx, my);
+                    return inter.inTopRightCorner(p.x, p.y)
+                        || inter.inBottomRightCorner(p.x, p.y)
+                        || inter.inBottomLeftCorner(p.x, p.y);
+                }
+                onPressed: mouse => {
+                    if (isPassthroughCorner(mouse.x, mouse.y)) {
+                        pressOwned = false;
+                        mouse.accepted = false;
+                        return;
+                    }
+                    pressOwned = true;
+                }
                 onClicked: mouse => {
+                    if (!pressOwned || isPassthroughCorner(mouse.x, mouse.y)) {
+                        pressOwned = false;
+                        mouse.accepted = false;
+                        return;
+                    }
+                    pressOwned = false;
                     if (root.overflowFlyoutVisible) {
                         root.overflowFlyoutVisible = false;
                         return;
                     }
                     if (root.contextMenuVisible) {
                         root.hideContextMenu();
-                        return;
-                    }
-                    const isPanelCorner = bar.isRight ? (mouse.x <= 12 && mouse.y >= height - 12) : (mouse.x >= width - 12 && mouse.y >= height - 12);
-                    if (!bar.isBottom && isPanelCorner) {
-                        const isSeparatePanel = Boolean(Config.qspanel && Config.qspanel.panelMode === "separate");
-                        if (isSeparatePanel && root.qsOnTop) {
-                            if (Config.notificationcenter.enabled)
-                                root.visibilities.notificationcenter = !root.visibilities.notificationcenter;
-                        } else if (Config.qspanel.enabled) {
-                            root.visibilities.qspanel = !root.visibilities.qspanel;
-                        }
                         return;
                     }
                     if (root.visibilities.launcher) {
