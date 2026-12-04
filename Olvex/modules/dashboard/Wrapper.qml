@@ -11,7 +11,9 @@ Item {
     id: root
 
     required property DrawerVisibilities visibilities
-    property bool slideFromLeft: false
+    property string slideEdge: "top"
+    readonly property bool slideFromLeft: slideEdge === "left"
+    readonly property bool isHorizontalSlide: slideEdge === "left" || slideEdge === "right"
     property real centerOffsetX: 0
     property real targetDockedX: -1
     property real targetDockedY: -1
@@ -95,23 +97,27 @@ Item {
     property real animatedDockedX: targetDockedX >= 0 ? targetDockedX : (parent ? ((parent.width - width) / 2 + centerOffsetX) : 0)
     property real animatedDockedY: targetDockedY >= 0 ? targetDockedY : (parent ? Math.max(0, (parent.height - height) / 2) : 0)
     Behavior on animatedDockedX {
-        enabled: root.visible && !root.slideFromLeft
+        enabled: root.visible && !root.isHorizontalSlide
         Anim {
             type: Anim.DefaultSpatial
         }
     }
     Behavior on animatedDockedY {
-        enabled: root.visible && root.slideFromLeft
+        enabled: root.visible && root.isHorizontalSlide
         Anim {
             type: Anim.DefaultSpatial
         }
     }
-    x: slideFromLeft
+    x: slideEdge === "left"
         ? ((-implicitWidth - 10) * offsetScale + peekOffset * offsetScale)
-        : animatedDockedX
-    y: slideFromLeft
-        ? animatedDockedY
-        : ((-implicitHeight - 10) * offsetScale + peekOffset * offsetScale)
+        : (slideEdge === "right"
+            ? ((parent ? parent.width : 0) - implicitWidth + (implicitWidth + 10) * offsetScale - peekOffset * offsetScale)
+            : animatedDockedX)
+    y: slideEdge === "top"
+        ? ((-implicitHeight - 10) * offsetScale + peekOffset * offsetScale)
+        : (slideEdge === "bottom"
+            ? ((parent ? parent.height : 0) - implicitHeight + (implicitHeight + 10) * offsetScale - peekOffset * offsetScale)
+            : animatedDockedY)
     // Match QS panel: quadratic 1 - (offsetScale * offsetScale)
     property bool collisionSuppressed: false
     property real collisionFade: collisionSuppressed ? 0 : 1

@@ -31,7 +31,7 @@ CustomMouseArea {
     readonly property int floatingGap: safeBorder.floating ? (safeBorder.gap ?? 5) : 0
     readonly property real hoverTolerance: root.borderThickness + floatingGap
     readonly property real verticalTolerance: root.borderThickness + floatingGap
-    readonly property bool panelsOnLeft: bar.isRight
+    readonly property bool panelsOnLeft: panels.edgeLayout.qsEdge === "left"
     readonly property bool qsOnTop: Boolean(Config.qspanel && Config.qspanel.togglesPosition === "top")
 
     function inLeftBarArea(x: real, y: real): bool {
@@ -182,7 +182,8 @@ CustomMouseArea {
 
     function inDashboardTrigger(x: real, y: real): bool {
         const panel = panels.dashboard;
-        if (panel.slideFromLeft) {
+        const edge = panel.slideEdge;
+        if (edge === "left") {
             if (!withinPanelHeight(panel, x, y))
                 return false;
             const leftBase = safeBorder.thickness;
@@ -195,6 +196,34 @@ CustomMouseArea {
             }
             const triggerW = Math.max(8, safeBorder.thickness + floatingGap);
             return x >= 0 && x <= triggerW;
+        }
+        if (edge === "right") {
+            if (!withinPanelHeight(panel, x, y))
+                return false;
+            const rightBase = safeBorder.thickness;
+            if (panel.offsetScale !== undefined && panel.offsetScale < 1) {
+                const panelWidth = panel.width * (1 - panel.offsetScale);
+                return x <= width && x >= width - (rightBase + floatingGap + panelWidth);
+            }
+            if (panel.peekOffset !== undefined && panel.peekOffset > 0) {
+                return x <= width && x >= width - (rightBase + floatingGap + Math.max(7, panel.peekOffset - 10));
+            }
+            const triggerW = Math.max(8, safeBorder.thickness + floatingGap);
+            return x <= width && x >= width - triggerW;
+        }
+        if (edge === "bottom") {
+            if (!withinPanelWidth(panel, x, y))
+                return false;
+            const bottomBase = safeBorder.thickness;
+            if (panel.offsetScale !== undefined && panel.offsetScale < 1) {
+                const panelHeight = panel.height * (1 - panel.offsetScale);
+                return y <= height && y >= height - (bottomBase + floatingGap + panelHeight);
+            }
+            if (panel.peekOffset !== undefined && panel.peekOffset > 0) {
+                return y <= height && y >= height - (bottomBase + floatingGap + Math.max(7, panel.peekOffset - 10));
+            }
+            const triggerH = Math.max(4, safeBorder.thickness + floatingGap);
+            return y <= height && y >= height - triggerH;
         }
         return inTopPanel(panel, x, y);
     }
@@ -608,20 +637,25 @@ CustomMouseArea {
         panels.dashboard.hovered = showDashboard && !visibilities.dashboard;
 
         // Show/hide dashboard on drag (for touchscreen devices)
-        if (pressed && inDashboardTrigger(dragStart.x, dragStart.y)
-            && (panels.dashboard.slideFromLeft ? withinPanelHeight(panels.dashboard, x, y) : withinPanelWidth(panels.dashboard, x, y))) {
-            const dashDrag = panels.dashboard.slideFromLeft ? dragX : dragY;
+        const dashEdge = panels.dashboard.slideEdge;
+        const withinDashAxis = (dashEdge === "left" || dashEdge === "right")
+            ? withinPanelHeight(panels.dashboard, x, y)
+            : withinPanelWidth(panels.dashboard, x, y);
+        if (pressed && inDashboardTrigger(dragStart.x, dragStart.y) && withinDashAxis) {
+            const dashDrag = dashEdge === "left"
+                ? dragX
+                : (dashEdge === "right" ? -dragX : (dashEdge === "bottom" ? -dragY : dragY));
             if (dashDrag > Config.dashboard.dragThreshold)
                 visibilities.dashboard = true;
             else if (dashDrag < -Config.dashboard.dragThreshold)
                 visibilities.dashboard = false;
         }
 
-        // Show/hide qspanel hover peek from the right edge when secondary panel is off
+        // Show/hide qspanel hover peek from the QS edge when secondary panel is off
         const _secondaryPanelOff = !(Config.bar.secondaryPanel && Config.bar.secondaryPanel.enabled !== undefined ? Config.bar.secondaryPanel.enabled : true);
-        if (_secondaryPanelOff && !visibilities.qspanel && !qspanelShortcutActive) {
+        if (_secondaryPanelOff && panels.edgeLayout.qsPeekEnabled && !visibilities.qspanel && !qspanelShortcutActive) {
             panels.qspanel.hovered = inRightPanel(panels.qspanel, x, y);
-        } else if (!_secondaryPanelOff) {
+        } else if (!_secondaryPanelOff || !panels.edgeLayout.qsPeekEnabled) {
             panels.qspanel.hovered = false;
         }
 

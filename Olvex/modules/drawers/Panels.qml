@@ -126,6 +126,48 @@ Item {
     readonly property string secondaryPanelMode: Config.bar.secondaryPanel && Config.bar.secondaryPanel.visibilityMode ? Config.bar.secondaryPanel.visibilityMode : "always"
     readonly property bool secondaryPanelDockBg: Visibilities.secondaryPanelDockBackground && (Config.bar && Config.bar.secondaryPanel ? (Config.bar.secondaryPanel.dockBackground !== false) : true)
 
+    // Central Edge Allocator: prevents primary bar, secondary bar, and drawer hover-peek collisions across all 12 bar combos
+    readonly property string primaryBarEdge: bar.position || "left"
+    readonly property string secondaryBarEdge: {
+        if (!secondaryPanelEnabled)
+            return "";
+        const rawPos = (Config.bar && Config.bar.secondaryPanel && Config.bar.secondaryPanel.position)
+            ? String(Config.bar.secondaryPanel.position)
+            : "";
+        if ((rawPos === "top" || rawPos === "bottom" || rawPos === "left" || rawPos === "right") && rawPos !== primaryBarEdge)
+            return rawPos;
+        return bar.isBottom ? "top" : "bottom";
+    }
+    readonly property var edgeLayout: {
+        const occupied = secondaryBarEdge !== "" ? [primaryBarEdge, secondaryBarEdge] : [primaryBarEdge];
+        let qsEdge = "right";
+        let qsPeekEnabled = true;
+        if (occupied.indexOf("right") === -1) {
+            qsEdge = "right";
+        } else if (occupied.indexOf("left") === -1) {
+            qsEdge = "left";
+        } else {
+            qsEdge = "right";
+            qsPeekEnabled = false;
+        }
+        const dashOrder = ["top", "left", "right", "bottom"];
+        let dashboardEdge = "top";
+        for (let i = 0; i < dashOrder.length; i++) {
+            const e = dashOrder[i];
+            if (occupied.indexOf(e) === -1 && e !== qsEdge) {
+                dashboardEdge = e;
+                break;
+            }
+        }
+        return {
+            primaryEdge: primaryBarEdge,
+            secondaryEdge: secondaryBarEdge,
+            qsEdge: qsEdge,
+            qsPeekEnabled: qsPeekEnabled,
+            dashboardEdge: dashboardEdge
+        };
+    }
+
     // Backward-compatibility aliases
     readonly property alias bottomPanelEnabled: root.secondaryPanelEnabled
     readonly property alias bottomPanelMode: root.secondaryPanelMode
@@ -688,7 +730,7 @@ Item {
         id: dashboard
 
         visibilities: root.visibilities
-        slideFromLeft: bar.isTop
+        slideEdge: root.edgeLayout.dashboardEdge
         centerOffsetX: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
         targetDockedX: root.solvedLayout.dashX
         targetDockedY: root.solvedLayout.dashY
@@ -709,7 +751,7 @@ Item {
 
         visibilities: root.visibilities
         popouts: popoutsWrapper.content
-        slideFromLeft: bar.isRight
+        slideFromLeft: root.edgeLayout.qsEdge === "left"
         panelSpaceAbove: Math.max(0, y - (safeBorder.floating ? 1 : 0))
         panelSpaceBelow: Math.max(0, fullH - (y + height))
         panelSpaceInward: Math.max(0, parent.width - width - (bar.isHorizontal ? 0 : bar.implicitWidth) - 48)
@@ -727,12 +769,12 @@ Item {
         id: notificationcenter
 
         visibilities: root.visibilities
-        slideFromLeft: bar.isRight
+        slideFromLeft: root.edgeLayout.qsEdge === "left"
         z: root.activeDrawerName === "notificationcenter" ? 20 : 10
         collisionSuppressed: root.isSuppressedByCollision("notificationcenter")
 
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
-        readonly property real sideGap: Math.max(20, Math.round((safeBorder.smoothing ?? 32) * 0.65))
+        readonly property real sideGap: Math.max(36, Math.ceil((safeBorder.smoothing ?? 32) * 1.25))
         readonly property real maxH: (qspanel.isSeparateMode && root.visibilities.qspanel)
             ? Math.max(180, fullH - qspanel.height - sideGap)
             : fullH
@@ -747,7 +789,7 @@ Item {
     function computeDrawerLayout() {
         const W = Math.max(320, root.width > 0 ? root.width : 1920);
         const H = Math.max(240, root.height > 0 ? root.height : 1080);
-        const gap = Math.max(20, Math.round((safeBorder.smoothing ?? 32) * 0.65));
+        const gap = Math.max(36, Math.ceil((safeBorder.smoothing ?? 32) * 1.25));
         const baseCenterOffsetX = bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2);
         const pad2 = Tokens.padding.large * 2;
 
@@ -803,12 +845,16 @@ Item {
             return Math.max(corr.left, Math.min(corr.right - itemW, preferredX));
         }
 
+        const dashEdge = root.edgeLayout.dashboardEdge;
+        const dashHoriz = dashEdge === "left" || dashEdge === "right";
         const defaultDashY = Math.max(0, (H - dashH) / 2);
-        const dCorr = corridorForYBand(0, dashH);
+        const dCorr = corridorForYBand(dashEdge === "bottom" ? Math.max(0, H - dashH) : 0, dashEdge === "bottom" ? H : dashH);
         const bCorr = corridorForYBand(Math.max(0, H - bottomPrefH), H);
 
-        let dashX = bar.isTop ? 0 : centerInCorridor(dashW, dCorr);
-        let dashY = bar.isTop ? defaultDashY : 0;
+        let dashX = dashEdge === "left"
+            ? 0
+            : (dashEdge === "right" ? Math.max(0, W - dashW) : centerInCorridor(dashW, dCorr));
+        let dashY = dashHoriz ? defaultDashY : (dashEdge === "bottom" ? Math.max(0, H - dashH) : 0);
         let wpMaxW = wpOpen ? Math.max(Math.min(W - 32, 520), Math.min(wpDefaultW, bCorr.right - bCorr.left)) : wpDefaultW;
         let effBottomW = wpOpen ? wpMaxW : launchW;
         let bottomMaxW = -1;
@@ -816,16 +862,16 @@ Item {
 
         if (launchOpen && !dashOpen && (bCorr.right - bCorr.left) < launchW && (bCorr.right - bCorr.left) >= launchMinW) {
             const fitSolo = launcherWidthForAvail(bCorr.right - bCorr.left);
-            bottomMaxW = bCorr.right - bCorr.left;
+            bottomMaxW = fitSolo.w;
             effBottomW = fitSolo.w;
         }
         let bottomX = centerInCorridor(effBottomW, bCorr);
 
         if (dashOpen && bottomOpen) {
-            if (dashH + gap + bottomPrefH <= H) {
-                if (bar.isTop)
+            if (dashEdge !== "bottom" && dashH + gap + bottomPrefH <= H) {
+                if (dashHoriz)
                     dashY = 0;
-            } else if (bar.isTop) {
+            } else if (dashEdge === "left") {
                 const availLeft = Math.max(bCorr.left, dashW + gap);
                 const availW = bCorr.right - availLeft;
                 if (availW >= (wpOpen ? 520 : launchMinW)) {
@@ -835,7 +881,7 @@ Item {
                         effBottomW = wpMaxW;
                     } else {
                         const fit = launcherWidthForAvail(availW);
-                        bottomMaxW = availW;
+                        bottomMaxW = fit.w;
                         effBottomW = fit.w;
                     }
                     bottomX = availLeft + Math.max(0, (availW - effBottomW) / 2);
@@ -845,10 +891,54 @@ Item {
                     const bCorr2 = corridorForYBand(Math.max(0, H - bottomMaxH), H);
                     if ((bCorr2.right - bCorr2.left) < launchW && (bCorr2.right - bCorr2.left) >= launchMinW) {
                         const fit2 = launcherWidthForAvail(bCorr2.right - bCorr2.left);
-                        bottomMaxW = bCorr2.right - bCorr2.left;
+                        bottomMaxW = fit2.w;
                         effBottomW = fit2.w;
                     }
                     bottomX = centerInCorridor(effBottomW, bCorr2);
+                }
+            } else if (dashEdge === "right") {
+                const availRight = Math.min(bCorr.right, W - dashW - gap);
+                const availW = availRight - bCorr.left;
+                if (availW >= (wpOpen ? 520 : launchMinW)) {
+                    dashY = 0;
+                    if (wpOpen) {
+                        wpMaxW = Math.min(wpDefaultW, availW);
+                        effBottomW = wpMaxW;
+                    } else {
+                        const fit = launcherWidthForAvail(availW);
+                        bottomMaxW = fit.w;
+                        effBottomW = fit.w;
+                    }
+                    bottomX = bCorr.left + Math.max(0, (availW - effBottomW) / 2);
+                } else if (launchOpen && (H - dashH - gap) >= launchMinStackH) {
+                    dashY = 0;
+                    bottomMaxH = Math.max(launchMinStackH, H - dashH - gap);
+                    const bCorr2 = corridorForYBand(Math.max(0, H - bottomMaxH), H);
+                    if ((bCorr2.right - bCorr2.left) < launchW && (bCorr2.right - bCorr2.left) >= launchMinW) {
+                        const fit2 = launcherWidthForAvail(bCorr2.right - bCorr2.left);
+                        bottomMaxW = fit2.w;
+                        effBottomW = fit2.w;
+                    }
+                    bottomX = centerInCorridor(effBottomW, bCorr2);
+                }
+            } else if (dashEdge === "bottom") {
+                const corrMinL = Math.max(dCorr.left, bCorr.left);
+                const corrMaxR = Math.min(dCorr.right, bCorr.right);
+                const minPairNeed = dashW + gap + (wpOpen ? 520 : launchMinW);
+                if ((corrMaxR - corrMinL) >= minPairNeed) {
+                    const remainW = corrMaxR - corrMinL - dashW - gap;
+                    if (wpOpen) {
+                        wpMaxW = Math.min(wpDefaultW, remainW);
+                        effBottomW = wpMaxW;
+                    } else {
+                        const fit = launcherWidthForAvail(remainW);
+                        bottomMaxW = fit.w;
+                        effBottomW = fit.w;
+                    }
+                    const pairW = dashW + gap + effBottomW;
+                    const startX = corrMinL + (corrMaxR - corrMinL - pairW) / 2;
+                    dashX = Math.max(corrMinL, Math.min(corrMaxR - dashW, startX));
+                    bottomX = Math.max(corrMinL, Math.min(corrMaxR - effBottomW, dashX + dashW + gap));
                 }
             } else {
                 const corrMinL = dCorr.left;
@@ -861,7 +951,7 @@ Item {
                         effBottomW = wpMaxW;
                     } else {
                         const fit = launcherWidthForAvail(remainW);
-                        bottomMaxW = remainW;
+                        bottomMaxW = fit.w;
                         effBottomW = fit.w;
                     }
                     const pairW = dashW + gap + effBottomW;
@@ -873,7 +963,7 @@ Item {
                     const bCorr2 = corridorForYBand(Math.max(0, H - bottomMaxH), H);
                     if ((bCorr2.right - bCorr2.left) < launchW && (bCorr2.right - bCorr2.left) >= launchMinW) {
                         const fit2 = launcherWidthForAvail(bCorr2.right - bCorr2.left);
-                        bottomMaxW = bCorr2.right - bCorr2.left;
+                        bottomMaxW = fit2.w;
                         effBottomW = fit2.w;
                     }
                     bottomX = centerInCorridor(effBottomW, bCorr2);
@@ -905,7 +995,9 @@ Item {
             const dh = dashboard.implicitHeight > 0 ? dashboard.implicitHeight : dashboard.height;
             return {
                 x: L.dashX,
-                y: dashboard.slideFromLeft ? L.dashY : 0,
+                y: (dashboard.slideEdge === "left" || dashboard.slideEdge === "right")
+                    ? L.dashY
+                    : (dashboard.slideEdge === "bottom" ? Math.max(0, root.height - dh) : 0),
                 w: dw,
                 h: dh
             };

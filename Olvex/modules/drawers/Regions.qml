@@ -45,14 +45,23 @@ Region {
 
     R {
         panel: root.panels.dashboard
-        x: root.bar.isTop
-            ? 0
-            : Math.floor((panel.x + (root.bar.position === "left" ? root.bar.implicitWidth : root.borderThickness) + gap) * root.s)
-        y: root.bar.isTop
-            ? Math.max(0, Math.floor((panel.y + root.panels.topMargin) * root.s))
-            : 0
+        readonly property string edge: root.panels.edgeLayout.dashboardEdge
+        x: {
+            if (edge === "left")
+                return 0;
+            if (edge === "right")
+                return Math.max(0, root.win.width - width);
+            return Math.floor((panel.x + (root.bar.position === "left" ? root.bar.implicitWidth : root.borderThickness) + gap) * root.s);
+        }
+        y: {
+            if (edge === "left" || edge === "right")
+                return Math.max(0, Math.floor((panel.y + root.panels.topMargin) * root.s));
+            if (edge === "bottom")
+                return Math.max(0, root.win.height - height);
+            return 0;
+        }
         customWidth: {
-            if (!root.bar.isTop)
+            if (edge === "top" || edge === "bottom")
                 return panel.width;
             if (root.panels.dashboard.visible) {
                 if (root.panels.dashboard.offsetScale < 1)
@@ -63,7 +72,7 @@ Region {
             return 0;
         }
         customHeight: {
-            if (root.bar.isTop)
+            if (edge === "left" || edge === "right")
                 return panel.height;
             if (root.panels.dashboard.visible) {
                 if (root.panels.dashboard.offsetScale < 1) {
@@ -109,7 +118,7 @@ Region {
         readonly property real exBot: panel.expansionExtraBottom ?? 0
         readonly property real exLeft: panel.expansionExtraLeft ?? 0
         readonly property real exRight: panel.expansionExtraRight ?? 0
-        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        x: (root.panels.edgeLayout.qsEdge === "left") ? 0 : Math.max(0, root.win.width - width)
         y: Math.max(0, Math.floor((panel.y - exTop + root.panels.topMargin) * root.s))
         customWidth: (1 - root.panels.qspanel.offsetScale) > 0
             ? ((panel.width + exLeft + exRight) * (1 - root.panels.qspanel.offsetScale) + root.borderThickness)
@@ -120,7 +129,7 @@ Region {
     R {
         // Separated Notification Center panel slides in from right (or left when bar is right)
         panel: root.panels.notificationcenter
-        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        x: (root.panels.edgeLayout.qsEdge === "left") ? 0 : Math.max(0, root.win.width - width)
         y: Math.max(0, Math.floor((panel.y + root.panels.topMargin) * root.s))
         customWidth: (1 - root.panels.notificationcenter.offsetScale) > 0
             ? (panel.width * (1 - root.panels.notificationcenter.offsetScale) + root.borderThickness)
@@ -159,7 +168,7 @@ Region {
         // Bottom panel-side corner hot zone (bottom-left when bar is right, bottom-right otherwise)
         width: Math.max(12 * root.s, root.scaledClampedThickness)
         height: Math.max(12 * root.s, root.scaledClampedThickness)
-        x: root.bar.isRight ? 0 : Math.max(0, root.win.width - width)
+        x: (root.panels.edgeLayout.qsEdge === "left") ? 0 : Math.max(0, root.win.width - width)
         y: Math.max(0, root.win.height - height - (root.bar.isBottom ? Math.ceil(root.bar.implicitHeight * root.s) : 0))
         intersection: Intersection.Subtract
     }
