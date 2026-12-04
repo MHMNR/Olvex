@@ -58,8 +58,13 @@ Item {
     readonly property int musicPillWidth: 48
     readonly property int musicPillHeight: 160
     readonly property bool isSeparateNotifPanel: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property bool showNotifAnchor: isSeparateNotifPanel && Notifs.notClosed.length > 0
+    property real animatedNotifAnchorProgress: showNotifAnchor ? 1.0 : 0.0
+    Behavior on animatedNotifAnchorProgress {
+        Anim { type: Anim.DefaultSpatial }
+    }
     readonly property real notifAnchorSize: Tokens.sizes.bar.innerWidth
-    readonly property real notifReserve: isSeparateNotifPanel ? (notifAnchorSize + Tokens.spacing.normal) : 0
+    readonly property real notifReserve: (notifAnchorSize + Tokens.spacing.normal) * animatedNotifAnchorProgress
     readonly property int musicArtSize: 40
     readonly property int musicButtonSize: 30
     readonly property int pillSideMargin: (root.musicPillWidth - root.musicArtSize) / 2
@@ -476,22 +481,23 @@ Item {
 
 
 
-    // Trailing: Notification Pill (+ Permanent Notification Anchor Circle in separate panelMode)
+    // Trailing: Notification Pill (+ Notification Anchor Circle when notifications exist in separate panelMode)
     NotificationPill {
         id: notifPill
         bar: root.bar
+        readonly property real anchorSpan: root.notifAnchorSize * root.animatedNotifAnchorProgress
         readonly property real leadingEnd: (root.isHorizontal ? (musicPill.x + musicPill.width) : (musicPill.y + musicPill.height)) + Tokens.spacing.normal
-        readonly property real availableSpan: Math.max(root.isSeparateNotifPanel ? root.notifAnchorSize : 0, (root.isHorizontal ? root.width : root.height) - musicPill.audioReservedSpace - leadingEnd)
-        readonly property real activeSpan: root.isSeparateNotifPanel
-            ? Math.max(root.notifAnchorSize, root.notifAnchorSize + (availableSpan - root.notifAnchorSize) * root.animatedNotifProgress)
+        readonly property real availableSpan: Math.max(anchorSpan, (root.isHorizontal ? root.width : root.height) - musicPill.audioReservedSpace - leadingEnd)
+        readonly property real activeSpan: root.animatedNotifAnchorProgress > 0.001
+            ? Math.max(anchorSpan, anchorSpan + (availableSpan - anchorSpan) * root.animatedNotifProgress)
             : (root.isNotificationPushed ? (availableSpan * root.animatedNotifProgress) : (notifPill.isDismissingLast ? notifPill.lastDismissHeight : 0))
 
         x: root.isHorizontal ? Math.max(0, (root.width - musicPill.audioReservedSpace) - width) : (parent.width - width) / 2
         y: root.isHorizontal ? (parent.height - height) / 2 : Math.max(0, (root.height - musicPill.audioReservedSpace) - height)
         width: root.isHorizontal ? activeSpan : root.musicPillWidth
         height: root.isHorizontal ? root.musicPillWidth : activeSpan
-        opacity: root.isSeparateNotifPanel ? 1 : ((root.isNotificationPushed || notifPill.isDismissingLast) ? 1 : 0)
-        visible: root.isSeparateNotifPanel || opacity > 0.01
+        opacity: (root.animatedNotifAnchorProgress > 0.001 || root.isNotificationPushed || notifPill.isDismissingLast) ? 1 : 0
+        visible: opacity > 0.01
         z: 3
     }
 

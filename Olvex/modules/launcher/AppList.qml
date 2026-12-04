@@ -821,242 +821,340 @@ Item {
         }
     }
 
-    // Container Transform Sort Control (Icon morphs into sorting list menu)
+        // Container Transform Sort Slider (Icon pill morphs smoothly into 3-option segmented slider)
         Item {
             id: sortControlHost
             anchors.right: parent.right
             anchors.top: parent.top
             width: sortContainer.width
             height: 38
-            z: sortContainer.expanded ? 99 : 1
+            z: (sortContainer.expanded || sortContainer.morphProgress > 0.01) ? 105 : 2
 
-            // Click-outside overlay to dismiss menu & block mouse focus/hover leaks
+            property Item tooltipTarget: null
+            property string tooltipText: ""
+            property bool tooltipReady: false
+
+            Timer {
+                id: sortTooltipDelayTimer
+                interval: sortSlidingTooltip.delay
+                onTriggered: sortControlHost.tooltipReady = true
+            }
+
+            Timer {
+                id: sortTooltipClearTimer
+                interval: 180
+                onTriggered: {
+                    sortControlHost.tooltipTarget = null;
+                    sortControlHost.tooltipText = "";
+                    sortControlHost.tooltipReady = false;
+                }
+            }
+
+            function setTooltip(item, text) {
+                if (item && text) {
+                    sortTooltipClearTimer.stop();
+                    sortControlHost.tooltipTarget = item;
+                    sortControlHost.tooltipText = text;
+                    if (!sortControlHost.tooltipReady && !sortTooltipDelayTimer.running)
+                        sortTooltipDelayTimer.start();
+                } else {
+                    sortTooltipDelayTimer.stop();
+                    sortTooltipClearTimer.restart();
+                }
+            }
+
+            function clearTooltipNow() {
+                sortTooltipDelayTimer.stop();
+                sortTooltipClearTimer.stop();
+                sortControlHost.tooltipTarget = null;
+                sortControlHost.tooltipText = "";
+                sortControlHost.tooltipReady = false;
+            }
+
+            // Click-outside overlay to dismiss slider & block focus/hover leaks
             MouseArea {
                 anchors.fill: parent
                 anchors.margins: -2000
                 visible: sortContainer.expanded
                 hoverEnabled: true
+                acceptedButtons: Qt.AllButtons
                 preventStealing: true
                 z: 0
+                onPressed: mouse => {
+                    mouse.accepted = true;
+                }
                 onClicked: sortContainer.expanded = false
             }
 
-            StyledRect {
+            Rectangle {
                 id: sortContainer
                 anchors.right: parent.right
                 anchors.top: parent.top
                 z: 1
                 clip: true
+                antialiasing: true
+                smooth: true
+
+                readonly property var sortOptions: [
+                    { mode: "recent", name: qsTr("Recently Opened"), tooltip: qsTr("Recently Opened · Most recent first"), icon: "history" },
+                    { mode: "az", name: qsTr("Alphabetical (A–Z)"), tooltip: qsTr("Alphabetical (A–Z) · Ascending order"), icon: "sort_by_alpha" },
+                    { mode: "za", name: qsTr("Alphabetical (Z–A)"), tooltip: qsTr("Alphabetical (Z–A) · Descending order"), icon: "swap_vert" }
+                ]
+                readonly property int activeIndex: root.sortMode === "az" ? 1 : (root.sortMode === "za" ? 2 : 0)
 
                 property bool expanded: false
+                property real morphProgress: 0.0
+                property real pressScale: 1.0
+                property int hoveredIdx: -1
 
-                width: expanded ? 208 : 38
-                height: expanded ? 124 : 38
-                radius: expanded ? 16 : 19
+                Timer {
+                    id: autoCollapseTimer
+                    interval: 260
+                    onTriggered: sortContainer.expanded = false
+                }
 
-                // Opaque Material 3 surface color when expanded, translucent tonal pill when collapsed
-                color: expanded ? Colours.palette.m3surfaceContainerHigh
-                                : (sortIconHover.hovered ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.72)
-                                                         : Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.45))
+                onExpandedChanged: {
+                    sortControlHost.clearTooltipNow();
+                    if (expanded) {
+                        if (searchInput.text.trim().length === 0)
+                            searchPill.searchExpanded = false;
+                        sortCloseMorphAnim.stop();
+                        sortOpenMorphAnim.restart();
+                    } else {
+                        autoCollapseTimer.stop();
+                        sortOpenMorphAnim.stop();
+                        sortCloseMorphAnim.restart();
+                        sortContainer.hoveredIdx = -1;
+                    }
+                }
+
+                NumberAnimation {
+                    id: sortOpenMorphAnim
+                    target: sortContainer
+                    property: "morphProgress"
+                    to: 1.0
+                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    easing: Tokens.anim.expressiveSubtleSpatial
+                }
+
+                NumberAnimation {
+                    id: sortCloseMorphAnim
+                    target: sortContainer
+                    property: "morphProgress"
+                    to: 0.0
+                    duration: Tokens.anim.durations.expressiveFastSpatial
+                    easing: Tokens.anim.emphasized
+                }
+
+                NumberAnimation {
+                    id: sortPressDownAnim
+                    target: sortContainer
+                    property: "pressScale"
+                    to: 0.86
+                    duration: 95
+                    easing.type: Easing.OutCubic
+                }
+
+                NumberAnimation {
+                    id: sortPressReleaseAnim
+                    target: sortContainer
+                    property: "pressScale"
+                    to: 1.0
+                    duration: 220
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.3
+                }
+
+                readonly property real p: Math.max(0.0, Math.min(1.0, morphProgress))
+                readonly property real colorP: Math.min(1.0, p / 0.28)
+                readonly property real thumbP: Math.min(1.0, p / 0.45)
+                readonly property real othersP: Math.max(0.0, Math.min(1.0, (p - 0.18) / 0.55))
+                readonly property color collapsedColor: collapsedTriggerMouse.containsMouse
+                    ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.72)
+                    : Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.45)
+                readonly property color expandedColor: Colours.palette.m3surfaceContainerHigh
+
+                width: Math.max(38, 38 + (120 - 38) * morphProgress)
+                height: 38
+                radius: 19
+                color: Qt.rgba(
+                    collapsedColor.r + (expandedColor.r - collapsedColor.r) * colorP,
+                    collapsedColor.g + (expandedColor.g - collapsedColor.g) * colorP,
+                    collapsedColor.b + (expandedColor.b - collapsedColor.b) * colorP,
+                    collapsedColor.a + (expandedColor.a - collapsedColor.a) * colorP
+                )
                 border.width: 0
+                border.color: "transparent"
+                transformOrigin: Item.Center
+                scale: expanded ? 1.0 : pressScale
 
-                Behavior on width { Anim { type: Anim.Emphasized } }
-                Behavior on height { Anim { type: Anim.Emphasized } }
-                Behavior on radius { Anim { type: Anim.Emphasized } }
-                Behavior on color { CAnim {} }
-                Behavior on border.color { CAnim {} }
-
-                // ── LAYER 1: Collapsed Icon State ──
-                Item {
-                    id: collapsedIcon
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    width: 38
-                    height: 38
-                    opacity: sortContainer.expanded ? 0 : 1
-                    scale: sortContainer.expanded ? 0.5 : 1
-                    visible: !sortContainer.expanded && opacity > 0.01
-
-                    Behavior on opacity { Anim { duration: Tokens.anim.durations.small } }
-                    Behavior on scale { Anim { duration: Tokens.anim.durations.small } }
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: root.sortMode === "az" ? "sort_by_alpha" : (root.sortMode === "za" ? "swap_vert" : "history")
-                        color: Colours.palette.m3primary
-                        iconPointSize: 16
+                // Absorb track-gap clicks so slider doesn't close accidentally
+                MouseArea {
+                    anchors.fill: parent
+                    z: 0
+                    enabled: sortContainer.expanded
+                    acceptedButtons: Qt.AllButtons
+                    onPressed: mouse => {
+                        mouse.accepted = true;
                     }
-
-                    HoverHandler {
-                        id: sortIconHover
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        onTapped: sortContainer.expanded = !sortContainer.expanded
+                    onClicked: mouse => {
+                        mouse.accepted = true;
                     }
                 }
 
-                // ── LAYER 2: Expanded Container Transform List Menu ──
-                // Plain Item wrapper isolates sliding sortHoverHighlight from ColumnLayout (prevents re-layout glitch)
-                Item {
-                    id: expandedMenuArea
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 6
-                    width: 196
-                    height: 112
-                    opacity: sortContainer.expanded ? 1 : 0
-                    scale: sortContainer.expanded ? 1 : 0.85
-                    visible: opacity > 0.01
+                // Sliding hover indicator pill
+                Rectangle {
+                    id: sliderHoverPill
+                    z: 0
+                    y: 3
+                    width: 36
+                    height: 32
+                    radius: 16
+                    color: Colours.palette.m3onSurface
+                    border.width: 0
+                    border.color: "transparent"
+                    opacity: (sortContainer.hoveredIdx >= 0 && sortContainer.hoveredIdx !== sortContainer.activeIndex && sortContainer.expanded && sortContainer.morphProgress > 0.7) ? 0.08 : 0
+                    x: 3 + Math.max(0, sortContainer.hoveredIdx) * 39
 
-                    property Item hoveredItem: null
-
-                    Timer {
-                        id: clearHoverTimer
-                        interval: 75
-                        onTriggered: expandedMenuArea.hoveredItem = null
+                    Behavior on x {
+                        enabled: sortContainer.hoveredIdx >= 0 && sortContainer.expanded
+                        SpringAnimation {
+                            spring: 7.5
+                            damping: 0.78
+                            mass: 1.0
+                            epsilon: 0.005
+                        }
                     }
+                    Behavior on opacity {
+                        NumberAnimation { duration: 120 }
+                    }
+                }
 
-                    Behavior on opacity { Anim { duration: sortContainer.expanded ? Tokens.anim.durations.normal : 100 } }
-                    Behavior on scale { Anim { type: Anim.Emphasized } }
+                // Active M3 primary thumb — physically morphs from collapsed button to active slider slot
+                Rectangle {
+                    id: activeThumb
+                    z: 1
+                    property real slotX: 3 + sortContainer.activeIndex * 39
 
-                    // Sliding hover highlight marker — exact Panels.qml context menu hover pill
-                    StyledRect {
-                        id: sortHoverHighlight
-
-                        readonly property Item target: expandedMenuArea.hoveredItem
-
-                        z: 0
-                        visible: target !== null && sortContainer.expanded
-                        opacity: visible ? 0.08 : 0
-                        color: Colours.palette.m3onSurface
-                        border.width: 0
-                        radius: Tokens.rounding.small
-
-                        x: target ? target.mapToItem(expandedMenuArea, 0, 0).x : x
-                        y: target ? target.mapToItem(expandedMenuArea, 0, 0).y : y
-                        width: target ? target.width : width
-                        height: target ? target.height : height
-
-                        Behavior on x {
-                            enabled: sortHoverHighlight.opacity > 0
-                            SpringAnimation {
-                                spring: 7.0
-                                damping: 0.8
-                                mass: 1.0
-                                epsilon: 0.005
-                            }
-                        }
-                        Behavior on y {
-                            enabled: sortHoverHighlight.opacity > 0
-                            SpringAnimation {
-                                spring: 7.0
-                                damping: 0.8
-                                mass: 1.0
-                                epsilon: 0.005
-                            }
-                        }
-                        Behavior on width {
-                            enabled: sortHoverHighlight.opacity > 0
-                            SpringAnimation {
-                                spring: 7.0
-                                damping: 0.8
-                                mass: 1.0
-                                epsilon: 0.005
-                            }
-                        }
-                        Behavior on height {
-                            enabled: sortHoverHighlight.opacity > 0
-                            SpringAnimation {
-                                spring: 7.0
-                                damping: 0.8
-                                mass: 1.0
-                                epsilon: 0.005
-                            }
-                        }
-                        Behavior on opacity {
-                            NumberAnimation { duration: 150 }
+                    Behavior on slotX {
+                        enabled: sortContainer.expanded && sortContainer.morphProgress > 0.5
+                        SpringAnimation {
+                            spring: 7.5
+                            damping: 0.78
+                            mass: 1.0
+                            epsilon: 0.005
                         }
                     }
 
-                    ColumnLayout {
-                        id: expandedList
-                        anchors.fill: parent
-                        spacing: 2
-                        z: 1
+                    x: slotX * sortContainer.morphProgress
+                    y: 3 * sortContainer.p
+                    width: 38 + (36 - 38) * sortContainer.p
+                    height: 38 + (32 - 38) * sortContainer.p
+                    radius: 19 + (16 - 19) * sortContainer.p
+                    color: Colours.palette.m3primary
+                    opacity: sortContainer.thumbP
+                    border.width: 0
+                    border.color: "transparent"
+                }
 
-                        Repeater {
-                            id: sortRepeater
-                            model: [
-                                { mode: "recent", label: qsTr("Recently Opened"), icon: "history" },
-                                { mode: "az", label: qsTr("A  -  Z"), icon: "sort_by_alpha" },
-                                { mode: "za", label: qsTr("Z  -  A"), icon: "swap_vert" }
-                            ]
+                // Shared-element 3 icon segments — active icon itself morphs into/from collapsed button (no crossfade)
+                Repeater {
+                    model: sortContainer.sortOptions
 
-                            delegate: Item {
-                                id: itemRect
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                z: 1
+                    delegate: Item {
+                        id: segItem
+                        required property var modelData
+                        required property int index
 
-                                readonly property bool isActive: root.sortMode === modelData.mode
+                        readonly property bool isActive: sortContainer.activeIndex === index
+                        readonly property color activeStartColor: Colours.palette.m3primary
+                        readonly property color activeEndColor: Colours.palette.m3onPrimary
 
-                                // Active selection background pill (m3primary)
-                                StyledRect {
-                                    anchors.fill: parent
-                                    radius: Tokens.rounding.small
-                                    color: itemRect.isActive ? Colours.palette.m3primary : "transparent"
-                                    z: 0
-                                    Behavior on color { CAnim {} }
+                        z: isActive ? 3 : 2
+                        width: 36
+                        height: 32
+                        y: 3
+                        x: 1 + ((3 + index * 39) - 1) * sortContainer.morphProgress
+                        opacity: isActive ? 1.0 : sortContainer.othersP
+                        scale: isActive ? 1.0 : (0.55 + 0.45 * sortContainer.othersP)
+                        visible: isActive || opacity > 0.01
+
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            text: segItem.modelData.icon
+                            iconPointSize: 16
+                            color: segItem.isActive
+                                ? Qt.rgba(
+                                    segItem.activeStartColor.r + (segItem.activeEndColor.r - segItem.activeStartColor.r) * sortContainer.thumbP,
+                                    segItem.activeStartColor.g + (segItem.activeEndColor.g - segItem.activeStartColor.g) * sortContainer.thumbP,
+                                    segItem.activeStartColor.b + (segItem.activeEndColor.b - segItem.activeStartColor.b) * sortContainer.thumbP,
+                                    segItem.activeStartColor.a + (segItem.activeEndColor.a - segItem.activeStartColor.a) * sortContainer.thumbP
+                                )
+                                : (segMouse.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
+                        }
+
+                        MouseArea {
+                            id: segMouse
+                            anchors.fill: parent
+                            enabled: sortContainer.expanded
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: Qt.PointingHandCursor
+                            onContainsMouseChanged: {
+                                if (containsMouse && sortContainer.expanded) {
+                                    sortContainer.hoveredIdx = segItem.index;
+                                    sortControlHost.setTooltip(segItem, segItem.modelData.tooltip);
+                                } else if (sortContainer.hoveredIdx === segItem.index) {
+                                    sortContainer.hoveredIdx = -1;
+                                    sortControlHost.setTooltip(null, "");
                                 }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 8
-                                    z: 2
-
-                                    MaterialIcon {
-                                        text: itemRect.modelData.icon
-                                        color: itemRect.isActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
-                                        iconPointSize: 14
-                                    }
-
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        text: itemRect.modelData.label
-                                        color: itemRect.isActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                                        textPointSize: Tokens.font.size.smaller
-                                        font.weight: itemRect.isActive ? Font.Bold : Font.Normal
-                                    }
-                                }
-
-                                HoverHandler {
-                                    id: itemHover
-                                    cursorShape: Qt.PointingHandCursor
-                                    onHoveredChanged: {
-                                        if (hovered) {
-                                            clearHoverTimer.stop();
-                                            expandedMenuArea.hoveredItem = itemRect;
-                                        } else {
-                                            clearHoverTimer.restart();
-                                        }
-                                    }
-                                }
-
-                                TapHandler {
-                                    onTapped: {
-                                        root.sortMode = itemRect.modelData.mode;
-                                        sortContainer.expanded = false;
-                                    }
-                                }
+                            }
+                            onClicked: {
+                                root.sortMode = segItem.modelData.mode;
+                                autoCollapseTimer.restart();
                             }
                         }
                     }
                 }
+
+                // Collapsed button interaction trigger
+                MouseArea {
+                    id: collapsedTriggerMouse
+                    anchors.fill: parent
+                    z: 10
+                    enabled: !sortContainer.expanded
+                    hoverEnabled: true
+                    preventStealing: true
+                    cursorShape: Qt.PointingHandCursor
+                    onContainsMouseChanged: {
+                        if (containsMouse && !sortContainer.expanded) {
+                            sortControlHost.setTooltip(
+                                sortContainer,
+                                qsTr("Sort · %1").arg(sortContainer.sortOptions[sortContainer.activeIndex].name)
+                            );
+                        } else if (!sortContainer.expanded) {
+                            sortControlHost.setTooltip(null, "");
+                        }
+                    }
+                    onPressedChanged: {
+                        if (pressed) {
+                            sortPressReleaseAnim.stop();
+                            sortPressDownAnim.restart();
+                        } else {
+                            sortPressDownAnim.stop();
+                            sortPressReleaseAnim.restart();
+                        }
+                    }
+                    onClicked: sortContainer.expanded = true
+                }
+            }
+
+            Tooltip {
+                id: sortSlidingTooltip
+                target: sortControlHost.tooltipTarget || sortControlHost
+                side: Tooltip.Top
+                text: sortControlHost.tooltipText
+                tooltipVisible: sortControlHost.tooltipReady && sortControlHost.tooltipTarget !== null && sortControlHost.tooltipText !== ""
             }
         }
     }

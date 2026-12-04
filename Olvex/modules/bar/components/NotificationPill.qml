@@ -17,8 +17,9 @@ Item {
     readonly property bool isHorizontal: Boolean(bar && bar.isHorizontal)
     readonly property real mainSpan: isHorizontal ? root.width : root.height
     readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
-    // Active notif area before the permanent trailing 48x48 bell circle in separate mode
-    readonly property real contentSpan: isSeparateMode ? Math.max(0, root.mainSpan - root.anchorSize - Tokens.spacing.normal) : root.mainSpan
+    readonly property bool showSeparateAnchor: isSeparateMode && Notifs.notClosed.length > 0
+    // Active notif area before the trailing bell circle in separate mode
+    readonly property real contentSpan: showSeparateAnchor ? Math.max(0, root.mainSpan - root.anchorSize - Tokens.spacing.normal) : root.mainSpan
     clip: false
 
     readonly property bool hasNotif: Notifs.hasBarNotif
@@ -839,10 +840,11 @@ Item {
             }
         }
 
-        // ── Permanent Trailing Notification Circle (acts as +N overflow target too) ──
+        // ── Trailing Notification Circle (auto-hidden when 0 notifications; acts as +N overflow target too) ──
         StyledRect {
             id: overflowBadge
             z: 2
+            readonly property bool badgeActive: root.showSeparateAnchor || root.hasOverflow
             readonly property real badgeSize: root.isSeparateMode ? root.anchorSize : root.pillWidth
             x: root.isHorizontal ? Math.max(0, root.width - width) : (parent.width - width) / 2
             y: root.isHorizontal ? (parent.height - height) / 2 : Math.max(0, root.height - height)
@@ -853,10 +855,17 @@ Item {
             border.width: 0
             border.color: "transparent"
 
-            visible: root.isSeparateMode || (root.hasOverflow && opacity > 0.01)
-            opacity: (root.isSeparateMode || root.hasOverflow) ? 1.0 : 0.0
+            visible: badgeActive || opacity > 0.01
+            opacity: badgeActive ? 1.0 : 0.0
             transformOrigin: Item.Center
-            scale: (root.isSeparateMode || root.hasOverflow) ? (badgePressScale * badgePulseScale) : 0.6
+            property real badgeAppearScale: badgeActive ? 1.0 : 0.6
+            Behavior on badgeAppearScale {
+                Anim { type: Anim.FastSpatial }
+            }
+            Behavior on opacity {
+                Anim { type: Anim.FastEffects }
+            }
+            scale: badgeAppearScale * badgePressScale * badgePulseScale
 
             property real badgePressScale: 1.0
             property real badgePulseScale: 1.0
@@ -1032,6 +1041,7 @@ Item {
             MouseArea {
                 id: badgeMouseArea
                 anchors.fill: parent
+                enabled: overflowBadge.badgeActive
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
