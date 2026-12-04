@@ -63,7 +63,12 @@ Item {
                         return idx >= 0 ? idx : 0;
                     }
                     onSelected: i => {
-                        GlobalConfig.bar.position = posOptions[i].val;
+                        const newPos = posOptions[i].val;
+                        GlobalConfig.bar.position = newPos;
+                        if (GlobalConfig.bar.secondaryPanel && GlobalConfig.bar.secondaryPanel.position === newPos) {
+                            const opp = { left: "right", right: "left", top: "bottom", bottom: "top" };
+                            GlobalConfig.bar.secondaryPanel.position = opp[newPos] || "bottom";
+                        }
                         GlobalConfig.save();
                     }
                 }

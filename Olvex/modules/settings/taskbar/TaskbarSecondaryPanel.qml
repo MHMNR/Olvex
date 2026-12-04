@@ -79,6 +79,37 @@ Item {
 
             SettingRow {
                 Layout.fillWidth: true
+                title: qsTr("Position")
+                description: qsTr("Screen edge where the secondary panel is docked")
+                enabled: (Config.bar.secondaryPanel.enabled !== undefined) ? Config.bar.secondaryPanel.enabled : true
+
+                OptionPicker {
+                    enabled: (Config.bar.secondaryPanel.enabled !== undefined) ? Config.bar.secondaryPanel.enabled : true
+                    readonly property string barPos: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
+                    readonly property var allPosOptions: [
+                        { label: qsTr("Left"), val: "left" },
+                        { label: qsTr("Right"), val: "right" },
+                        { label: qsTr("Top"), val: "top" },
+                        { label: qsTr("Bottom"), val: "bottom" }
+                    ]
+                    model: allPosOptions.filter(o => o.val !== barPos)
+                    currentIndex: {
+                        const rawPos = (Config.bar.secondaryPanel && Config.bar.secondaryPanel.position) ? String(Config.bar.secondaryPanel.position) : "";
+                        const effPos = (rawPos && rawPos !== barPos) ? rawPos : (barPos === "bottom" ? "top" : "bottom");
+                        const idx = model.findIndex(o => o.val === effPos);
+                        return idx >= 0 ? idx : 0;
+                    }
+                    onSelected: i => {
+                        if (i >= 0 && i < model.length) {
+                            GlobalConfig.bar.secondaryPanel.position = model[i].val;
+                            GlobalConfig.save();
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                Layout.fillWidth: true
                 title: qsTr("Visibility Mode")
                 description: qsTr("Choose auto-hide or persistent state for the secondary panel")
                 enabled: (Config.bar.secondaryPanel.enabled !== undefined) ? Config.bar.secondaryPanel.enabled : true

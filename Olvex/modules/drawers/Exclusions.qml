@@ -15,6 +15,14 @@ Scope {
     readonly property real uiScale: UiScale.forScreen(root.screen)
 
     readonly property int borderThicknessSetting: GlobalConfig.border ? GlobalConfig.border.thickness : 0
+    readonly property string secondaryPos: {
+        const sec = GlobalConfig.bar ? GlobalConfig.bar.secondaryPanel : null;
+        const barPos = (GlobalConfig.bar && GlobalConfig.bar.position) ? String(GlobalConfig.bar.position) : "left";
+        const rawPos = (sec && sec.position) ? String(sec.position) : "";
+        if ((rawPos === "top" || rawPos === "bottom" || rawPos === "left" || rawPos === "right") && rawPos !== barPos)
+            return rawPos;
+        return root.bar.isBottom ? "top" : "bottom";
+    }
     readonly property int secondaryPanelExclusion: {
         const sec = GlobalConfig.bar ? GlobalConfig.bar.secondaryPanel : null;
         const enabled = sec ? sec.enabled : true;
@@ -27,7 +35,12 @@ Scope {
         anchors.left: true
         anchors.top: true
         anchors.bottom: true
-        exclusiveZone: SetupFactory.active ? 0 : Math.round((root.bar.position === "left" ? root.bar.exclusiveZone : root.borderThicknessSetting) * root.uiScale)
+        exclusiveZone: {
+            if (SetupFactory.active)
+                return 0;
+            const z = root.bar.position === "left" ? root.bar.exclusiveZone : (root.secondaryPos === "left" ? root.secondaryPanelExclusion : root.borderThicknessSetting);
+            return Math.round(z * root.uiScale);
+        }
         implicitWidth: Math.max(1, exclusiveZone)
         visible: true
     }
@@ -40,7 +53,7 @@ Scope {
         exclusiveZone: {
             if (SetupFactory.active)
                 return 0;
-            const z = root.bar.isTop ? root.bar.exclusiveZone : (root.bar.isBottom ? root.secondaryPanelExclusion : root.borderThicknessSetting);
+            const z = root.bar.isTop ? root.bar.exclusiveZone : (root.secondaryPos === "top" ? root.secondaryPanelExclusion : root.borderThicknessSetting);
             return Math.round(z * root.uiScale);
         }
         implicitHeight: Math.max(1, exclusiveZone)
@@ -52,7 +65,12 @@ Scope {
         anchors.right: true
         anchors.top: true
         anchors.bottom: true
-        exclusiveZone: SetupFactory.active ? 0 : Math.round((root.bar.isRight ? root.bar.exclusiveZone : root.borderThicknessSetting) * root.uiScale)
+        exclusiveZone: {
+            if (SetupFactory.active)
+                return 0;
+            const z = root.bar.isRight ? root.bar.exclusiveZone : (root.secondaryPos === "right" ? root.secondaryPanelExclusion : root.borderThicknessSetting);
+            return Math.round(z * root.uiScale);
+        }
         implicitWidth: Math.max(1, exclusiveZone)
         visible: true
     }
@@ -65,7 +83,7 @@ Scope {
         exclusiveZone: {
             if (SetupFactory.active)
                 return 0;
-            const z = root.bar.isBottom ? root.bar.exclusiveZone : root.secondaryPanelExclusion;
+            const z = root.bar.isBottom ? root.bar.exclusiveZone : (root.secondaryPos === "bottom" ? root.secondaryPanelExclusion : root.borderThicknessSetting);
             return Math.round(z * root.uiScale);
         }
         implicitHeight: Math.max(1, exclusiveZone)

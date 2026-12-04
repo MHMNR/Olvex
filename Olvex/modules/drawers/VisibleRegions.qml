@@ -17,7 +17,16 @@ Region {
     readonly property int blobPad: Math.ceil(((win.safeBorder ? win.safeBorder.smoothing : 32) * 2 + 40) * s)
     readonly property int panelPad: blobPad + Math.ceil(48 * s)
     readonly property int cornerCap: win.borderRounding > 0 ? Math.ceil((win.borderRounding + 8) * s) + blobPad : 0
-    readonly property bool bottomStripActive: (bar.isBottom ? win.topBorderHeight : win.bottomBorderHeight) > 0.5 || (panels.secondaryPanel.visible && panels.secondaryPanel.opacity > 0.001)
+    readonly property string secEdge: panels.edgeLayout.secondaryEdge
+    readonly property bool secVert: secEdge === "left" || secEdge === "right"
+    readonly property real secBorderThickness: {
+        if (secEdge === "top") return win.topBorderHeight;
+        if (secEdge === "bottom") return win.bottomBorderHeight;
+        if (secEdge === "left") return win.leftBorderWidth;
+        if (secEdge === "right") return win.rightBorderWidth;
+        return 0;
+    }
+    readonly property bool secStripActive: (secEdge !== "") && (secBorderThickness > 0.5 || (panels.secondaryPanel.visible && panels.secondaryPanel.opacity > 0.001))
 
     x: 0
     y: 0
@@ -49,21 +58,27 @@ Region {
 
     // Opposite-edge bottom/left concave screen corner cap
     Region {
-        width: !root.bottomStripActive ? root.cornerCap : 0
+        width: !root.secStripActive ? root.cornerCap : 0
         height: width
         x: (root.bar.isRight || root.bar.isTop || root.bar.isBottom) ? 0 : Math.max(0, root.win.width - width)
         y: root.bar.isBottom ? 0 : Math.max(0, root.win.height - height)
         intersection: Intersection.Combine
     }
 
-    // Secondary panel strip (flips to top when bar is bottom)
+    // Secondary panel strip (supports all 4 edges: top, bottom, left, right)
     Region {
-        x: 0
-        width: root.bottomStripActive ? root.win.width : 0
-        height: root.bottomStripActive
-            ? Math.min(root.win.height, Math.ceil((Math.max(root.bar.isBottom ? root.win.topBorderHeight : root.win.bottomBorderHeight, 96) + root.win.borderRounding) * root.s) + root.blobPad)
-            : 0
-        y: root.bar.isBottom ? 0 : Math.max(0, root.win.height - height)
+        x: root.secEdge === "right" ? Math.max(0, root.win.width - width) : 0
+        y: root.secEdge === "bottom" ? Math.max(0, root.win.height - height) : 0
+        width: !root.secStripActive
+            ? 0
+            : (root.secVert
+                ? Math.min(root.win.width, Math.ceil((Math.max(root.secBorderThickness, 96) + root.win.borderRounding) * root.s) + root.blobPad)
+                : root.win.width)
+        height: !root.secStripActive
+            ? 0
+            : (root.secVert
+                ? root.win.height
+                : Math.min(root.win.height, Math.ceil((Math.max(root.secBorderThickness, 96) + root.win.borderRounding) * root.s) + root.blobPad))
         intersection: Intersection.Combine
     }
 

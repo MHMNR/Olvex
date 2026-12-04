@@ -72,7 +72,7 @@ StyledWindow {
     property real topBorderHeight: {
         if (hasFullscreen)
             return 0;
-        if (bar.isBottom && panels.secondaryPanelVisible)
+        if (panels.secondaryIsTop && panels.secondaryPanelVisible)
             return 80;
         return root.borderThickness;
     }
@@ -87,12 +87,40 @@ StyledWindow {
         if (hasFullscreen)
             return 0;
         // Expand blob border to 80px whenever panel is visible at bottom edge
-        if (!bar.isBottom && panels.secondaryPanelVisible)
+        if (panels.secondaryIsBottom && panels.secondaryPanelVisible)
             return 80;
         return root.borderThickness;
     }
 
     Behavior on bottomBorderHeight {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
+    property real leftBorderWidth: {
+        if (hasFullscreen)
+            return 0;
+        if (panels.secondaryIsLeft && panels.secondaryPanelVisible)
+            return 80;
+        return root.borderThickness;
+    }
+
+    Behavior on leftBorderWidth {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
+    property real rightBorderWidth: {
+        if (hasFullscreen)
+            return 0;
+        if (panels.secondaryIsRight && panels.secondaryPanelVisible)
+            return 80;
+        return root.borderThickness;
+    }
+
+    Behavior on rightBorderWidth {
         Anim {
             type: Anim.DefaultSpatial
         }
@@ -357,8 +385,8 @@ StyledWindow {
                 anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
                 group: blobGroup
                 radius: root.borderRounding
-                borderLeft: (bar.position === "left" ? bar.implicitWidth : root.borderThickness) - anchors.margins
-                borderRight: (bar.isRight ? bar.implicitWidth : root.borderThickness) - anchors.margins
+                borderLeft: (bar.position === "left" ? bar.implicitWidth : root.leftBorderWidth) - anchors.margins
+                borderRight: (bar.isRight ? bar.implicitWidth : root.rightBorderWidth) - anchors.margins
                 borderTop: (bar.isTop ? bar.implicitHeight : root.topBorderHeight) - anchors.margins
                 borderBottom: (bar.isBottom ? bar.implicitHeight : root.bottomBorderHeight) - anchors.margins
             }

@@ -108,6 +108,7 @@ const char* defaultShellJson() {
         "secondaryPanel": {
             "dockBackground": true,
             "enabled": true,
+            "position": "bottom",
             "visibilityMode": "smarthide"
         },
         "showOnHover": false,

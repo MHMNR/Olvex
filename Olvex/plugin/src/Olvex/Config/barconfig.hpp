@@ -146,6 +146,7 @@ class BarSecondaryPanel : public ConfigObject {
     CONFIG_PROPERTY(bool, enabled, true)
     CONFIG_PROPERTY(QString, visibilityMode, u"smarthide"_s)
     CONFIG_PROPERTY(bool, dockBackground, true)
+    CONFIG_PROPERTY(QString, position, u"bottom"_s)
 
 public:
     explicit BarSecondaryPanel(QObject* parent = nullptr)

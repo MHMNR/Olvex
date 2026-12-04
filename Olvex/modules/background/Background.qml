@@ -76,6 +76,13 @@ Variants {
             const barWidth = Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.smaller, rawBorder) * 2 + rawGap;
             return Math.round((isPersistent ? barWidth : rawBorder) * win.uiScale);
         }
+        readonly property string secondaryPos: {
+            const sec = win.contentItem.Config.bar ? win.contentItem.Config.bar.secondaryPanel : null;
+            const rawPos = (sec && sec.position) ? String(sec.position) : "";
+            if ((rawPos === "top" || rawPos === "bottom" || rawPos === "left" || rawPos === "right") && rawPos !== barPosition)
+                return rawPos;
+            return barPosition === "bottom" ? "top" : "bottom";
+        }
         readonly property int bottomPanelExclusion: {
             const sec = win.contentItem.Config.bar ? win.contentItem.Config.bar.secondaryPanel : null;
             const enabled = sec ? sec.enabled : true;
@@ -86,10 +93,10 @@ Variants {
             return Math.round(rawBorder * win.uiScale);
         }
 
-        readonly property int exclLeft: barPosition === "left" ? barExclusion : borderThickness
-        readonly property int exclRight: barPosition === "right" ? barExclusion : borderThickness
-        readonly property int exclTop: barPosition === "top" ? barExclusion : (barPosition === "bottom" ? bottomPanelExclusion : borderThickness)
-        readonly property int exclBottom: barPosition === "bottom" ? barExclusion : bottomPanelExclusion
+        readonly property int exclLeft: barPosition === "left" ? barExclusion : (secondaryPos === "left" ? bottomPanelExclusion : borderThickness)
+        readonly property int exclRight: barPosition === "right" ? barExclusion : (secondaryPos === "right" ? bottomPanelExclusion : borderThickness)
+        readonly property int exclTop: barPosition === "top" ? barExclusion : (secondaryPos === "top" ? bottomPanelExclusion : borderThickness)
+        readonly property int exclBottom: barPosition === "bottom" ? barExclusion : (secondaryPos === "bottom" ? bottomPanelExclusion : borderThickness)
 
         // Padding around clock including exclusion zones + comfortable margin (scaled)
         readonly property int safePadLeft: exclLeft + Math.round(24 * win.uiScale)

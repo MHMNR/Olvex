@@ -139,7 +139,21 @@ Region {
 
     R {
         panel: root.panels.secondaryPanel
-        y: root.bar.isBottom ? 0 : (root.win.height - height)
+        x: {
+            if (root.panels.secondaryIsLeft)
+                return 0;
+            if (root.panels.secondaryIsRight)
+                return Math.max(0, root.win.width - width);
+            return Math.floor((panel.x + (root.bar.position === "left" ? root.bar.implicitWidth : root.borderThickness) + gap) * root.s);
+        }
+        y: {
+            if (root.panels.secondaryIsTop)
+                return 0;
+            if (root.panels.secondaryIsBottom)
+                return Math.max(0, root.win.height - height);
+            return Math.floor((panel.y + (root.bar.isTop ? root.bar.implicitHeight : root.borderThickness) + gap) * root.s);
+        }
+        customWidth: root.panels.secondaryPanelVisible ? panel.width : 0
         customHeight: root.panels.secondaryPanelVisible ? panel.height : 0
     }
 

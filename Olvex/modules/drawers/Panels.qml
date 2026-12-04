@@ -102,12 +102,12 @@ Item {
         }
     }
 
-    // Expand top/bottom margin to 80px for secondaryPanel; reserve bar thickness on active edge.
+    // Expand active edge margin to 80px for secondaryPanel; reserve bar thickness on active edge.
     property real topMargin: {
         const gap = safeBorder.floating ? safeBorder.gap : 0;
         if (bar.isTop)
             return bar.implicitHeight + gap;
-        if (bar.isBottom && secondaryPanelVisible)
+        if (secondaryIsTop && secondaryPanelVisible)
             return 80 + gap;
         return borderThickness + gap;
     }
@@ -116,7 +116,25 @@ Item {
         const gap = safeBorder.floating ? safeBorder.gap : 0;
         if (bar.isBottom)
             return bar.implicitHeight + gap;
-        if (secondaryPanelVisible)
+        if (secondaryIsBottom && secondaryPanelVisible)
+            return 80 + gap;
+        return borderThickness + gap;
+    }
+
+    property real leftMargin: {
+        const gap = safeBorder.floating ? safeBorder.gap : 0;
+        if (bar.position === "left")
+            return bar.implicitWidth + gap;
+        if (secondaryIsLeft && secondaryPanelVisible)
+            return 80 + gap;
+        return borderThickness + gap;
+    }
+
+    property real rightMargin: {
+        const gap = safeBorder.floating ? safeBorder.gap : 0;
+        if (bar.isRight)
+            return bar.implicitWidth + gap;
+        if (secondaryIsRight && secondaryPanelVisible)
             return 80 + gap;
         return borderThickness + gap;
     }
@@ -138,6 +156,11 @@ Item {
             return rawPos;
         return bar.isBottom ? "top" : "bottom";
     }
+    readonly property bool secondaryIsTop: secondaryBarEdge === "top"
+    readonly property bool secondaryIsBottom: secondaryBarEdge === "bottom"
+    readonly property bool secondaryIsLeft: secondaryBarEdge === "left"
+    readonly property bool secondaryIsRight: secondaryBarEdge === "right"
+    readonly property bool secondaryIsVertical: secondaryIsLeft || secondaryIsRight
     readonly property var edgeLayout: {
         const occupied = secondaryBarEdge !== "" ? [primaryBarEdge, secondaryBarEdge] : [primaryBarEdge];
         let qsEdge = "right";
@@ -242,8 +265,13 @@ Item {
             const srcPos = sourceItem.mapToItem(root, 0, 0);
             const tipW = Math.max(48, tipTitle.length * 7.5 + Tokens.padding.normal * 2);
             const tipH = 28;
-            contextMenuMorphStartX = Math.round(srcPos.x + (sourceItem.width - tipW) / 2);
-            contextMenuMorphStartY = Math.round(srcPos.y - tipH - 8);
+            if (root.secondaryIsVertical) {
+                contextMenuMorphStartX = Math.round(root.secondaryIsLeft ? (srcPos.x + sourceItem.width + 8) : (srcPos.x - tipW - 8));
+                contextMenuMorphStartY = Math.round(srcPos.y + (sourceItem.height - tipH) / 2);
+            } else {
+                contextMenuMorphStartX = Math.round(srcPos.x + (sourceItem.width - tipW) / 2);
+                contextMenuMorphStartY = Math.round(root.secondaryIsTop ? (srcPos.y + sourceItem.height + 8) : (srcPos.y - tipH - 8));
+            }
             contextMenuMorphStartW = tipW;
             contextMenuMorphStartH = tipH;
             contextMenuMorphStartR = Tokens.rounding.small;
@@ -264,25 +292,32 @@ Item {
             }
         }
 
-        // Position menu centered horizontally on the icon, above the panel
-        const pos = sourceItem.mapToItem(secondaryPanel, 0, 0);
+        // Position menu relative to sourceItem in root coordinates
+        const pos = sourceItem.mapToItem(root, 0, 0);
         const menuW = root.contextMenuWidth;
-        let mx = pos.x + sourceItem.width / 2 - menuW / 2;
-
-        // Horizontal bounds checking
-        const panelWidth = secondaryPanel.width;
         const minMargin = 8;
-        if (mx < minMargin) {
-            mx = minMargin;
-        } else if (mx + menuW > panelWidth - minMargin) {
-            mx = panelWidth - menuW - minMargin;
+        let mx = pos.x + sourceItem.width / 2 - menuW / 2;
+        let my = pos.y + sourceItem.height / 2 - 80;
+
+        if (root.secondaryIsVertical) {
+            mx = root.secondaryIsLeft
+                ? (secondaryPanel.x + secondaryPanel.width + 8)
+                : (secondaryPanel.x - menuW - 8);
+            const rootH = root.height > 0 ? root.height : 1080;
+            my = Math.max(minMargin, Math.min(pos.y + sourceItem.height / 2 - 40, rootH - minMargin));
+        } else {
+            const rootW = root.width > 0 ? root.width : 1920;
+            if (mx < minMargin)
+                mx = minMargin;
+            else if (mx + menuW > rootW - minMargin)
+                mx = rootW - menuW - minMargin;
         }
 
-        // Y will be calculated dynamically in menuContainer based on its height
+        // Y for horizontal edges is computed dynamically in menuContainer based on height
         contextMenuWindows = windows;
         contextMenuAppId = appId;
         contextMenuX = mx;
-        contextMenuY = 0;  // Not used, will calculate in binding
+        contextMenuY = my;
         contextMenuVisible = true;
     }
 
@@ -499,21 +534,31 @@ Item {
     function checkOverlap() {
         const mon = Hypr.monitorFor(root.screen);
         const ws = mon?.activeWorkspace;
+        const monX = mon?.lastIpcObject?.x ?? 0;
         const monY = mon?.lastIpcObject?.y ?? 0;
+        const screenW = root.screen.width;
         const screenH = root.screen.height;
-        const panelTop = monY + screenH - Math.round(80 * UiScale.forScreen(root.screen));
+        const thickness = Math.round(80 * UiScale.forScreen(root.screen));
+        const edge = root.edgeLayout.secondaryEdge;
         const windows = ws?.toplevels?.values ?? [];
         for (let i = 0; i < windows.length; i++) {
             const ipc = windows[i].lastIpcObject;
             if (!ipc)
                 continue;
+            const winX = ipc.at?.[0] ?? 0;
             const winY = ipc.at?.[1] ?? 0;
+            const winW = ipc.size?.[0] ?? 0;
             const winH = ipc.size?.[1] ?? 0;
-
-            // Only consider windows on this monitor that overlap the bottom 80px
-            if (winH > 0 && (winY + winH) > panelTop) {
+            if (winW <= 0 || winH <= 0)
+                continue;
+            if (edge === "top" && winY < (monY + thickness))
                 return true;
-            }
+            if (edge === "left" && winX < (monX + thickness))
+                return true;
+            if (edge === "right" && (winX + winW) > (monX + screenW - thickness))
+                return true;
+            if (edge === "bottom" && (winY + winH) > (monY + screenH - thickness))
+                return true;
         }
         return false;
     }
@@ -647,11 +692,23 @@ Item {
         }
     }
 
+    Behavior on leftMargin {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
+    Behavior on rightMargin {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
     anchors.fill: parent
     anchors.topMargin: topMargin
     anchors.bottomMargin: bottomMargin
-    anchors.leftMargin: (bar.position === "left" ? bar.implicitWidth : borderThickness) + (safeBorder.floating ? safeBorder.gap : 0)
-    anchors.rightMargin: (bar.isRight ? bar.implicitWidth : borderThickness) + (safeBorder.floating ? safeBorder.gap : 0)
+    anchors.leftMargin: leftMargin
+    anchors.rightMargin: rightMargin
 
     Notifications.Wrapper {
         id: notifications
@@ -1145,46 +1202,77 @@ Item {
 
         // Float above secondary panel / screen bottom in bottom-center
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: (!bar.isBottom && root.secondaryPanelEnabled && root.secondaryPanelVisible) ? secondaryPanel.top : parent.bottom
-        anchors.bottomMargin: Tokens.padding.large + ((!bar.isBottom && root.secondaryPanelEnabled && root.secondaryPanelVisible) ? 12 : 24)
+        anchors.bottom: (root.secondaryIsBottom && root.secondaryPanelEnabled && root.secondaryPanelVisible) ? secondaryPanel.top : parent.bottom
+        anchors.bottomMargin: Tokens.padding.large + ((root.secondaryIsBottom && root.secondaryPanelEnabled && root.secondaryPanelVisible) ? 12 : 24)
         z: 35
     }
 
     Item {
         id: secondaryPanel
 
+        readonly property real safeParentWidth: parent ? (parent.width > 100 ? parent.width : (root.screen?.width ?? 1920)) : 1920
         readonly property real safeParentHeight: parent ? (parent.height > 100 ? parent.height : (root.screen?.height ?? 1080)) : 1080
+        readonly property real safeGap: safeBorder.floating ? safeBorder.gap : 0
+        readonly property real padLeft: bar.position === "left" ? 0 : (root.borderThickness + safeGap)
+        readonly property real padRight: bar.isRight ? 0 : (root.borderThickness + safeGap)
+        readonly property real padTop: bar.isTop ? 0 : (root.borderThickness + safeGap)
+        readonly property real padBottom: bar.isBottom ? 0 : (root.borderThickness + safeGap)
 
-        // Anchor horizontally to cover the full width of the content area
-        anchors.left: parent.left
-        anchors.leftMargin: bar.position === "left" ? 0 : -(root.borderThickness + (safeBorder.floating ? safeBorder.gap : 0))
-        anchors.right: parent.right
-        anchors.rightMargin: bar.isRight ? 0 : -(root.borderThickness + (safeBorder.floating ? safeBorder.gap : 0))
-
-        height: 80
+        width: root.secondaryIsVertical ? 80 : (safeParentWidth + padLeft + padRight)
+        height: root.secondaryIsVertical ? (safeParentHeight + padTop + padBottom) : 80
         visible: root.secondaryPanelEnabled
         // Float above content in overlay modes; behind nothing in always mode
         z: root.secondaryPanelMode === "always" ? 0 : 10
 
-        // Slide relative to parent; auto-flips to Top edge when taskbar is Bottom
+        // Slide relative to docked edge via unified 4-edge slideProgress so all edges get identical overshoot bounce
         opacity: root.secondaryPanelVisible ? 1 : 0
-        y: bar.isBottom
-            ? (root.secondaryPanelVisible ? -root.topMargin : (-root.topMargin - height))
-            : (root.secondaryPanelVisible ? safeParentHeight + root.bottomMargin - height : safeParentHeight + root.bottomMargin)
+        x: root.secondaryIsLeft
+            ? -root.leftMargin
+            : (root.secondaryIsRight ? (safeParentWidth + root.rightMargin - width) : -padLeft)
+        y: root.secondaryIsTop
+            ? -root.topMargin
+            : (root.secondaryIsBottom ? (safeParentHeight + root.bottomMargin - height) : -padTop)
 
+        property real slideProgress: root.secondaryPanelVisible ? 0 : 1
+        Behavior on slideProgress {
+            enabled: parent ? (parent.width > 100 && parent.height > 100) : false
+            Anim {
+                type: Anim.FastSpatial
+                duration: Tokens.anim.durations.expressiveDefaultSpatial
+            }
+        }
+        readonly property real slideOffsetX: root.secondaryIsLeft
+            ? (-width * slideProgress)
+            : (root.secondaryIsRight ? (width * slideProgress) : 0)
+        readonly property real slideOffsetY: root.secondaryIsTop
+            ? (-height * slideProgress)
+            : (root.secondaryIsBottom ? (height * slideProgress) : 0)
+
+        property real unlockSlideX: 0
         property real unlockSlideY: 0
         transform: Translate {
-            y: secondaryPanel.unlockSlideY
+            x: secondaryPanel.slideOffsetX + secondaryPanel.unlockSlideX
+            y: secondaryPanel.slideOffsetY + secondaryPanel.unlockSlideY
         }
 
-        NumberAnimation {
+        ParallelAnimation {
             id: unlockDockAnim
-            target: secondaryPanel
-            property: "unlockSlideY"
-            to: 0
-            duration: 520
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+            NumberAnimation {
+                target: secondaryPanel
+                property: "unlockSlideX"
+                to: 0
+                duration: 520
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+            }
+            NumberAnimation {
+                target: secondaryPanel
+                property: "unlockSlideY"
+                to: 0
+                duration: 520
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1, 1]
+            }
         }
 
         Timer {
@@ -1199,16 +1287,19 @@ Item {
                 if (LockState.locked) {
                     unlockDockDelay.stop();
                     unlockDockAnim.stop();
-                    secondaryPanel.unlockSlideY = bar.isBottom ? -24 : 24;
+                    secondaryPanel.unlockSlideX = root.secondaryIsLeft ? -24 : (root.secondaryIsRight ? 24 : 0);
+                    secondaryPanel.unlockSlideY = root.secondaryIsTop ? -24 : (root.secondaryIsBottom ? 24 : 0);
                 }
             }
             function onDesktopReveal(style, originNorm) {
                 if (root.secondaryPanelEnabled && root.secondaryPanelVisible) {
                     unlockDockAnim.stop();
-                    secondaryPanel.unlockSlideY = bar.isBottom ? -24 : 24;
+                    secondaryPanel.unlockSlideX = root.secondaryIsLeft ? -24 : (root.secondaryIsRight ? 24 : 0);
+                    secondaryPanel.unlockSlideY = root.secondaryIsTop ? -24 : (root.secondaryIsBottom ? 24 : 0);
                     unlockDockDelay.interval = (style === "unified-dock" || style === "command-bar") ? 0 : 30;
                     unlockDockDelay.restart();
                 } else {
+                    secondaryPanel.unlockSlideX = 0;
                     secondaryPanel.unlockSlideY = 0;
                 }
             }
@@ -1218,12 +1309,6 @@ Item {
             NumberAnimation {
                 duration: 300
                 easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on y {
-            enabled: parent ? parent.height > 100 : false
-            Anim {
-                type: Anim.DefaultSpatial
             }
         }
 
@@ -1281,14 +1366,14 @@ Item {
                 }
             }
 
-            // Pill layout container — same glass bg as Quick Toggles card
+            // Pill layout container — adapts automatically to horizontal & vertical secondary bar edges
             Rectangle {
                 id: dockContainer
                 anchors.centerIn: parent
-                height: Math.round(layout.itemSize + 18)
-                width: layout.width + 20
-                radius: Math.round(height * (20 / 70))
-                visible: (pinnedModel.count > 0 || unpinnedModel.count > 0) && layout.width > 20
+                width: root.secondaryIsVertical ? Math.round(layout.itemSize + 18) : (layout.width + 20)
+                height: root.secondaryIsVertical ? (layout.height + 20) : Math.round(layout.itemSize + 18)
+                radius: Math.round((root.secondaryIsVertical ? width : height) * (20 / 70))
+                visible: (pinnedModel.count > 0 || unpinnedModel.count > 0) && (root.secondaryIsVertical ? layout.height : layout.width) > 20
                 opacity: visible ? 1 : 0
                 Behavior on opacity {
                     enabled: dockContainer.dockReady
@@ -1352,7 +1437,10 @@ Item {
                     x: Math.round((dockContainer.width - width) * 0.5)
                     y: Math.round((dockContainer.height - height) * 0.5)
 
-                    readonly property real maxAvailableWidth: Math.max(280, (root.width > 0 ? root.width : (root.screen ? root.screen.width : 1920)) - 160)
+                    readonly property real maxAvailableWidth: Math.max(280,
+                        (root.secondaryIsVertical
+                            ? (root.height > 0 ? root.height : (root.screen ? root.screen.height : 1080))
+                            : (root.width > 0 ? root.width : (root.screen ? root.screen.width : 1920))) - 160)
 
                     readonly property var dockMetrics: {
                         const defaultSize = 52;
@@ -1479,8 +1567,8 @@ Item {
                     readonly property bool hasOverflow: dockMetrics.hasOverflow
                     readonly property int overflowCount: dockMetrics.overflowCount
 
-                    width: dockMetrics.totalWidth
-                    height: layout.itemSize
+                    width: root.secondaryIsVertical ? layout.itemSize : dockMetrics.totalWidth
+                    height: root.secondaryIsVertical ? dockMetrics.totalWidth : layout.itemSize
 
                     ListModel {
                         id: pinnedModel
@@ -1670,7 +1758,8 @@ Item {
                                     dragRootX = rootX;
                                     dragRootY = rootY;
                                 }
-                                hoverTargetSlot = Math.max(0, Math.min(layout.dockMetrics.visiblePinnedCount - 1, Math.round(mouseX / layout.slotStep)));
+                                const dragCoord = root.secondaryIsVertical ? mouseY : mouseX;
+                                hoverTargetSlot = Math.max(0, Math.min(layout.dockMetrics.visiblePinnedCount - 1, Math.round(dragCoord / layout.slotStep)));
                             }
                         }
                         function endDrag() {
@@ -1841,11 +1930,12 @@ Item {
                         color: Colours.layer(Colours.palette.m3primary, 0.18)
                         border.color: Colours.palette.m3primary
                         border.width: 1.5
-                        x: pinnedState.hoverTargetSlot * layout.slotStep
-                        y: (layout.height - height) / 2
+                        x: root.secondaryIsVertical ? (layout.width - width) / 2 : pinnedState.hoverTargetSlot * layout.slotStep
+                        y: root.secondaryIsVertical ? pinnedState.hoverTargetSlot * layout.slotStep : (layout.height - height) / 2
                         z: 2
 
-                        Behavior on x { SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on x { enabled: !root.secondaryIsVertical; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on y { enabled: root.secondaryIsVertical; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
                         Behavior on opacity { NumberAnimation { duration: 150 } }
                     }
 
@@ -1929,10 +2019,16 @@ Item {
                                 }
                             }
 
-                            x: pinnedState.getTargetX(index)
-                            y: (pinnedState.draggedAppId === appId && pinnedState.isDragging)
-                                ? -12
-                                : (isBeingRemoved ? ((layout.height - height) / 2 - 10) : (layout.height - height) / 2)
+                            x: root.secondaryIsVertical
+                                ? ((pinnedState.draggedAppId === appId && pinnedState.isDragging)
+                                    ? (root.secondaryIsLeft ? 12 : -12)
+                                    : (isBeingRemoved ? ((layout.width - width) / 2 + (root.secondaryIsLeft ? 10 : -10)) : (layout.width - width) / 2))
+                                : pinnedState.getTargetX(index)
+                            y: root.secondaryIsVertical
+                                ? pinnedState.getTargetX(index)
+                                : ((pinnedState.draggedAppId === appId && pinnedState.isDragging)
+                                    ? (root.secondaryIsTop ? 12 : -12)
+                                    : (isBeingRemoved ? ((layout.height - height) / 2 + (root.secondaryIsTop ? 10 : -10)) : (layout.height - height) / 2))
                             z: (pinnedState.draggedAppId === appId) ? 100 : (isBeingRemoved ? 50 : 0)
 
                             Behavior on x { SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 } }
@@ -2125,22 +2221,26 @@ Item {
                         }
                     }
 
-                    // ── Vertical Divider between Pinned and Unpinned ──────────
+                    // ── Divider between Pinned and Unpinned ──────────
                     Rectangle {
                         id: dockDivider
                         visible: layout.dockMetrics.hasSeparator
-                        width: 1
-                        height: Math.round(layout.itemSize * 0.52)
+                        width: root.secondaryIsVertical ? Math.round(layout.itemSize * 0.52) : 1
+                        height: root.secondaryIsVertical ? 1 : Math.round(layout.itemSize * 0.52)
                         radius: 0.5
-                        anchors.verticalCenter: parent.verticalCenter
                         color: Qt.alpha(Colours.palette.m3onSurface, 0.22)
                         opacity: visible ? 1 : 0
 
-                        x: layout.dockMetrics.pinnedSectionWidth + layout.dockMetrics.itemSpacing
+                        x: root.secondaryIsVertical
+                            ? (layout.width - width) / 2
+                            : (layout.dockMetrics.pinnedSectionWidth + layout.dockMetrics.itemSpacing)
+                        y: root.secondaryIsVertical
+                            ? (layout.dockMetrics.pinnedSectionWidth + layout.dockMetrics.itemSpacing)
+                            : (layout.height - height) / 2
 
-                        Behavior on x { SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on x { enabled: !root.secondaryIsVertical; SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on y { enabled: root.secondaryIsVertical; SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 } }
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
-                        Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                     }
 
                     // ── Unpinned Running Apps ─────────────────────────────────
@@ -2207,10 +2307,17 @@ Item {
                             }
 
                             x: {
+                                if (root.secondaryIsVertical)
+                                    return (layout.width - width) / 2;
                                 const sepW = layout.dockMetrics.hasSeparator ? layout.dockMetrics.separatorWidth : 0;
                                 return layout.dockMetrics.pinnedSectionWidth + sepW + index * layout.slotStep;
                             }
-                            y: (layout.height - height) / 2
+                            y: {
+                                if (!root.secondaryIsVertical)
+                                    return (layout.height - height) / 2;
+                                const sepW = layout.dockMetrics.hasSeparator ? layout.dockMetrics.separatorWidth : 0;
+                                return layout.dockMetrics.pinnedSectionWidth + sepW + index * layout.slotStep;
+                            }
                             z: 0
 
                             Behavior on x { SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 } }
@@ -2365,11 +2472,16 @@ Item {
                         visible: layout.hasOverflow
                         width: layout.itemSize
                         height: layout.itemSize
-                        x: layout.dockMetrics.visiblePinnedCount * layout.slotStep
-                        y: (layout.height - height) / 2
+                        x: root.secondaryIsVertical ? (layout.width - width) / 2 : (layout.dockMetrics.visiblePinnedCount * layout.slotStep)
+                        y: root.secondaryIsVertical ? (layout.dockMetrics.visiblePinnedCount * layout.slotStep) : (layout.height - height) / 2
                         z: 10
 
                         Behavior on x {
+                            enabled: !root.secondaryIsVertical
+                            SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 }
+                        }
+                        Behavior on y {
+                            enabled: root.secondaryIsVertical
                             SpringAnimation { spring: 6.5; damping: 0.75; mass: 1.0; epsilon: 0.005 }
                         }
 
@@ -2502,9 +2614,25 @@ Item {
                 border.width: 0
                 clip: true
 
-                // Center above the active hovered icon in secondaryPanel coordinates using targetWidth
-                x: hoveredTarget ? Math.round(hoveredTarget.mapToItem(secondaryPanel, 0, 0).x + (hoveredTarget.width - targetWidth) / 2) : x
-                y: hoveredTarget ? Math.round(Math.min(0, dockContainer.y) - targetHeight - 5) : y
+                // Position tooltip inward relative to the active secondary edge
+                x: {
+                    if (!hoveredTarget)
+                        return x;
+                    if (root.secondaryIsLeft)
+                        return Math.round(dockContainer.x + dockContainer.width + 8);
+                    if (root.secondaryIsRight)
+                        return Math.round(Math.min(0, dockContainer.x) - targetWidth - 8);
+                    return Math.round(hoveredTarget.mapToItem(secondaryPanel, 0, 0).x + (hoveredTarget.width - targetWidth) / 2);
+                }
+                y: {
+                    if (!hoveredTarget)
+                        return y;
+                    if (root.secondaryIsVertical)
+                        return Math.round(hoveredTarget.mapToItem(secondaryPanel, 0, 0).y + (hoveredTarget.height - targetHeight) / 2);
+                    if (root.secondaryIsTop)
+                        return Math.round(dockContainer.y + dockContainer.height + 5);
+                    return Math.round(Math.min(0, dockContainer.y) - targetHeight - 5);
+                }
                 z: 100
 
                 StyledText {
@@ -2615,13 +2743,26 @@ Item {
         readonly property real endW: 260
         readonly property real endH: Math.min(overflowItemCount * 40 + 58, 380)
         readonly property real endX: {
+            if (root.secondaryIsLeft)
+                return secondaryPanel.x + secondaryPanel.width + 10;
+            if (root.secondaryIsRight)
+                return secondaryPanel.x - endW - 10;
             const minMargin = 8;
             const maxMargin = root.width - endW - minMargin;
             const btnX = (currentBtnPoint.x > 0) ? currentBtnPoint.x : (savedStartPoint.x > 0 ? savedStartPoint.x : currentBtnPoint.x);
             let mx = btnX + savedStartSize.width / 2 - endW / 2;
             return Math.max(minMargin, Math.min(mx, maxMargin));
         }
-        readonly property real endY: secondaryPanel.y - endH - 10
+        readonly property real endY: {
+            if (root.secondaryIsVertical) {
+                const minMargin = 8;
+                const maxMargin = root.height - endH - minMargin;
+                const btnY = (currentBtnPoint.y > 0) ? currentBtnPoint.y : (savedStartPoint.y > 0 ? savedStartPoint.y : currentBtnPoint.y);
+                let my = btnY + savedStartSize.height / 2 - endH / 2;
+                return Math.max(minMargin, Math.min(my, maxMargin));
+            }
+            return root.secondaryIsTop ? (secondaryPanel.y + secondaryPanel.height + 10) : (secondaryPanel.y - endH - 10);
+        }
         readonly property real endR: Tokens.rounding.large
 
         readonly property bool isMorphAnimating: expandTransition.running || collapseTransition.running
@@ -3183,7 +3324,11 @@ Item {
         readonly property int _totalItems: (_hasHeader ? 1 : 0) + _winCount + 2
         readonly property real _computedMenuH: (_hasHeader ? 28 : 0) + (_winCount + 2) * root.contextMenuRowHeight + Math.max(0, _totalItems - 1) * 2 + Tokens.padding.normal * 2
         readonly property real targetMenuHeight: Math.min(Math.max(_computedMenuH, menuCol.implicitHeight + Tokens.padding.normal * 2), 350)
-        readonly property real targetMenuY: secondaryPanel.y - targetMenuHeight - 8
+        readonly property real targetMenuY: {
+            if (root.secondaryIsVertical)
+                return Math.max(8, Math.min(root.contextMenuY, (root.height > 0 ? root.height : 1080) - targetMenuHeight - 8));
+            return root.secondaryIsTop ? (secondaryPanel.y + secondaryPanel.height + 8) : (secondaryPanel.y - targetMenuHeight - 8);
+        }
         readonly property bool isMorphAnimating: closing || menuExpandTransition.running || menuCollapseTransition.running
         // True from the instant close is requested until the collapse transition ends,
         // so dockTooltip never flashes in before the morph actually starts.

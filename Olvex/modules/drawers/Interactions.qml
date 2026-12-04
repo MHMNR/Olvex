@@ -56,29 +56,34 @@ CustomMouseArea {
         return x <= Math.max(8, safeBorder.thickness + floatingGap);
     }
     function inSecondaryPanelArea(x: real, y: real): bool {
+        const secEdge = panels.edgeLayout.secondaryEdge;
+        if (!secEdge)
+            return false;
         if (bar.position === "left" && x < bar.implicitWidth)
             return false;
         if (bar.isRight && x > width - bar.implicitWidth)
             return false;
-        if (bar.isBottom) {
-            if (visibilities.secondaryPanel)
-                return y <= 80;
-            return y <= 4;
-        }
-        if (visibilities.secondaryPanel) {
-            return y >= height - 80;
-        }
-        return y >= height - 4;
+        if (bar.isTop && y < bar.implicitHeight)
+            return false;
+        if (bar.isBottom && y > height - bar.implicitHeight)
+            return false;
+        if (secEdge === "top")
+            return visibilities.secondaryPanel ? (y <= 80) : (y <= 4);
+        if (secEdge === "left")
+            return visibilities.secondaryPanel ? (x <= 80) : (x <= 4);
+        if (secEdge === "right")
+            return visibilities.secondaryPanel ? (x >= width - 80) : (x >= width - 4);
+        return visibilities.secondaryPanel ? (y >= height - 80) : (y >= height - 4);
     }
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
-        const topBase = bar.isTop ? bar.implicitHeight : (bar.isBottom && panels.secondaryPanelVisible ? 80 : root.borderThickness);
+        const topBase = bar.isTop ? bar.implicitHeight : (panels.secondaryIsTop && panels.secondaryPanelVisible ? 80 : root.borderThickness);
         const panelY = topBase + floatingGap + panel.y;
         return y >= panelY && y <= panelY + panel.height;
     }
 
     function withinPanelWidth(panel: Item, x: real, y: real): bool {
-        const leftBase = (bar.position === "left") ? bar.implicitWidth : root.borderThickness;
+        const leftBase = (bar.position === "left") ? bar.implicitWidth : (panels.secondaryIsLeft && panels.secondaryPanelVisible ? 80 : root.borderThickness);
         const panelX = leftBase + floatingGap + panel.x;
         return x >= panelX && x <= panelX + panel.width;
     }
@@ -135,7 +140,7 @@ CustomMouseArea {
         }
         if (offset < 1 && panel.width > 0) {
             // Open / peeking — use live panel geometry
-            const leftBase = (bar.position === "left") ? bar.implicitWidth : root.borderThickness;
+            const leftBase = (bar.position === "left") ? bar.implicitWidth : (panels.secondaryIsLeft && panels.secondaryPanelVisible ? 80 : root.borderThickness);
             return x >= leftBase + floatingGap + panel.x && withinPanelHeight(panel, x, y);
         }
         // Fully closed — right-edge hot zone inside bar edge
@@ -358,9 +363,14 @@ CustomMouseArea {
 
         // ── Determine which panels/surfaces contain the click ──────────────
         const inBar = inLeftBarArea(event.x, event.y);
-        const inBp = panels.secondaryPanel.visible && (bar.isBottom
+        const secEdge = panels.edgeLayout.secondaryEdge;
+        const inBp = panels.secondaryPanel.visible && (secEdge === "top"
             ? (event.y <= panels.secondaryPanel.height + root.borderThickness + floatingGap)
-            : (event.y >= (height - panels.secondaryPanel.height - root.borderThickness - floatingGap)));
+            : (secEdge === "left"
+                ? (event.x <= panels.secondaryPanel.width + root.borderThickness + floatingGap)
+                : (secEdge === "right"
+                    ? (event.x >= width - panels.secondaryPanel.width - root.borderThickness - floatingGap)
+                    : (event.y >= height - panels.secondaryPanel.height - root.borderThickness - floatingGap))));
 
         let inPopoutContent = false;
         if (popouts.hasCurrent) {
