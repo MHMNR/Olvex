@@ -144,14 +144,15 @@ CustomMouseArea {
 
     // Top panel-side corner hot zone — drag inward opens top-docked panel (or combined qspanel).
     function inTopRightCorner(x: real, y: real): bool {
-        const edge = Math.max(6, safeBorder.thickness + floatingGap);
+        const edge = Math.max(12, safeBorder.thickness + floatingGap);
         const topBound = bar.isTop ? Math.ceil(bar.implicitHeight) : 0;
         if (root.panelsOnLeft) {
-            return (x >= 0 && x <= 80 && y >= topBound && y <= topBound + edge)
-                || (x >= 0 && x <= edge && y >= topBound && y <= topBound + 80);
+            return (x >= 0 && x <= 80 && y >= 0 && y <= topBound + edge)
+                || (x >= 0 && x <= edge && y >= 0 && y <= topBound + 80);
         }
-        return (x >= width - 80 && x <= width && y >= topBound && y <= topBound + edge)
-            || (x >= width - edge && x <= width && y >= topBound && y <= topBound + 80);
+        return (x >= width - 80 && x <= width && y >= 0 && y <= edge)
+            || (bar.isTop && x >= width - 80 && x <= width && y >= topBound && y <= topBound + edge)
+            || (x >= width - edge && x <= width && y >= 0 && y <= topBound + 80);
     }
 
     // Heads-up notifs sit top-right — never steal their press/drag (expand / dismiss)
@@ -177,6 +178,25 @@ CustomMouseArea {
         // Closed state: edge hover trigger right below Top Bar (or screen top)
         const triggerH = Math.max(4, safeBorder.thickness + floatingGap);
         return y >= topBase && y <= topBase + triggerH;
+    }
+
+    function inDashboardTrigger(x: real, y: real): bool {
+        const panel = panels.dashboard;
+        if (panel.slideFromLeft) {
+            if (!withinPanelHeight(panel, x, y))
+                return false;
+            const leftBase = safeBorder.thickness;
+            if (panel.offsetScale !== undefined && panel.offsetScale < 1) {
+                const panelWidth = panel.width * (1 - panel.offsetScale);
+                return x >= 0 && x <= leftBase + floatingGap + panelWidth;
+            }
+            if (panel.peekOffset !== undefined && panel.peekOffset > 0) {
+                return x >= 0 && x <= leftBase + floatingGap + Math.max(7, panel.peekOffset - 10);
+            }
+            const triggerW = Math.max(8, safeBorder.thickness + floatingGap);
+            return x >= 0 && x <= triggerW;
+        }
+        return inTopPanel(panel, x, y);
     }
 
     // Screen corner matching launcher button (top-left on top bar, bottom-right on right bar, bottom-left otherwise)
@@ -288,7 +308,7 @@ CustomMouseArea {
         }
 
         // Click peeked dashboard to open
-        if (Config.dashboard.showOnHover && inTopPanel(panels.dashboard, event.x, event.y) && !visibilities.dashboard) {
+        if (Config.dashboard.showOnHover && inDashboardTrigger(event.x, event.y) && !visibilities.dashboard) {
             visibilities.dashboard = true;
             dashboardShortcutActive = true;
             event.accepted = true;
@@ -369,7 +389,7 @@ CustomMouseArea {
             }
         }
 
-        // ── Dismiss any open menus/drawers that the click was NOT inside ───
+        // ── Dismiss open menus/drawers when clicking empty area (outside all open drawers) ───
         let dismissedAny = false;
 
         if (panels.overflowFlyoutVisible && !inFlyout) {
@@ -385,29 +405,37 @@ CustomMouseArea {
             bar.closeTray();
             dismissedAny = true;
         }
-        if (visibilities.qspanel && !inUtil) {
-            visibilities.qspanel = false;
-            qspanelShortcutActive = false;
-            dismissedAny = true;
-        }
-        if (visibilities.dashboard && !inDash) {
-            visibilities.dashboard = false;
-            dashboardShortcutActive = false;
-            dismissedAny = true;
-        }
-        if (visibilities.launcher && !inLaunch && !inBp) {
-            visibilities.launcher = false;
-            dismissedAny = true;
-        }
-        if (visibilities.wallpaperLauncher && !inWallpaper && !inBp) {
-            visibilities.wallpaperLauncher = false;
-            dismissedAny = true;
-        }
-        if (visibilities.notificationcenter && !inNotifCenter) {
-            visibilities.notificationcenter = false;
-            dismissedAny = true;
-        }
-        if (visibilities.powermenu) {
+
+        const inAnyOpenDrawer = inUtil || inNotifCenter || inDash || inLaunch || inWallpaper;
+        const inCornerTrigger = inTopRightCorner(event.x, event.y);
+        if (!inAnyOpenDrawer && !inCornerTrigger && !inBp && !inBar) {
+            if (visibilities.qspanel) {
+                visibilities.qspanel = false;
+                qspanelShortcutActive = false;
+                dismissedAny = true;
+            }
+            if (visibilities.dashboard) {
+                visibilities.dashboard = false;
+                dashboardShortcutActive = false;
+                dismissedAny = true;
+            }
+            if (visibilities.launcher) {
+                visibilities.launcher = false;
+                dismissedAny = true;
+            }
+            if (visibilities.wallpaperLauncher) {
+                visibilities.wallpaperLauncher = false;
+                dismissedAny = true;
+            }
+            if (visibilities.notificationcenter) {
+                visibilities.notificationcenter = false;
+                dismissedAny = true;
+            }
+            if (visibilities.powermenu) {
+                visibilities.powermenu = false;
+                dismissedAny = true;
+            }
+        } else if (visibilities.powermenu) {
             const pm = panels.powermenu;
             const pmMapped = pm ? pm.mapFromItem(root, event.x, event.y) : ({ x: -1, y: -1 });
             const inPower = pmMapped.x >= 0 && pmMapped.y >= 0 && pmMapped.x <= pm.width && pmMapped.y <= pm.height;
@@ -422,7 +450,7 @@ CustomMouseArea {
         }
 
         const isDragTrigger = inTopRightCorner(event.x, event.y)
-                           || inTopPanel(panels.dashboard, event.x, event.y)
+                           || inDashboardTrigger(event.x, event.y)
                            || inBottomPanel(panels.launcher, event.x, event.y)
                            || inRightPanel(panels.qspanel, event.x, event.y)
                            || inRightPanel(panels.notificationcenter, event.x, event.y)
@@ -497,7 +525,7 @@ CustomMouseArea {
         const startedInBar = bar.isTop ? (dragStart.y <= dragStartMax)
             : (bar.isBottom ? (dragStart.y >= height - dragStartMax)
             : (bar.isRight ? (dragStart.x >= width - dragStartMax) : (dragStart.x <= dragStartMax)));
-        if (pressed && startedInBar) {
+        if (pressed && startedInBar && !inTopRightCorner(dragStart.x, dragStart.y)) {
             const inwardDrag = bar.isTop ? dragY : (bar.isBottom ? -dragY : (bar.isRight ? -dragX : dragX));
             if (inwardDrag > barDragThresh) {
                 visibilities.bar = true;
@@ -520,7 +548,7 @@ CustomMouseArea {
             const topIsQs = !isSeparatePanel || root.qsOnTop;
             const baseThresh = topIsQs
                 ? (Config.qspanel.dragThreshold ?? 40)
-                : (Config.notificationcenter.dragThreshold ?? 80);
+                : Math.min(40, Config.notificationcenter.dragThreshold ?? 40);
             const utilThresh = safeBorder.floating ? baseThresh : Math.max(20, Math.round(baseThresh * 0.65));
             const inwardDrag = root.panelsOnLeft ? dragX : -dragX;
             const outwardDrag = -inwardDrag;
@@ -576,14 +604,16 @@ CustomMouseArea {
             wallpaperShortcutActive = false;
 
         // Peek dashboard on hover
-        const showDashboard = Config.dashboard.showOnHover && inTopPanel(panels.dashboard, x, y);
+        const showDashboard = Config.dashboard.showOnHover && inDashboardTrigger(x, y);
         panels.dashboard.hovered = showDashboard && !visibilities.dashboard;
 
         // Show/hide dashboard on drag (for touchscreen devices)
-        if (pressed && inTopPanel(panels.dashboard, dragStart.x, dragStart.y) && withinPanelWidth(panels.dashboard, x, y)) {
-            if (dragY > Config.dashboard.dragThreshold)
+        if (pressed && inDashboardTrigger(dragStart.x, dragStart.y)
+            && (panels.dashboard.slideFromLeft ? withinPanelHeight(panels.dashboard, x, y) : withinPanelWidth(panels.dashboard, x, y))) {
+            const dashDrag = panels.dashboard.slideFromLeft ? dragX : dragY;
+            if (dashDrag > Config.dashboard.dragThreshold)
                 visibilities.dashboard = true;
-            else if (dragY < -Config.dashboard.dragThreshold)
+            else if (dashDrag < -Config.dashboard.dragThreshold)
                 visibilities.dashboard = false;
         }
 
@@ -641,7 +671,7 @@ CustomMouseArea {
                     root.launcherHoverDisabled = true;
 
                 // Also hide dashboard if not being hovered
-                const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
+                const inDashboardArea = root.inDashboardTrigger(root.mouseX, root.mouseY);
 
                 if (!inDashboardArea) {
                     root.panels.dashboard.hovered = false;
@@ -652,7 +682,7 @@ CustomMouseArea {
         function onDashboardChanged() {
             if (root.visibilities.dashboard) {
                 // Dashboard became visible, immediately check if this should be shortcut mode
-                const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
+                const inDashboardArea = root.inDashboardTrigger(root.mouseX, root.mouseY);
                 if (!inDashboardArea) {
                     root.dashboardShortcutActive = true;
                 }

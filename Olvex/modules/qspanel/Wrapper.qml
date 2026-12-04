@@ -87,7 +87,12 @@ Item {
     implicitWidth: Math.min(parent ? Math.max(300, parent.width - 24) : Tokens.sizes.qspanel.width, Tokens.sizes.qspanel.width)
     // Fallback when not yet anchored
     implicitHeight: parent ? parent.height : ((content.item?.implicitHeight || 0) + content.anchors.margins * 2)
-    opacity: (hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)
+    property bool collisionSuppressed: false
+    property real collisionFade: collisionSuppressed ? 0 : 1
+    Behavior on collisionFade {
+        NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+    }
+    opacity: ((hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)) * collisionFade
 
     states: State {
         name: "attachedToSidebar"

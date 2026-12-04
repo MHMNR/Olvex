@@ -12,6 +12,7 @@ Item {
     required property DrawerVisibilities visibilities
     required property var panels
     required property real maxHeight
+    property real maxWidth: 630
 
     readonly property int padding: Tokens.padding.large
     readonly property int rounding: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.large
@@ -66,6 +67,7 @@ Item {
             visibilities: root.visibilities
             panels: root.panels
             maxHeight: root.maxHeight - root.padding * 2
+            maxWidth: Math.max(370, root.maxWidth - root.padding * 2)
             padding: root.padding
             rounding: root.rounding
         }

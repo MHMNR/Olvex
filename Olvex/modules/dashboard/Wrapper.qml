@@ -11,6 +11,10 @@ Item {
     id: root
 
     required property DrawerVisibilities visibilities
+    property bool slideFromLeft: false
+    property real centerOffsetX: 0
+    property real targetDockedX: -1
+    property real targetDockedY: -1
     readonly property bool needsKeyboard: (content.item as Content)?.needsKeyboard ?? false
     readonly property DashboardState dashState: DashboardState {
         reloadableId: "dashboardState"
@@ -83,13 +87,38 @@ Item {
         }
     }
 
-    anchors.topMargin: (-implicitHeight - 10) * offsetScale + peekOffset * offsetScale
-
     // Stabilize dimensions to prevent jitter during first load
     implicitHeight: Math.min(parent ? Math.max(320, parent.height - 24) : 1000, Math.max(480, content.implicitHeight))
     implicitWidth: Math.min(parent ? Math.max(480, parent.width - 24) : 1900, Math.max(854, content.implicitWidth))
+    width: implicitWidth
+    height: implicitHeight
+    property real animatedDockedX: targetDockedX >= 0 ? targetDockedX : (parent ? ((parent.width - width) / 2 + centerOffsetX) : 0)
+    property real animatedDockedY: targetDockedY >= 0 ? targetDockedY : (parent ? Math.max(0, (parent.height - height) / 2) : 0)
+    Behavior on animatedDockedX {
+        enabled: root.visible && !root.slideFromLeft
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+    Behavior on animatedDockedY {
+        enabled: root.visible && root.slideFromLeft
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+    x: slideFromLeft
+        ? ((-implicitWidth - 10) * offsetScale + peekOffset * offsetScale)
+        : animatedDockedX
+    y: slideFromLeft
+        ? animatedDockedY
+        : ((-implicitHeight - 10) * offsetScale + peekOffset * offsetScale)
     // Match QS panel: quadratic 1 - (offsetScale * offsetScale)
-    opacity: (hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)
+    property bool collisionSuppressed: false
+    property real collisionFade: collisionSuppressed ? 0 : 1
+    Behavior on collisionFade {
+        NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+    }
+    opacity: ((hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)) * collisionFade
 
     Behavior on offsetScale {
         Anim {
@@ -100,8 +129,7 @@ Item {
     Loader {
         id: content
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        anchors.centerIn: parent
 
         asynchronous: true
         active: Config.dashboard.enabled && (root._warmedUp || root.dashboardActive || root.hovered)

@@ -245,19 +245,15 @@ StyledWindow {
         onActivated: {
             if (audioBrightnessMorph && (audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating))
                 audioBrightnessMorph.collapse();
-            else if (visibilities.wallpaperLauncher)
+            else if (visibilities.wallpaperLauncher || visibilities.launcher || visibilities.dashboard
+                    || visibilities.qspanel || visibilities.notificationcenter || visibilities.powermenu) {
                 visibilities.wallpaperLauncher = false;
-            else if (visibilities.launcher)
                 visibilities.launcher = false;
-            else if (visibilities.dashboard)
                 visibilities.dashboard = false;
-            else if (visibilities.qspanel)
                 visibilities.qspanel = false;
-            else if (visibilities.notificationcenter)
                 visibilities.notificationcenter = false;
-            else if (visibilities.powermenu)
                 visibilities.powermenu = false;
-            else if (panels.popouts.hasCurrent) {
+            } else if (panels.popouts.hasCurrent) {
                 panels.popouts.hasCurrent = false;
                 bar.closeTray();
             }
@@ -640,10 +636,34 @@ StyledWindow {
         // Dismiss QS panel when clicking outside — logic moved to Interactions.qml
         // so event.accepted=false properly reaches app windows through the null mask.
 
-        // Dismiss layer: closes launcher when clicking outside it
-        // NOTE: launcher dismiss logic lives in Interactions.qml onPressed so that
-        // event.accepted=false properly reaches underlying app windows. This layer
-        // only exists as a safety fallback for edge cases where Interactions doesn't fire.
+        function isInOpenDrawersOrChrome(mx, my) {
+            function hit(item, exL, exR, exT, exB) {
+                if (!item || !item.visible)
+                    return false;
+                const m = item.mapToItem(revealContainer, 0, 0);
+                return mx >= m.x - (exL || 0) && mx <= m.x + item.width + (exR || 0)
+                    && my >= m.y - (exT || 0) && my <= m.y + item.height + (exB || 0);
+            }
+            if (visibilities.launcher && hit(panels.launcher, 0, 0, 0, 0))
+                return true;
+            if (visibilities.wallpaperLauncher && hit(panels.wallpaperSelector, 0, 0, 0, 0))
+                return true;
+            if (visibilities.dashboard && hit(panels.dashboard, 0, 0, 0, 0))
+                return true;
+            if (visibilities.qspanel && hit(panels.qspanel, panels.qspanel.expansionExtraLeft ?? 0, panels.qspanel.expansionExtraRight ?? 0, panels.qspanel.expansionExtraTop ?? 0, panels.qspanel.expansionExtraBottom ?? 0))
+                return true;
+            if (visibilities.notificationcenter && hit(panels.notificationcenter, 0, 0, 0, 0))
+                return true;
+            if (hit(panels.secondaryPanel, 0, 0, 0, 0))
+                return true;
+            if (bar.osIcon && hit(bar.osIcon, 0, 0, 0, 0))
+                return true;
+            if (interactions && (interactions.inBottomLeftCorner(mx, my) || interactions.inTopRightCorner(mx, my) || interactions.inBottomRightCorner(mx, my)))
+                return true;
+            return false;
+        }
+
+        // Dismiss layer: closes open drawers when clicking outside all of them
         MouseArea {
             anchors.fill: parent
             enabled: visibilities.launcher && !morph.active
@@ -651,22 +671,13 @@ StyledWindow {
             z: 48
             propagateComposedEvents: true
             onPressed: mouse => {
-                const launcher = panels.launcher;
-                const mapped = launcher.mapToItem(revealContainer, 0, 0);
-                const inLauncher = mouse.x >= mapped.x && mouse.x <= mapped.x + launcher.width && mouse.y >= mapped.y && mouse.y <= mapped.y + launcher.height;
-                const bp = panels.secondaryPanel;
-                const bpMapped = bp.mapToItem(revealContainer, 0, 0);
-                const inSecondaryPanel = mouse.x >= bpMapped.x && mouse.x <= bpMapped.x + bp.width && mouse.y >= bpMapped.y && mouse.y <= bpMapped.y + bp.height;
-
-                let inOsIcon = false;
-                if (bar.osIcon) {
-                    const osMapped = bar.osIcon.mapToItem(revealContainer, 0, 0);
-                    inOsIcon = mouse.x >= osMapped.x && mouse.x <= osMapped.x + bar.osIcon.width && mouse.y >= osMapped.y && mouse.y <= osMapped.y + bar.osIcon.height;
-                }
-                const inLauncherCorner = interactions && interactions.inBottomLeftCorner(mouse.x, mouse.y);
-
-                if (!inLauncher && !inSecondaryPanel && !inOsIcon && !inLauncherCorner && !Visibilities.areaPickerActive) {
+                if (!revealContainer.isInOpenDrawersOrChrome(mouse.x, mouse.y) && !Visibilities.areaPickerActive) {
                     visibilities.launcher = false;
+                    visibilities.wallpaperLauncher = false;
+                    visibilities.dashboard = false;
+                    visibilities.qspanel = false;
+                    visibilities.notificationcenter = false;
+                    visibilities.powermenu = false;
                 }
                 // Always propagate — Interactions already handled the accept/reject decision
                 mouse.accepted = false;
@@ -676,7 +687,7 @@ StyledWindow {
             }
         }
 
-        // Dismiss layer: closes wallpaper selector when clicking outside it
+        // Dismiss layer: closes open drawers when clicking outside all of them
         MouseArea {
             anchors.fill: parent
             enabled: visibilities.wallpaperLauncher && !morph.active
@@ -684,21 +695,13 @@ StyledWindow {
             z: 47
             propagateComposedEvents: true
             onPressed: mouse => {
-                const ws = panels.wallpaperSelector;
-                const mapped = ws.mapToItem(revealContainer, 0, 0);
-                const inWS = mouse.x >= mapped.x && mouse.x <= mapped.x + ws.width && mouse.y >= mapped.y && mouse.y <= mapped.y + ws.height;
-                const bp = panels.secondaryPanel;
-                const bpMapped = bp.mapToItem(revealContainer, 0, 0);
-                const inSecondaryPanel = mouse.x >= bpMapped.x && mouse.x <= bpMapped.x + bp.width && mouse.y >= bpMapped.y && mouse.y <= bpMapped.y + bp.height;
-
-                let inOsIcon = false;
-                if (bar.osIcon) {
-                    const osMapped = bar.osIcon.mapToItem(revealContainer, 0, 0);
-                    inOsIcon = mouse.x >= osMapped.x && mouse.x <= osMapped.x + bar.osIcon.width && mouse.y >= osMapped.y && mouse.y <= osMapped.y + bar.osIcon.height;
-                }
-
-                if (!inWS && !inSecondaryPanel && !inOsIcon && !Visibilities.areaPickerActive) {
+                if (!revealContainer.isInOpenDrawersOrChrome(mouse.x, mouse.y) && !Visibilities.areaPickerActive) {
                     visibilities.wallpaperLauncher = false;
+                    visibilities.launcher = false;
+                    visibilities.dashboard = false;
+                    visibilities.qspanel = false;
+                    visibilities.notificationcenter = false;
+                    visibilities.powermenu = false;
                 }
                 // Always propagate
                 mouse.accepted = false;

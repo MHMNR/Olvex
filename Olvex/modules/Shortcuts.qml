@@ -50,7 +50,17 @@ Scope {
             if (root.hasFullscreen)
                 return;
             const v = Visibilities.getForActive();
-            v.launcher = v.dashboard = v.qspanel = !(v.launcher || v.dashboard || v.qspanel);
+            const sepNotif = Boolean(GlobalConfig.qspanel && GlobalConfig.qspanel.panelMode === "separate"
+                && GlobalConfig.notificationcenter && GlobalConfig.notificationcenter.enabled);
+            const anyOpen = v.launcher || v.dashboard || v.qspanel || (sepNotif && v.notificationcenter);
+            const next = !anyOpen;
+            v.qspanel = next;
+            if (sepNotif)
+                v.notificationcenter = next;
+            else if (!next)
+                v.notificationcenter = false;
+            v.dashboard = next;
+            v.launcher = next;
             Visibilities.launcherInterrupted = true;
         }
     }

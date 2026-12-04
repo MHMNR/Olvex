@@ -86,22 +86,13 @@ Item {
         } else if (contextMenuVisible) {
             hideContextMenu();
             event.accepted = true;
-        } else if (visibilities.wallpaperLauncher) {
+        } else if (visibilities.wallpaperLauncher || visibilities.launcher || visibilities.dashboard
+                || visibilities.qspanel || visibilities.notificationcenter || visibilities.powermenu) {
             visibilities.wallpaperLauncher = false;
-            event.accepted = true;
-        } else if (visibilities.launcher) {
             visibilities.launcher = false;
-            event.accepted = true;
-        } else if (visibilities.dashboard) {
             visibilities.dashboard = false;
-            event.accepted = true;
-        } else if (visibilities.qspanel) {
             visibilities.qspanel = false;
-            event.accepted = true;
-        } else if (visibilities.notificationcenter) {
             visibilities.notificationcenter = false;
-            event.accepted = true;
-        } else if (visibilities.powermenu) {
             visibilities.powermenu = false;
             event.accepted = true;
         } else if (popoutsWrapper.content.hasCurrent) {
@@ -658,9 +649,16 @@ Item {
         visibilities: root.visibilities
         panels: root
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
+        x: root.solvedLayout.bottomX
+        Behavior on x {
+            enabled: launcher.visible
+            Anim { type: Anim.DefaultSpatial }
+        }
         anchors.bottom: parent.bottom
+        availableMaxHeight: root.solvedLayout.bottomMaxH
+        availableMaxWidth: root.solvedLayout.bottomMaxW
+        z: root.activeDrawerName === "launcher" ? 20 : 10
+        collisionSuppressed: root.isSuppressedByCollision("launcher")
     }
 
     // Independent Wallpaper Selector drawer
@@ -671,20 +669,31 @@ Item {
         visibilities: root.visibilities
         panels: root
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
+        x: root.solvedLayout.bottomX
+        Behavior on x {
+            enabled: wallpaperSelector.visible
+            Anim { type: Anim.DefaultSpatial }
+        }
         anchors.bottom: parent.bottom
-        width: Math.min(parent.width - 32, 1030)
+        width: root.solvedLayout.wpMaxW
+        Behavior on width {
+            enabled: wallpaperSelector.visible
+            Anim { type: Anim.DefaultSpatial }
+        }
+        z: root.activeDrawerName === "wallpaperLauncher" ? 20 : 10
+        collisionSuppressed: root.isSuppressedByCollision("wallpaperLauncher")
     }
 
     Dashboard.Wrapper {
         id: dashboard
 
         visibilities: root.visibilities
-
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
-        anchors.top: parent.top
+        slideFromLeft: bar.isTop
+        centerOffsetX: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
+        targetDockedX: root.solvedLayout.dashX
+        targetDockedY: root.solvedLayout.dashY
+        z: root.activeDrawerName === "dashboard" ? 20 : 10
+        collisionSuppressed: root.isSuppressedByCollision("dashboard")
     }
 
     BarPopouts.ClipWrapper {
@@ -704,6 +713,8 @@ Item {
         panelSpaceAbove: Math.max(0, y - (safeBorder.floating ? 1 : 0))
         panelSpaceBelow: Math.max(0, fullH - (y + height))
         panelSpaceInward: Math.max(0, parent.width - width - (bar.isHorizontal ? 0 : bar.implicitWidth) - 48)
+        z: root.activeDrawerName === "qspanel" ? 20 : 10
+        collisionSuppressed: root.isSuppressedByCollision("qspanel")
 
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
         y: qspanel.isSeparateMode
@@ -717,23 +728,313 @@ Item {
 
         visibilities: root.visibilities
         slideFromLeft: bar.isRight
+        z: root.activeDrawerName === "notificationcenter" ? 20 : 10
+        collisionSuppressed: root.isSuppressedByCollision("notificationcenter")
 
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
+        readonly property real sideGap: Math.max(20, Math.round((safeBorder.smoothing ?? 32) * 0.65))
+        readonly property real maxH: (qspanel.isSeparateMode && root.visibilities.qspanel)
+            ? Math.max(180, fullH - qspanel.height - sideGap)
+            : fullH
         y: root.qsOnTop ? (parent.height - height - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0)
-        height: Math.min(fullH, notificationcenter.animatedHeight)
+        height: Math.min(maxH, notificationcenter.animatedHeight)
+    }
+
+    property string activeDrawerName: ""
+    property int drawerStateEpoch: 0
+
+    // Resolution-independent 3-Tier Cooperative Spatial Layout Solver
+    function computeDrawerLayout() {
+        const W = Math.max(320, root.width > 0 ? root.width : 1920);
+        const H = Math.max(240, root.height > 0 ? root.height : 1080);
+        const gap = Math.max(20, Math.round((safeBorder.smoothing ?? 32) * 0.65));
+        const baseCenterOffsetX = bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2);
+        const pad2 = Tokens.padding.large * 2;
+
+        function launcherWidthForAvail(availW) {
+            const cols = Math.max(3, Math.min(5, Math.floor((availW - pad2 - 40) / 110)));
+            return { cols: cols, w: cols * 110 + 40 + pad2 };
+        }
+
+        const dashW = Math.min(Math.max(480, W - 24), Math.max(854, dashboard.implicitWidth));
+        const dashH = Math.min(Math.max(320, H - 24), Math.max(480, dashboard.implicitHeight));
+        const launchW = Math.min(Math.max(370, W - 24), 550 + 40 + pad2);
+        const launchMinW = 3 * 110 + 40 + pad2;
+        const launchFullH = Math.min(Math.max(326, H - 24), 526 + pad2);
+        const launchMinStackH = 2 * 120 + 46 + pad2;
+        const wpDefaultW = Math.min(W - 32, 1030);
+        const wpH = Math.max(260, wallpaperSelector.implicitHeight > 0 ? wallpaperSelector.implicitHeight : 360);
+
+        const dashOpen = Boolean(root.visibilities.dashboard);
+        const launchOpen = Boolean(root.visibilities.launcher);
+        const wpOpen = Boolean(root.visibilities.wallpaperLauncher);
+        const bottomOpen = launchOpen || wpOpen;
+        const bottomPrefH = wpOpen ? wpH : launchFullH;
+
+        function corridorForYBand(yTop, yBottom) {
+            let left = 0;
+            let right = W;
+            const sidePanels = [
+                { open: Boolean(root.visibilities.qspanel), item: qspanel },
+                { open: Boolean(root.visibilities.notificationcenter), item: notificationcenter }
+            ];
+            for (let i = 0; i < sidePanels.length; i++) {
+                const sp = sidePanels[i];
+                if (!sp.open || !sp.item)
+                    continue;
+                const sy0 = sp.item.y;
+                const sy1 = sp.item.y + sp.item.height;
+                if (yTop < sy1 + gap && yBottom + gap > sy0) {
+                    if (sp.item.slideFromLeft) {
+                        left = Math.max(left, sp.item.width + gap);
+                    } else {
+                        right = Math.min(right, W - sp.item.width - gap);
+                    }
+                }
+            }
+            return { left: left, right: Math.max(left, right) };
+        }
+
+        function centerInCorridor(itemW, corr) {
+            const availW = corr.right - corr.left;
+            if (availW <= itemW)
+                return corr.left;
+            const preferredX = (W - itemW) / 2 + baseCenterOffsetX;
+            return Math.max(corr.left, Math.min(corr.right - itemW, preferredX));
+        }
+
+        const defaultDashY = Math.max(0, (H - dashH) / 2);
+        const dCorr = corridorForYBand(0, dashH);
+        const bCorr = corridorForYBand(Math.max(0, H - bottomPrefH), H);
+
+        let dashX = bar.isTop ? 0 : centerInCorridor(dashW, dCorr);
+        let dashY = bar.isTop ? defaultDashY : 0;
+        let wpMaxW = wpOpen ? Math.max(Math.min(W - 32, 520), Math.min(wpDefaultW, bCorr.right - bCorr.left)) : wpDefaultW;
+        let effBottomW = wpOpen ? wpMaxW : launchW;
+        let bottomMaxW = -1;
+        let bottomMaxH = -1;
+
+        if (launchOpen && !dashOpen && (bCorr.right - bCorr.left) < launchW && (bCorr.right - bCorr.left) >= launchMinW) {
+            const fitSolo = launcherWidthForAvail(bCorr.right - bCorr.left);
+            bottomMaxW = bCorr.right - bCorr.left;
+            effBottomW = fitSolo.w;
+        }
+        let bottomX = centerInCorridor(effBottomW, bCorr);
+
+        if (dashOpen && bottomOpen) {
+            if (dashH + gap + bottomPrefH <= H) {
+                if (bar.isTop)
+                    dashY = 0;
+            } else if (bar.isTop) {
+                const availLeft = Math.max(bCorr.left, dashW + gap);
+                const availW = bCorr.right - availLeft;
+                if (availW >= (wpOpen ? 520 : launchMinW)) {
+                    dashY = 0;
+                    if (wpOpen) {
+                        wpMaxW = Math.min(wpDefaultW, availW);
+                        effBottomW = wpMaxW;
+                    } else {
+                        const fit = launcherWidthForAvail(availW);
+                        bottomMaxW = availW;
+                        effBottomW = fit.w;
+                    }
+                    bottomX = availLeft + Math.max(0, (availW - effBottomW) / 2);
+                } else if (launchOpen && (H - dashH - gap) >= launchMinStackH) {
+                    dashY = 0;
+                    bottomMaxH = Math.max(launchMinStackH, H - dashH - gap);
+                    const bCorr2 = corridorForYBand(Math.max(0, H - bottomMaxH), H);
+                    if ((bCorr2.right - bCorr2.left) < launchW && (bCorr2.right - bCorr2.left) >= launchMinW) {
+                        const fit2 = launcherWidthForAvail(bCorr2.right - bCorr2.left);
+                        bottomMaxW = bCorr2.right - bCorr2.left;
+                        effBottomW = fit2.w;
+                    }
+                    bottomX = centerInCorridor(effBottomW, bCorr2);
+                }
+            } else {
+                const corrMinL = dCorr.left;
+                const corrMaxR = bCorr.right;
+                const minPairNeed = dashW + gap + (wpOpen ? 520 : launchMinW);
+                if ((corrMaxR - corrMinL) >= minPairNeed && dCorr.left + dashW + gap <= bCorr.right - (wpOpen ? 520 : launchMinW)) {
+                    const remainW = corrMaxR - corrMinL - dashW - gap;
+                    if (wpOpen) {
+                        wpMaxW = Math.min(wpDefaultW, remainW);
+                        effBottomW = wpMaxW;
+                    } else {
+                        const fit = launcherWidthForAvail(remainW);
+                        bottomMaxW = remainW;
+                        effBottomW = fit.w;
+                    }
+                    const pairW = dashW + gap + effBottomW;
+                    const startX = corrMinL + (corrMaxR - corrMinL - pairW) / 2;
+                    dashX = Math.max(dCorr.left, Math.min(dCorr.right - dashW, startX));
+                    bottomX = Math.max(bCorr.left, Math.min(bCorr.right - effBottomW, dashX + dashW + gap));
+                } else if (launchOpen && (H - dashH - gap) >= launchMinStackH) {
+                    bottomMaxH = Math.max(launchMinStackH, H - dashH - gap);
+                    const bCorr2 = corridorForYBand(Math.max(0, H - bottomMaxH), H);
+                    if ((bCorr2.right - bCorr2.left) < launchW && (bCorr2.right - bCorr2.left) >= launchMinW) {
+                        const fit2 = launcherWidthForAvail(bCorr2.right - bCorr2.left);
+                        bottomMaxW = bCorr2.right - bCorr2.left;
+                        effBottomW = fit2.w;
+                    }
+                    bottomX = centerInCorridor(effBottomW, bCorr2);
+                }
+            }
+        }
+
+        return {
+            dashX: Math.round(dashX),
+            dashY: Math.round(dashY),
+            bottomX: Math.round(bottomX),
+            bottomMaxH: bottomMaxH > 0 ? Math.round(bottomMaxH) : -1,
+            bottomMaxW: bottomMaxW > 0 ? Math.round(bottomMaxW) : -1,
+            wpMaxW: Math.round(wpMaxW)
+        };
+    }
+
+    readonly property var solvedLayout: {
+        const _ep = root.drawerStateEpoch;
+        if (_ep < 0)
+            return computeDrawerLayout();
+        return computeDrawerLayout();
+    }
+
+    function getOpenDrawerRect(name, layout) {
+        const L = layout ?? root.solvedLayout;
+        if (name === "dashboard") {
+            const dw = dashboard.implicitWidth > 0 ? dashboard.implicitWidth : dashboard.width;
+            const dh = dashboard.implicitHeight > 0 ? dashboard.implicitHeight : dashboard.height;
+            return {
+                x: L.dashX,
+                y: dashboard.slideFromLeft ? L.dashY : 0,
+                w: dw,
+                h: dh
+            };
+        }
+        if (name === "launcher") {
+            const rawLw = launcher.implicitWidth > 0 ? launcher.implicitWidth : launcher.width;
+            const lw = (L.bottomMaxW > 0) ? Math.min(rawLw, L.bottomMaxW) : rawLw;
+            const rawLh = launcher.implicitHeight > 0 ? launcher.implicitHeight : launcher.height;
+            const lh = (L.bottomMaxH > 0) ? Math.min(rawLh, L.bottomMaxH) : rawLh;
+            return { x: L.bottomX, y: Math.max(0, root.height - lh), w: lw, h: lh };
+        }
+        if (name === "wallpaperLauncher") {
+            return { x: L.bottomX, y: Math.max(0, root.height - wallpaperSelector.height), w: L.wpMaxW, h: wallpaperSelector.height };
+        }
+        if (name === "qspanel") {
+            const qx = qspanel.slideFromLeft ? 0 : Math.max(0, root.width - qspanel.width);
+            return { x: qx, y: qspanel.y, w: qspanel.width, h: qspanel.height };
+        }
+        if (name === "notificationcenter") {
+            const nx = notificationcenter.slideFromLeft ? 0 : Math.max(0, root.width - notificationcenter.width);
+            const nh = Math.min(notificationcenter.maxH, notificationcenter.animatedHeight);
+            const ny = root.qsOnTop ? (root.height - nh - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0);
+            return { x: nx, y: ny, w: notificationcenter.width, h: nh };
+        }
+        if (name === "powermenu") {
+            return { x: 0, y: 0, w: root.width, h: root.height };
+        }
+        return null;
+    }
+
+    function drawersCollide(aName, bName, layout) {
+        if (!aName || !bName || aName === bName)
+            return false;
+        if ((aName === "launcher" && bName === "wallpaperLauncher") || (aName === "wallpaperLauncher" && bName === "launcher"))
+            return true;
+        if ((aName === "qspanel" && bName === "notificationcenter") || (aName === "notificationcenter" && bName === "qspanel")) {
+            if (!qspanel.isSeparateMode)
+                return true;
+        }
+        if (aName === "powermenu" || bName === "powermenu")
+            return true;
+        const a = getOpenDrawerRect(aName, layout);
+        const b = getOpenDrawerRect(bName, layout);
+        if (!a || !b || a.w <= 0 || a.h <= 0 || b.w <= 0 || b.h <= 0)
+            return false;
+        const pad = 0;
+        return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x
+            && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+    }
+
+    function handleDrawerOpened(openedName) {
+        root.activeDrawerName = openedName;
+        const layout = root.computeDrawerLayout();
+        const candidates = ["dashboard", "launcher", "wallpaperLauncher", "qspanel", "notificationcenter", "powermenu"];
+        for (let i = 0; i < candidates.length; i++) {
+            const other = candidates[i];
+            if (other !== openedName && root.visibilities[other] && root.drawersCollide(openedName, other, layout)) {
+                root.visibilities[other] = false;
+            }
+        }
+    }
+
+    function handleDrawerClosed(closedName) {
+        if (root.activeDrawerName !== closedName)
+            return;
+        const order = ["powermenu", "qspanel", "notificationcenter", "launcher", "wallpaperLauncher", "dashboard"];
+        for (let i = 0; i < order.length; i++) {
+            if (order[i] !== closedName && root.visibilities[order[i]]) {
+                root.activeDrawerName = order[i];
+                return;
+            }
+        }
+        root.activeDrawerName = "";
+    }
+
+    function isSuppressedByCollision(drawerName) {
+        const _ep = root.drawerStateEpoch;
+        if (_ep < 0)
+            return false;
+        return Boolean(!root.visibilities[drawerName]
+            && root.activeDrawerName !== ""
+            && root.activeDrawerName !== drawerName
+            && root.visibilities[root.activeDrawerName]
+            && root.drawersCollide(drawerName, root.activeDrawerName));
     }
 
     Connections {
         target: root.visibilities
+        function onDashboardChanged() {
+            root.drawerStateEpoch += 1;
+            if (root.visibilities.dashboard)
+                root.handleDrawerOpened("dashboard");
+            else
+                root.handleDrawerClosed("dashboard");
+        }
+        function onLauncherChanged() {
+            root.drawerStateEpoch += 1;
+            if (root.visibilities.launcher)
+                root.handleDrawerOpened("launcher");
+            else
+                root.handleDrawerClosed("launcher");
+        }
+        function onWallpaperLauncherChanged() {
+            root.drawerStateEpoch += 1;
+            if (root.visibilities.wallpaperLauncher)
+                root.handleDrawerOpened("wallpaperLauncher");
+            else
+                root.handleDrawerClosed("wallpaperLauncher");
+        }
         function onQspanelChanged() {
-            if (root.visibilities.qspanel && root.visibilities.notificationcenter) {
-                root.visibilities.notificationcenter = false;
-            }
+            root.drawerStateEpoch += 1;
+            if (root.visibilities.qspanel)
+                root.handleDrawerOpened("qspanel");
+            else
+                root.handleDrawerClosed("qspanel");
         }
         function onNotificationcenterChanged() {
-            if (root.visibilities.notificationcenter && root.visibilities.qspanel) {
-                root.visibilities.qspanel = false;
-            }
+            root.drawerStateEpoch += 1;
+            if (root.visibilities.notificationcenter)
+                root.handleDrawerOpened("notificationcenter");
+            else
+                root.handleDrawerClosed("notificationcenter");
+        }
+        function onPowermenuChanged() {
+            root.drawerStateEpoch += 1;
+            if (root.visibilities.powermenu)
+                root.handleDrawerOpened("powermenu");
+            else
+                root.handleDrawerClosed("powermenu");
         }
     }
 

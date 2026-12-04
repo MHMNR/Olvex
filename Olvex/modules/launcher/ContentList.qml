@@ -13,10 +13,11 @@ Item {
     required property DrawerVisibilities visibilities
     required property var panels
     required property real maxHeight
+    property real maxWidth: 590
     required property int padding
     required property int rounding
 
-    readonly property int appsPaneHeight: Math.min(maxHeight, 490)
+    readonly property int appsPaneHeight: appList.appsPaneHeight
     readonly property var currentList: appList
 
     function suspendLists() {
@@ -55,6 +56,8 @@ Item {
         anchors.fill: parent
         visibilities: root.visibilities
         panels: root.panels
+        maxHeight: root.maxHeight
+        maxWidth: root.maxWidth
     }
 
     Item {

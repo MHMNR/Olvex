@@ -24,11 +24,16 @@ Item {
     property Item sharedMenuAttachTo: null
     property Item sharedMenuItem: null
     property bool keyboardHighlightActive: false
+    property real maxHeight: 526
+    property real maxWidth: 590
 
     readonly property int appsRowHeight: 120
-    readonly property int appsColumns: 5
-    readonly property int appsVisibleRows: 4
-    readonly property int appsPaneHeight: appsVisibleRows * appsRowHeight + 10
+    readonly property int appsHeaderReserve: 46
+    readonly property int appsCellWidth: 110
+    readonly property int appsColumns: Math.max(3, Math.min(5, Math.floor(Math.max(330, root.maxWidth - 40) / appsCellWidth)))
+    readonly property int appsGridWidth: appsColumns * appsCellWidth
+    readonly property int appsVisibleRows: Math.max(2, Math.min(4, Math.floor((Math.max(286, root.maxHeight) - appsHeaderReserve) / appsRowHeight)))
+    readonly property int appsPaneHeight: appsVisibleRows * appsRowHeight + appsHeaderReserve
 
     function isMathExpression(str) {
         if (!str || str.length === 0) return false;
@@ -515,7 +520,7 @@ Item {
         sharedMenuAttachTo = appGridHost;
     }
 
-    implicitWidth: state === "apps" ? 590 : Tokens.sizes.launcher.itemWidth
+    implicitWidth: state === "apps" ? (appsGridWidth + 40) : Math.min(root.maxWidth, Tokens.sizes.launcher.itemWidth)
     implicitHeight: {
         if (state === "apps")
             return appsPaneHeight;
@@ -528,7 +533,7 @@ Item {
         id: headerBar
 
         visible: true
-        width: 550
+        width: root.appsGridWidth
         height: 38
         z: 100
         anchors.horizontalCenter: parent.horizontalCenter
@@ -576,7 +581,7 @@ Item {
                 property bool searchExpanded: false
                 readonly property bool searchActive: searchExpanded || searchInput.text.length > 0 || (searchInput.activeFocus && (searchInput.text.length > 0 || searchExpanded))
 
-                implicitWidth: searchActive ? 320 : 38
+                implicitWidth: searchActive ? Math.min(320, Math.max(180, headerBar.width - 170)) : 38
                 implicitHeight: 38
                 radius: 19
                 clip: true
@@ -1163,8 +1168,8 @@ Item {
         id: appGridHost
 
         visible: root.state === "apps"
-        width: 550
-        height: root.appsPaneHeight - 44
+        width: root.appsGridWidth
+        height: root.appsPaneHeight - root.appsHeaderReserve
         transformOrigin: Item.Bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: headerBar.bottom

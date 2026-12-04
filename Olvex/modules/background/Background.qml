@@ -44,9 +44,11 @@ Variants {
 
         readonly property string placementStrategy: (win.contentItem.Config.background && win.contentItem.Config.background.desktopClock && win.contentItem.Config.background.desktopClock.placementStrategy) ? win.contentItem.Config.background.desktopClock.placementStrategy : "fixed"
         readonly property bool isAutoPlacement: placementStrategy === "leastBusy" || placementStrategy === "mostBusy"
+        readonly property string barPosition: (win.contentItem.Config.bar && win.contentItem.Config.bar.position) ? win.contentItem.Config.bar.position : "left"
 
         onAnalysisImagePathChanged: triggerAutoPlacement()
         onPlacementStrategyChanged: triggerAutoPlacement()
+        onBarPositionChanged: triggerAutoPlacement()
 
         Connections {
             target: Wallpapers
@@ -68,8 +70,10 @@ Variants {
         readonly property int barExclusion: {
             const barCfg = win.contentItem.Config.bar;
             const isPersistent = barCfg ? barCfg.persistent : true;
-            const rawBorder = (win.contentItem.Config && win.contentItem.Config.border) ? win.contentItem.Config.border.thickness : 0;
-            const barWidth = Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.smaller, rawBorder) * 2;
+            const borderCfg = win.contentItem.Config ? win.contentItem.Config.border : null;
+            const rawBorder = borderCfg ? borderCfg.thickness : 0;
+            const rawGap = (borderCfg && borderCfg.floating) ? (borderCfg.gap ?? 5) : 0;
+            const barWidth = Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.smaller, rawBorder) * 2 + rawGap;
             return Math.round((isPersistent ? barWidth : rawBorder) * win.uiScale);
         }
         readonly property int bottomPanelExclusion: {
@@ -82,11 +86,16 @@ Variants {
             return Math.round(rawBorder * win.uiScale);
         }
 
+        readonly property int exclLeft: barPosition === "left" ? barExclusion : borderThickness
+        readonly property int exclRight: barPosition === "right" ? barExclusion : borderThickness
+        readonly property int exclTop: barPosition === "top" ? barExclusion : (barPosition === "bottom" ? bottomPanelExclusion : borderThickness)
+        readonly property int exclBottom: barPosition === "bottom" ? barExclusion : bottomPanelExclusion
+
         // Padding around clock including exclusion zones + comfortable margin (scaled)
-        readonly property int safePadLeft: barExclusion + Math.round(24 * win.uiScale)
-        readonly property int safePadRight: borderThickness + Math.round(24 * win.uiScale)
-        readonly property int safePadTop: borderThickness + Math.round(24 * win.uiScale)
-        readonly property int safePadBottom: bottomPanelExclusion + Math.round(24 * win.uiScale)
+        readonly property int safePadLeft: exclLeft + Math.round(24 * win.uiScale)
+        readonly property int safePadRight: exclRight + Math.round(24 * win.uiScale)
+        readonly property int safePadTop: exclTop + Math.round(24 * win.uiScale)
+        readonly property int safePadBottom: exclBottom + Math.round(24 * win.uiScale)
 
         function triggerAutoPlacement() {
             if (!isAutoPlacement || !analysisImagePath) return;
@@ -252,8 +261,8 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.topMargin: Tokens.padding.large * 2 + win.borderThickness
-                        anchors.leftMargin: Tokens.padding.large * 2 + win.barExclusion
+                        anchors.topMargin: Tokens.padding.large * 2 + win.exclTop
+                        anchors.leftMargin: Tokens.padding.large * 2 + win.exclLeft
                     }
                 },
                 State {
@@ -267,7 +276,7 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.topMargin: Tokens.padding.large * 2 + win.borderThickness
+                        anchors.topMargin: Tokens.padding.large * 2 + win.exclTop
                     }
                 },
                 State {
@@ -281,8 +290,8 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.topMargin: Tokens.padding.large * 2 + win.borderThickness
-                        anchors.rightMargin: Tokens.padding.large * 2 + win.borderThickness
+                        anchors.topMargin: Tokens.padding.large * 2 + win.exclTop
+                        anchors.rightMargin: Tokens.padding.large * 2 + win.exclRight
                     }
                 },
                 State {
@@ -296,7 +305,7 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.leftMargin: Tokens.padding.large * 2 + win.barExclusion
+                        anchors.leftMargin: Tokens.padding.large * 2 + win.exclLeft
                     }
                 },
                 State {
@@ -336,7 +345,7 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.rightMargin: Tokens.padding.large * 2 + win.borderThickness
+                        anchors.rightMargin: Tokens.padding.large * 2 + win.exclRight
                     }
                 },
                 State {
@@ -350,8 +359,8 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.leftMargin: Tokens.padding.large * 2 + win.barExclusion
-                        anchors.bottomMargin: Tokens.padding.large * 2 + win.bottomPanelExclusion
+                        anchors.leftMargin: Tokens.padding.large * 2 + win.exclLeft
+                        anchors.bottomMargin: Tokens.padding.large * 2 + win.exclBottom
                     }
                 },
                 State {
@@ -365,7 +374,7 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.bottomMargin: Tokens.padding.large * 2 + win.bottomPanelExclusion
+                        anchors.bottomMargin: Tokens.padding.large * 2 + win.exclBottom
                     }
                 },
                 State {
@@ -379,8 +388,8 @@ Variants {
                     PropertyChanges {
                         target: clockLoader
                         anchors.margins: Tokens.padding.large * 2
-                        anchors.rightMargin: Tokens.padding.large * 2 + win.borderThickness
-                        anchors.bottomMargin: Tokens.padding.large * 2 + win.bottomPanelExclusion
+                        anchors.rightMargin: Tokens.padding.large * 2 + win.exclRight
+                        anchors.bottomMargin: Tokens.padding.large * 2 + win.exclBottom
                     }
                 }
             ]

@@ -12,6 +12,8 @@ Item {
     required property DrawerVisibilities visibilities
     required property var panels
 
+    property real availableMaxHeight: -1
+    property real availableMaxWidth: -1
     readonly property bool shouldBeActive: visibilities.launcher && Config.launcher.enabled
     readonly property bool contentActive: root.shouldBeActive || teardownGrace.running
 
@@ -38,9 +40,14 @@ Item {
                     smoothing: 0,
                     clampedThickness: 0
                 })).thickness * 2 - Tokens.spacing.large;
-        if (visibilities.dashboard)
-            max -= panels.dashboard.nonAnimHeight;
+        if (availableMaxHeight > 0)
+            max = Math.min(max, availableMaxHeight);
         return max;
+    }
+
+    readonly property real maxWidth: {
+        const baseW = Math.max(370, (parent && parent.width > 0 ? parent.width : screen.width) - 24);
+        return availableMaxWidth > 0 ? Math.min(baseW, availableMaxWidth) : baseW;
     }
 
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -104,7 +111,12 @@ Item {
     anchors.bottomMargin: (-implicitHeight - 6) * offsetScale
     implicitHeight: Math.min(parent ? Math.max(300, parent.height - 24) : 1000, closingAnimationActive ? cachedImplicitHeight : (content.implicitHeight || cachedImplicitHeight))
     implicitWidth: Math.min(parent ? Math.max(320, parent.width - 24) : 1900, closingAnimationActive ? cachedImplicitWidth : (content.implicitWidth || cachedImplicitWidth))
-    opacity: 1 - offsetScale
+    property bool collisionSuppressed: false
+    property real collisionFade: collisionSuppressed ? 0 : 1
+    Behavior on collisionFade {
+        NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+    }
+    opacity: (1 - offsetScale) * collisionFade
 
     Behavior on offsetScale {
         Anim {
@@ -119,6 +131,7 @@ Item {
             visibilities: root.visibilities
             panels: root.panels
             maxHeight: root.maxHeight
+            maxWidth: root.maxWidth
         }
     }
 

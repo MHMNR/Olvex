@@ -536,18 +536,6 @@ Item {
                 }
             }
             SettingRow {
-                title: qsTr("Speed meter background")
-                description: qsTr("Fill the readout with a subtle surface tint")
-                StyledSwitch {
-                    checked: GlobalConfig.bar?.netSpeed?.background ?? false
-                    onToggled: {
-                        if (GlobalConfig.bar?.netSpeed)
-                            GlobalConfig.bar.netSpeed.background = checked;
-                        GlobalConfig.save();
-                    }
-                }
-            }
-            SettingRow {
                 title: qsTr("Refresh interval")
                 description: qsTr("How often the speed updates (ms)")
                 divider: false

@@ -229,21 +229,6 @@ ColumnLayout {
         }
 
         SettingRow {
-            title: qsTr("Pill background")
-            description: qsTr("Show container background behind speed")
-            divider: true
-            StyledSwitch {
-                checked: (GlobalConfig.bar && GlobalConfig.bar.netSpeed) ? GlobalConfig.bar.netSpeed.background : false
-                onToggled: {
-                    if (GlobalConfig.bar && GlobalConfig.bar.netSpeed) {
-                        GlobalConfig.bar.netSpeed.background = checked;
-                        GlobalConfig.save();
-                    }
-                }
-            }
-        }
-
-        SettingRow {
             title: qsTr("Refresh interval (ms)")
             description: qsTr("Update frequency in milliseconds")
             divider: false

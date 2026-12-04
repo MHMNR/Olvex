@@ -45,8 +45,26 @@ Region {
 
     R {
         panel: root.panels.dashboard
-        y: root.bar.isTop ? Math.ceil(root.bar.implicitHeight * root.s) : 0
+        x: root.bar.isTop
+            ? 0
+            : Math.floor((panel.x + (root.bar.position === "left" ? root.bar.implicitWidth : root.borderThickness) + gap) * root.s)
+        y: root.bar.isTop
+            ? Math.max(0, Math.floor((panel.y + root.panels.topMargin) * root.s))
+            : 0
+        customWidth: {
+            if (!root.bar.isTop)
+                return panel.width;
+            if (root.panels.dashboard.visible) {
+                if (root.panels.dashboard.offsetScale < 1)
+                    return root.panels.dashboard.width * (1 - root.panels.dashboard.offsetScale) + root.borderThickness;
+                if (root.panels.dashboard.peekOffset > 0)
+                    return Math.max(0, root.panels.dashboard.peekOffset - 10) + root.borderThickness;
+            }
+            return 0;
+        }
         customHeight: {
+            if (root.bar.isTop)
+                return panel.height;
             if (root.panels.dashboard.visible) {
                 if (root.panels.dashboard.offsetScale < 1) {
                     return root.panels.dashboard.height * (1 - root.panels.dashboard.offsetScale) + root.borderThickness;

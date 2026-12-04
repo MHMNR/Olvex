@@ -45,7 +45,13 @@ Item {
         }
     }
 
-    visible: offsetScale < 1
+    property bool collisionSuppressed: false
+    property real collisionFade: collisionSuppressed ? 0 : 1
+    Behavior on collisionFade {
+        NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+    }
+    opacity: (1 - offsetScale) * collisionFade
+    visible: offsetScale < 1 && opacity > 0.001
     anchors.bottomMargin: (-implicitHeight - 6) * offsetScale
     implicitHeight: innerContent.implicitHeight
 

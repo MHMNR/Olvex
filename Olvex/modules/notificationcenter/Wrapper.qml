@@ -38,7 +38,12 @@ Item {
     }
     implicitWidth: Math.min(parent ? Math.max(300, parent.width - 24) : Tokens.sizes.qspanel.width, Tokens.sizes.qspanel.width)
     implicitHeight: Math.min(parent ? parent.height : 480, animatedHeight)
-    opacity: 1 - (offsetScale * offsetScale)
+    property bool collisionSuppressed: false
+    property real collisionFade: collisionSuppressed ? 0 : 1
+    Behavior on collisionFade {
+        NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+    }
+    opacity: (1 - (offsetScale * offsetScale)) * collisionFade
 
     Behavior on offsetScale {
         Anim {
