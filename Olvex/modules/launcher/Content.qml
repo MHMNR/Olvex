@@ -49,6 +49,8 @@ Item {
 
     implicitWidth: listWrapper.width + padding * 2
     implicitHeight: listWrapper.height + padding * 2
+    width: implicitWidth
+    height: implicitHeight
 
     Item {
         id: listWrapper

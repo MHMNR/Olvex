@@ -856,13 +856,18 @@ Item {
             border.color: "transparent"
 
             visible: badgeActive || opacity > 0.01
-            opacity: badgeActive ? 1.0 : 0.0
+            opacity: (root.bar && root.bar.drawerPillMorph && root.bar.drawerPillMorph.isPillHidden("notificationcenter")) ? 0.0 : (badgeActive ? 1.0 : 0.0)
+            Component.onCompleted: {
+                if (root.bar)
+                    root.bar.notifPillItem = overflowBadge;
+            }
             transformOrigin: Item.Center
             property real badgeAppearScale: badgeActive ? 1.0 : 0.6
             Behavior on badgeAppearScale {
                 Anim { type: Anim.FastSpatial }
             }
             Behavior on opacity {
+                enabled: !(root.bar && root.bar.drawerPillMorph && (root.bar.drawerPillMorph.isPillHidden("notificationcenter") || root.bar.drawerPillMorph.isMorphing("notificationcenter")))
                 Anim { type: Anim.FastEffects }
             }
             scale: badgeAppearScale * badgePressScale * badgePulseScale
@@ -1064,6 +1069,10 @@ Item {
                         for (let i = 0; i < notifsToDismiss.length; i++) {
                             Notifs.dismissNotif(notifsToDismiss[i]);
                         }
+                        return;
+                    }
+                    if (root.bar && root.bar.drawerPillMorph) {
+                        root.bar.drawerPillMorph.toggle(root.isSeparateMode ? "notificationcenter" : "qspanel", overflowBadge, overflowBadge.radius, overflowBadge.color);
                         return;
                     }
                     const vis = (root.bar && root.bar.visibilities) ? root.bar.visibilities : Visibilities.getForActive();

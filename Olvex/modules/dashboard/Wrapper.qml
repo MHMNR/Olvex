@@ -1,10 +1,12 @@
 
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import Olvex
 import Olvex.Config
 import qs.components
 import qs.components.filedialog
+import qs.services
 import qs.utils
 
 Item {
@@ -49,6 +51,25 @@ Item {
     property bool _warmedUp: false
     property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
     property bool hovered: false
+    property bool morphActive: false
+    property bool morphAnimating: false
+    property real morphX: 0
+    property real morphY: 0
+    property real morphW: 854
+    property real morphH: 480
+    property real morphRadius: 24
+    property real morphTargetX: 0
+    property real morphTargetY: 0
+    property real morphTargetW: 854
+    property real morphTargetH: 480
+    property real morphStartW: 40
+    property real morphStartH: 40
+    property real morphPillOpacity: 0
+    property real morphContentOpacity: 1.0
+    property color morphPillColor: Colours.tileSurface
+    property string morphOriginCorner: "bottomLeft"
+    property Item morphSourceItem: null
+    property var drawerPillMorph: null
 
     Timer {
         id: warmupTimer
@@ -76,8 +97,8 @@ Item {
         interval: Math.max(Tokens.anim.durations.large, Tokens.anim.durations.expressiveDefaultSpatial) + 120
     }
 
-    clip: true
-    visible: offsetScale < 1 || (peekOffset > 0 && Config.dashboard.enabled)
+    clip: !morphActive
+    visible: morphActive || offsetScale < 1 || (peekOffset > 0 && Config.dashboard.enabled)
 
     // Top margin defaults to fully hiding the panel (-implicitHeight - 10)
     // If hovered and inactive, we peek 7px by adding 17 (10 + 7) to the top margin
@@ -89,62 +110,162 @@ Item {
         }
     }
 
-    // Stabilize dimensions to prevent jitter during first load
-    implicitHeight: Math.min(parent ? Math.max(320, parent.height - 24) : 1000, Math.max(480, content.implicitHeight))
-    implicitWidth: Math.min(parent ? Math.max(480, parent.width - 24) : 1900, Math.max(854, content.implicitWidth))
-    width: implicitWidth
-    height: implicitHeight
+    // Stabilize dimensions and scale uniformly to prevent bottom overflow into exclusive zone
+    readonly property real _morphMargin: (parent && parent.morphPad !== undefined) ? parent.morphPad * 2 : 32
+    readonly property real _availW: parent ? Math.max(480, parent.width - _morphMargin) : 1900
+    readonly property real _availH: parent ? Math.max(320, parent.height - _morphMargin) : 1000
+    readonly property real _rawW: Math.max(854, content.implicitWidth)
+    readonly property real _rawH: Math.max(480, content.implicitHeight)
+    readonly property real fitScale: Math.min(1.0, _availW / _rawW, _availH / _rawH)
+
+    implicitHeight: Math.round(_rawH * fitScale)
+    implicitWidth: Math.round(_rawW * fitScale)
+    width: (morphActive && morphAnimating) ? morphW : implicitWidth
+    height: (morphActive && morphAnimating) ? morphH : implicitHeight
     property real animatedDockedX: targetDockedX >= 0 ? targetDockedX : (parent ? ((parent.width - width) / 2 + centerOffsetX) : 0)
     property real animatedDockedY: targetDockedY >= 0 ? targetDockedY : (parent ? Math.max(0, (parent.height - height) / 2) : 0)
     Behavior on animatedDockedX {
-        enabled: root.visible && !root.isHorizontalSlide
+        enabled: root.visible && !root.isHorizontalSlide && !root.morphActive
         Anim {
             type: Anim.DefaultSpatial
         }
     }
     Behavior on animatedDockedY {
-        enabled: root.visible && root.isHorizontalSlide
+        enabled: root.visible && root.isHorizontalSlide && !root.morphActive
         Anim {
             type: Anim.DefaultSpatial
         }
     }
-    x: slideEdge === "left"
-        ? ((-implicitWidth - 10) * offsetScale + peekOffset * offsetScale)
-        : (slideEdge === "right"
-            ? ((parent ? parent.width : 0) - implicitWidth + (implicitWidth + 10) * offsetScale - peekOffset * offsetScale)
-            : animatedDockedX)
-    y: slideEdge === "top"
-        ? ((-implicitHeight - 10) * offsetScale + peekOffset * offsetScale)
-        : (slideEdge === "bottom"
-            ? ((parent ? parent.height : 0) - implicitHeight + (implicitHeight + 10) * offsetScale - peekOffset * offsetScale)
-            : animatedDockedY)
+    property real settledMorphX: {
+        const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
+        const sx = (parent && parent.targetSafeX !== undefined) ? parent.targetSafeX : (parent ? parent.x : 0);
+        const sw = (parent && parent.targetSafeW !== undefined) ? parent.targetSafeW : (parent ? parent.width : 1920);
+        return Math.max(sx + pad, Math.min(sx + sw - width - pad, morphX));
+    }
+    Behavior on settledMorphX {
+        enabled: root.morphActive && !root.morphAnimating
+        Anim { type: Anim.DefaultSpatial }
+    }
+    property real settledMorphY: {
+        const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
+        const sy = (parent && parent.targetSafeY !== undefined) ? parent.targetSafeY : (parent ? parent.y : 0);
+        const sh = (parent && parent.targetSafeH !== undefined) ? parent.targetSafeH : (parent ? parent.height : 1080);
+        return Math.max(sy + pad, Math.min(sy + sh - height - pad, morphY));
+    }
+    Behavior on settledMorphY {
+        enabled: root.morphActive && !root.morphAnimating
+        Anim { type: Anim.DefaultSpatial }
+    }
+    x: {
+        if (morphActive) {
+            const px = parent ? parent.x : 0;
+            if (morphAnimating)
+                return morphX - px;
+            return settledMorphX - px;
+        }
+        return slideEdge === "left"
+            ? ((-implicitWidth - 10) * offsetScale + peekOffset * offsetScale)
+            : (slideEdge === "right"
+                ? ((parent ? parent.width : 0) - implicitWidth + (implicitWidth + 10) * offsetScale - peekOffset * offsetScale)
+                : animatedDockedX);
+    }
+    y: {
+        if (morphActive) {
+            const py = parent ? parent.y : 0;
+            if (morphAnimating)
+                return morphY - py;
+            return settledMorphY - py;
+        }
+        return slideEdge === "top"
+            ? ((-implicitHeight - 10) * offsetScale + peekOffset * offsetScale)
+            : (slideEdge === "bottom"
+                ? ((parent ? parent.height : 0) - implicitHeight + (implicitHeight + 10) * offsetScale - peekOffset * offsetScale)
+                : animatedDockedY);
+    }
     // Match QS panel: quadratic 1 - (offsetScale * offsetScale)
     property bool collisionSuppressed: false
     property real collisionFade: collisionSuppressed ? 0 : 1
     Behavior on collisionFade {
         NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
     }
-    opacity: ((hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)) * collisionFade
+    opacity: morphActive ? 1.0 : (((hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)) * collisionFade)
 
     Behavior on offsetScale {
+        enabled: !root.morphActive
         Anim {
             type: Anim.DefaultSpatial
         }
     }
 
-    Loader {
-        id: content
+    StyledClippingRect {
+        id: morphClip
+        anchors.fill: parent
+        isReady: false
+        Component.onCompleted: isReady = false
+        radius: root.morphActive ? root.morphRadius : 0
+        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        clip: root.morphActive
 
-        anchors.centerIn: parent
+        Loader {
+            id: content
 
-        asynchronous: true
-        active: Config.dashboard.enabled && (root._warmedUp || root.dashboardActive || root.hovered)
+            anchors.centerIn: parent
 
-        sourceComponent: Content {
-            dashboardActive: root.dashboardActive
-            visibilities: root.visibilities
-            dashState: root.dashState
-            facePicker: root.facePicker
+            asynchronous: true
+            active: Config.dashboard.enabled && (root._warmedUp || root.dashboardActive || root.hovered)
+            opacity: root.morphActive ? root.morphContentOpacity : 1.0
+            scale: root.fitScale * (root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0)
+            transformOrigin: Item.Center
+
+            sourceComponent: Content {
+                dashboardActive: root.dashboardActive
+                visibilities: root.visibilities
+                dashState: root.dashState
+                facePicker: root.facePicker
+            }
+        }
+
+        Rectangle {
+            id: pillEcho
+            anchors.fill: parent
+            radius: morphClip.radius
+            color: root.morphPillColor
+            border.width: 0
+            border.color: "transparent"
+            opacity: root.morphActive ? root.morphPillOpacity : 0
+            visible: opacity > 0.001
+
+            Item {
+                anchors.centerIn: parent
+                width: (root.morphSourceItem && root.morphSourceItem.width > 0) ? root.morphSourceItem.width : root.morphStartW
+                height: (root.morphSourceItem && root.morphSourceItem.height > 0) ? root.morphSourceItem.height : root.morphStartH
+                scale: 0.94 + 0.06 * root.morphPillOpacity
+
+                ShaderEffectSource {
+                    anchors.fill: parent
+                    sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
+                    hideSource: sourceItem !== null
+                    live: true
+                    smooth: true
+                    Component.onDestruction: sourceItem = null
+                }
+            }
+        }
+
+        // In-flight press absorber: allows interrupting close or pill click even when Panels z > BarWrapper
+        MouseArea {
+            z: 99
+            anchors.fill: parent
+            enabled: root.morphActive && root.morphAnimating
+            acceptedButtons: Qt.LeftButton
+            onPressed: mouse => {
+                if (root.drawerPillMorph) {
+                    const pt = mapToItem(root.drawerPillMorph, mouse.x, mouse.y);
+                    mouse.accepted = root.drawerPillMorph.handleInFlightPress("dashboard", pt.x, pt.y);
+                } else {
+                    mouse.accepted = false;
+                }
+            }
         }
     }
 }

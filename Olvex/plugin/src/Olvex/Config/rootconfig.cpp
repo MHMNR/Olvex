@@ -19,6 +19,7 @@ const char* defaultShellJson() {
     return R"JSON({
     "appearance": {
         "anim": {
+            "drawerStyle": "morph",
             "durations": {
                 "scale": 1
             }

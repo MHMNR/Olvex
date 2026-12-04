@@ -1865,6 +1865,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Tokens.spacing.small
+            Component.onCompleted: DisplayProjection.refresh()
 
             DisplayProjectionItem {
                 mode: "primary"
@@ -1908,7 +1909,9 @@ Item {
         required property string description
 
         readonly property bool isActive: DisplayProjection.activeProjection === mode
+        readonly property bool rowEnabled: mode === "primary" || DisplayProjection.hasExternalMonitor
 
+        opacity: rowEnabled ? 1.0 : 0.45
         color: isActive ? root.activeRowCardColor : root.rowCardColor
         border.width: 0
         border.color: "transparent"
@@ -1978,6 +1981,7 @@ Item {
             id: projMa
             anchors.fill: parent
             radius: parent.radius
+            enabled: projItemRoot.rowEnabled
             color: projItemRoot.isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
             preventStealing: false
             onClicked: DisplayProjection.applyProjection(projItemRoot.mode)

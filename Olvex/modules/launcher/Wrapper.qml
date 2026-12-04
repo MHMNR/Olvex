@@ -1,8 +1,12 @@
 
 import QtQuick
+import QtQuick.Window
 import Quickshell
+import Olvex
 import Olvex.Config
 import qs.components
+import qs.services
+import qs.utils
 import qs.modules.launcher.services
 
 Item {
@@ -51,7 +55,27 @@ Item {
     }
 
     property real offsetScale: shouldBeActive ? 0 : 1
-    property real cachedImplicitHeight: 590
+    property bool morphActive: false
+    property bool morphAnimating: false
+    property real morphX: 0
+    property real morphY: 0
+    property real morphW: 630
+    property real morphH: 590
+    property real morphRadius: 24
+    property real morphTargetX: 0
+    property real morphTargetY: 0
+    property real morphTargetW: 630
+    property real morphTargetH: 590
+    property real morphStartW: 40
+    property real morphStartH: 40
+    property real morphPillOpacity: 0
+    property real morphContentOpacity: 1.0
+    property color morphPillColor: Colours.tileSurface
+    property string morphOriginCorner: "bottomLeft"
+    property Item morphSourceItem: null
+    property var drawerPillMorph: null
+    readonly property real classicBottomMargin: (-implicitHeight - 6) * offsetScale
+    property real cachedImplicitHeight: 526 + Tokens.padding.large * 2
     property real cachedImplicitWidth: 630
     readonly property bool closingAnimationActive: !shouldBeActive && teardownGrace.running
 
@@ -105,10 +129,9 @@ Item {
             content.item.navigateEnter();
     }
 
-    visible: offsetScale < 1
-    layer.enabled: offsetScale > 0 && offsetScale < 1
+    visible: morphActive || offsetScale < 1
+    layer.enabled: offsetScale > 0 && offsetScale < 1 && !morphActive
     layer.smooth: true
-    anchors.bottomMargin: (-implicitHeight - 6) * offsetScale
     implicitHeight: Math.min(parent ? Math.max(300, parent.height - 24) : 1000, closingAnimationActive ? cachedImplicitHeight : (content.implicitHeight || cachedImplicitHeight))
     implicitWidth: Math.min(parent ? Math.max(320, parent.width - 24) : 1900, closingAnimationActive ? cachedImplicitWidth : (content.implicitWidth || cachedImplicitWidth))
     property bool collisionSuppressed: false
@@ -116,9 +139,10 @@ Item {
     Behavior on collisionFade {
         NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
     }
-    opacity: (1 - offsetScale) * collisionFade
+    opacity: morphActive ? 1.0 : ((1 - offsetScale) * collisionFade)
 
     Behavior on offsetScale {
+        enabled: !root.morphActive
         Anim {
             type: Anim.DefaultSpatial
         }
@@ -135,17 +159,75 @@ Item {
         }
     }
 
-    Loader {
-        id: content
+    StyledClippingRect {
+        id: morphClip
+        anchors.fill: parent
+        isReady: false
+        Component.onCompleted: isReady = false
+        radius: root.morphActive ? root.morphRadius : 0
+        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        clip: root.morphActive && root.morphAnimating
 
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
+        Loader {
+            id: content
 
-        asynchronous: true
-        active: root.contentActive
-        sourceComponent: contentComponent
+            anchors.top: (root.morphActive && root.morphAnimating) ? undefined : parent.top
+            anchors.verticalCenter: (root.morphActive && root.morphAnimating) ? parent.verticalCenter : undefined
+            anchors.horizontalCenter: parent.horizontalCenter
 
-        onImplicitHeightChanged: root.syncCachedSize()
-        onImplicitWidthChanged: root.syncCachedSize()
+            asynchronous: true
+            active: root.contentActive
+            sourceComponent: contentComponent
+            opacity: root.morphActive ? root.morphContentOpacity : 1.0
+            scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
+            transformOrigin: Item.Center
+
+            onImplicitHeightChanged: root.syncCachedSize()
+            onImplicitWidthChanged: root.syncCachedSize()
+        }
+
+        // Physical source-pill echo locked to center with live GPU capture so pill morphs directly with zero swap/pop
+        Rectangle {
+            id: pillEcho
+            anchors.fill: parent
+            radius: morphClip.radius
+            color: root.morphPillColor
+            border.width: 0
+            border.color: "transparent"
+            opacity: root.morphActive ? root.morphPillOpacity : 0
+            visible: opacity > 0.001
+
+            Item {
+                anchors.centerIn: parent
+                width: (root.morphSourceItem && root.morphSourceItem.width > 0) ? root.morphSourceItem.width : root.morphStartW
+                height: (root.morphSourceItem && root.morphSourceItem.height > 0) ? root.morphSourceItem.height : root.morphStartH
+                scale: 0.94 + 0.06 * root.morphPillOpacity
+
+                ShaderEffectSource {
+                    anchors.fill: parent
+                    sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
+                    hideSource: sourceItem !== null
+                    live: true
+                    smooth: true
+                    Component.onDestruction: sourceItem = null
+                }
+            }
+        }
+
+        // In-flight press absorber: allows interrupting close or pill click even when Panels z > BarWrapper
+        MouseArea {
+            z: 99
+            anchors.fill: parent
+            enabled: root.morphActive && root.morphAnimating
+            acceptedButtons: Qt.LeftButton
+            onPressed: mouse => {
+                if (root.drawerPillMorph) {
+                    const pt = mapToItem(root.drawerPillMorph, mouse.x, mouse.y);
+                    mouse.accepted = root.drawerPillMorph.handleInFlightPress("launcher", pt.x, pt.y);
+                } else {
+                    mouse.accepted = false;
+                }
+            }
+        }
     }
 }

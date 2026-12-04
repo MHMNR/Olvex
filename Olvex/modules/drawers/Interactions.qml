@@ -424,7 +424,13 @@ CustomMouseArea {
 
         let inLaunch = false;
         if (visibilities.launcher) {
-            inLaunch = inBottomPanel(panels.launcher, event.x, event.y);
+            const lch = panels.launcher;
+            if (lch && lch.morphActive) {
+                const lchMapped = lch.mapFromItem(root, event.x, event.y);
+                inLaunch = lchMapped.x >= 0 && lchMapped.y >= 0 && lchMapped.x <= lch.width && lchMapped.y <= lch.height;
+            } else {
+                inLaunch = inBottomPanel(lch, event.x, event.y);
+            }
             if (!inLaunch && bar.osIcon) {
                 const osMapped = bar.osIcon.mapFromItem(root, event.x, event.y);
                 inLaunch = osMapped.x >= 0 && osMapped.y >= 0 && osMapped.x <= bar.osIcon.width && osMapped.y <= bar.osIcon.height;
@@ -459,7 +465,7 @@ CustomMouseArea {
 
         const inAnyOpenDrawer = inUtil || inNotifCenter || inDash || inLaunch || inWallpaper;
         const inCornerTrigger = inTopRightCorner(event.x, event.y);
-        if (!inAnyOpenDrawer && !inCornerTrigger && !inBp && !inBar) {
+        if (!inAnyOpenDrawer && !inCornerTrigger && !inBp) {
             if (visibilities.qspanel) {
                 visibilities.qspanel = false;
                 qspanelShortcutActive = false;

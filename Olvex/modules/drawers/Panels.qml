@@ -56,6 +56,7 @@ Item {
 
     // App launch morph — set by ContentWindow after creation
     property var appLaunchMorph: null
+    property var drawerPillMorph: null
     property var oskWindow: null
     readonly property real oskHeight: (visibilities && visibilities.osk && visibilities.isOskDocked) ? ((oskWindow && oskWindow.osk) ? oskWindow.osk.implicitHeight : 350) : 0
     readonly property real oskOffset: oskHeight
@@ -103,7 +104,7 @@ Item {
     }
 
     // Expand active edge margin to 80px for secondaryPanel; reserve bar thickness on active edge.
-    property real topMargin: {
+    readonly property real targetTopMargin: {
         const gap = safeBorder.floating ? safeBorder.gap : 0;
         if (bar.isTop)
             return bar.implicitHeight + gap;
@@ -112,7 +113,7 @@ Item {
         return borderThickness + gap;
     }
 
-    property real bottomMargin: {
+    readonly property real targetBottomMargin: {
         const gap = safeBorder.floating ? safeBorder.gap : 0;
         if (bar.isBottom)
             return bar.implicitHeight + gap;
@@ -121,7 +122,7 @@ Item {
         return borderThickness + gap;
     }
 
-    property real leftMargin: {
+    readonly property real targetLeftMargin: {
         const gap = safeBorder.floating ? safeBorder.gap : 0;
         if (bar.position === "left")
             return bar.implicitWidth + gap;
@@ -130,7 +131,7 @@ Item {
         return borderThickness + gap;
     }
 
-    property real rightMargin: {
+    readonly property real targetRightMargin: {
         const gap = safeBorder.floating ? safeBorder.gap : 0;
         if (bar.isRight)
             return bar.implicitWidth + gap;
@@ -138,6 +139,17 @@ Item {
             return 80 + gap;
         return borderThickness + gap;
     }
+
+    readonly property real targetSafeX: targetLeftMargin
+    readonly property real targetSafeY: targetTopMargin
+    readonly property real targetSafeW: Math.max(100, (parent ? parent.width : 1920) - targetLeftMargin - targetRightMargin)
+    readonly property real targetSafeH: Math.max(100, (parent ? parent.height : 1080) - targetTopMargin - targetBottomMargin)
+    readonly property real morphPad: Math.max(14, Math.round((safeBorder.rounding ?? 24) * 0.75))
+
+    property real topMargin: targetTopMargin
+    property real bottomMargin: targetBottomMargin
+    property real leftMargin: targetLeftMargin
+    property real rightMargin: targetRightMargin
 
     // Secondary panel config
     readonly property bool secondaryPanelEnabled: Config.bar.secondaryPanel && Config.bar.secondaryPanel.enabled !== undefined ? Config.bar.secondaryPanel.enabled : true
@@ -747,17 +759,52 @@ Item {
         screen: root.screen
         visibilities: root.visibilities
         panels: root
+        drawerPillMorph: root.drawerPillMorph
 
-        x: root.solvedLayout.bottomX
-        Behavior on x {
-            enabled: launcher.visible
+        property real settledMorphX: Math.max(root.targetSafeX + root.morphPad, Math.min(root.targetSafeX + root.targetSafeW - width - root.morphPad, launcher.morphX))
+        Behavior on settledMorphX {
+            enabled: launcher.morphActive && !launcher.morphAnimating
             Anim { type: Anim.DefaultSpatial }
         }
-        anchors.bottom: parent.bottom
-        availableMaxHeight: root.solvedLayout.bottomMaxH
-        availableMaxWidth: root.solvedLayout.bottomMaxW
+        property real settledMorphY: {
+            const targetY = bar.isTop
+                ? launcher.morphY
+                : ((launcher.morphY + launcher.morphTargetH) - height);
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
+        }
+        Behavior on settledMorphY {
+            enabled: launcher.morphActive && !launcher.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
+        }
+
+        x: {
+            if (!launcher.morphActive)
+                return root.solvedLayout.bottomX;
+            if (launcher.morphAnimating)
+                return launcher.morphX - root.x;
+            return launcher.settledMorphX - root.x;
+        }
+        y: {
+            if (!launcher.morphActive)
+                return root.height - height - launcher.classicBottomMargin;
+            if (launcher.morphAnimating)
+                return launcher.morphY - root.y;
+            return launcher.settledMorphY - root.y;
+        }
+        width: (launcher.morphActive && launcher.morphAnimating) ? launcher.morphW : implicitWidth
+        height: (launcher.morphActive && launcher.morphAnimating) ? launcher.morphH : implicitHeight
+        Behavior on x {
+            enabled: launcher.visible && !launcher.morphActive
+            Anim { type: Anim.DefaultSpatial }
+        }
+        Behavior on height {
+            enabled: launcher.morphActive && !launcher.morphAnimating
+            Anim { type: Anim.FastSpatial }
+        }
+        availableMaxHeight: launcher.morphActive ? -1 : root.solvedLayout.bottomMaxH
+        availableMaxWidth: launcher.morphActive ? -1 : root.solvedLayout.bottomMaxW
         z: root.activeDrawerName === "launcher" ? 20 : 10
-        collisionSuppressed: root.isSuppressedByCollision("launcher")
+        collisionSuppressed: launcher.morphActive ? false : root.isSuppressedByCollision("launcher")
     }
 
     // Independent Wallpaper Selector drawer
@@ -787,6 +834,7 @@ Item {
         id: dashboard
 
         visibilities: root.visibilities
+        drawerPillMorph: root.drawerPillMorph
         slideEdge: root.edgeLayout.dashboardEdge
         centerOffsetX: bar.isHorizontal ? 0 : ((bar.isRight ? 1 : -1) * (bar.implicitWidth - root.borderThickness) / 2)
         targetDockedX: root.solvedLayout.dashX
@@ -807,6 +855,7 @@ Item {
         id: qspanel
 
         visibilities: root.visibilities
+        drawerPillMorph: root.drawerPillMorph
         popouts: popoutsWrapper.content
         slideFromLeft: root.edgeLayout.qsEdge === "left"
         panelSpaceAbove: Math.max(0, y - (safeBorder.floating ? 1 : 0))
@@ -816,27 +865,78 @@ Item {
         collisionSuppressed: root.isSuppressedByCollision("qspanel")
 
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
-        y: qspanel.isSeparateMode
-            ? (root.qsOnTop ? (safeBorder.floating ? 1 : 0) : (parent.height - height - (safeBorder.floating ? 1 : 0)))
-            : (safeBorder.floating ? 1 : 0)
-        height: qspanel.isSeparateMode ? Math.min(fullH, qspanel.compactHeight) : fullH
+        readonly property real morphFullH: Math.max(240, root.targetSafeH - root.morphPad * 2)
+        property real settledMorphY: {
+            const targetY = bar.isTop
+                ? qspanel.morphY
+                : ((qspanel.morphY + qspanel.morphTargetH) - height);
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
+        }
+        Behavior on settledMorphY {
+            enabled: qspanel.morphActive && !qspanel.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
+        }
+        y: {
+            if (qspanel.morphActive) {
+                if (qspanel.morphAnimating)
+                    return qspanel.morphY - root.y;
+                return qspanel.settledMorphY - root.y;
+            }
+            return qspanel.isSeparateMode
+                ? (root.qsOnTop ? (safeBorder.floating ? 1 : 0) : (parent.height - height - (safeBorder.floating ? 1 : 0)))
+                : (safeBorder.floating ? 1 : 0);
+        }
+        height: (qspanel.morphActive && qspanel.morphAnimating)
+            ? qspanel.morphH
+            : (qspanel.isSeparateMode
+                ? Math.min(qspanel.morphActive ? morphFullH : fullH, qspanel.compactHeight)
+                : (qspanel.morphActive ? morphFullH : fullH))
+        Behavior on height {
+            enabled: qspanel.morphActive && !qspanel.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
+        }
     }
 
     NotificationCenter.Wrapper {
         id: notificationcenter
 
         visibilities: root.visibilities
+        drawerPillMorph: root.drawerPillMorph
         slideFromLeft: root.edgeLayout.qsEdge === "left"
         z: root.activeDrawerName === "notificationcenter" ? 20 : 10
         collisionSuppressed: root.isSuppressedByCollision("notificationcenter")
 
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
+        readonly property real morphMaxH: Math.max(220, root.targetSafeH - root.morphPad * 2)
         readonly property real sideGap: Math.max(36, Math.ceil((safeBorder.smoothing ?? 32) * 1.25))
         readonly property real maxH: (qspanel.isSeparateMode && root.visibilities.qspanel)
             ? Math.max(180, fullH - qspanel.height - sideGap)
             : fullH
-        y: root.qsOnTop ? (parent.height - height - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0)
-        height: Math.min(maxH, notificationcenter.animatedHeight)
+        property real settledMorphY: {
+            const targetY = bar.isTop
+                ? notificationcenter.morphY
+                : ((notificationcenter.morphY + notificationcenter.morphTargetH) - height);
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
+        }
+        Behavior on settledMorphY {
+            enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
+        }
+        y: {
+            if (notificationcenter.morphActive) {
+                if (notificationcenter.morphAnimating)
+                    return notificationcenter.morphY - root.y;
+                return notificationcenter.settledMorphY - root.y;
+            }
+            return root.qsOnTop ? (parent.height - height - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0);
+        }
+        height: (notificationcenter.morphActive && notificationcenter.morphAnimating)
+            ? notificationcenter.morphH
+            : Math.min(notificationcenter.morphActive ? morphMaxH : maxH, notificationcenter.animatedHeight)
+        Behavior on height {
+            enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
+        }
     }
 
     property string activeDrawerName: ""
@@ -1048,6 +1148,13 @@ Item {
     function getOpenDrawerRect(name, layout) {
         const L = layout ?? root.solvedLayout;
         if (name === "dashboard") {
+            if (dashboard.morphActive) {
+                const dw = dashboard.morphAnimating ? dashboard.morphTargetW : (dashboard.width > 0 ? dashboard.width : dashboard.morphTargetW);
+                const dh = dashboard.morphAnimating ? dashboard.morphTargetH : (dashboard.height > 0 ? dashboard.height : dashboard.morphTargetH);
+                const dx = dashboard.morphAnimating ? (dashboard.morphTargetX - root.x) : Math.max(8, Math.min(root.width - dw - 8, dashboard.morphX - root.x));
+                const dy = dashboard.morphAnimating ? (dashboard.morphTargetY - root.y) : Math.max(8, Math.min(root.height - dh - 8, dashboard.morphY - root.y));
+                return { x: dx, y: dy, w: dw, h: dh };
+            }
             const dw = dashboard.implicitWidth > 0 ? dashboard.implicitWidth : dashboard.width;
             const dh = dashboard.implicitHeight > 0 ? dashboard.implicitHeight : dashboard.height;
             return {
@@ -1060,6 +1167,23 @@ Item {
             };
         }
         if (name === "launcher") {
+            if (launcher.morphActive) {
+                const lw = launcher.morphAnimating ? launcher.morphTargetW : (launcher.width > 0 ? launcher.width : launcher.morphTargetW);
+                const lh = launcher.morphAnimating ? launcher.morphTargetH : (launcher.height > 0 ? launcher.height : launcher.morphTargetH);
+                const lx = launcher.morphAnimating
+                    ? (launcher.morphTargetX - root.x)
+                    : Math.max(8, Math.min(root.width - lw - 8, launcher.morphX - root.x));
+                const lyRaw = launcher.morphAnimating
+                    ? (launcher.morphTargetY - root.y)
+                    : (bar.isTop ? (launcher.morphY - root.y) : ((launcher.morphY + launcher.morphTargetH) - lh - root.y));
+                const ly = launcher.morphAnimating ? lyRaw : Math.max(8, Math.min(root.height - lh - 8, lyRaw));
+                return {
+                    x: lx,
+                    y: ly,
+                    w: lw,
+                    h: lh
+                };
+            }
             const rawLw = launcher.implicitWidth > 0 ? launcher.implicitWidth : launcher.width;
             const lw = (L.bottomMaxW > 0) ? Math.min(rawLw, L.bottomMaxW) : rawLw;
             const rawLh = launcher.implicitHeight > 0 ? launcher.implicitHeight : launcher.height;
@@ -1070,6 +1194,16 @@ Item {
             return { x: L.bottomX, y: Math.max(0, root.height - wallpaperSelector.height), w: L.wpMaxW, h: wallpaperSelector.height };
         }
         if (name === "qspanel") {
+            if (qspanel.morphActive) {
+                const qw = qspanel.morphAnimating ? qspanel.morphTargetW : (qspanel.width > 0 ? qspanel.width : qspanel.morphTargetW);
+                const qh = qspanel.morphAnimating ? qspanel.morphTargetH : (qspanel.height > 0 ? qspanel.height : qspanel.morphTargetH);
+                const qx = qspanel.morphAnimating ? (qspanel.morphTargetX - root.x) : Math.max(8, Math.min(root.width - qw - 8, qspanel.morphX - root.x));
+                const qyRaw = qspanel.morphAnimating
+                    ? (qspanel.morphTargetY - root.y)
+                    : (bar.isTop ? (qspanel.morphY - root.y) : ((qspanel.morphY + qspanel.morphTargetH) - qh - root.y));
+                const qy = qspanel.morphAnimating ? qyRaw : Math.max(8, Math.min(root.height - qh - 8, qyRaw));
+                return { x: qx, y: qy, w: qw, h: qh };
+            }
             const qx = qspanel.slideFromLeft ? 0 : Math.max(0, root.width - qspanel.width);
             return { x: qx, y: qspanel.y, w: qspanel.width, h: qspanel.height };
         }
@@ -1362,6 +1496,9 @@ Item {
                     }
                     if (root.visibilities.notificationcenter) {
                         root.visibilities.notificationcenter = false;
+                    }
+                    if (root.visibilities.dashboard) {
+                        root.visibilities.dashboard = false;
                     }
                 }
             }

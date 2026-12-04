@@ -264,7 +264,7 @@ Singleton {
     function formatMonitorLua(m, useDesc) {
         const outName = (useDesc && m.description) ? ("desc:" + m.description) : m.name;
         if (m.disabled) {
-            return `hl.monitor({ output = '${outName}', mode = 'disable' })`;
+            return `hl.monitor({ output = '${outName}', disabled = true })`;
         }
 
         const modeStr = `${m.width}x${m.height}@${m.refreshRate}`;
@@ -276,6 +276,7 @@ Singleton {
 
         let lua = `hl.monitor({\n` +
                   `    output = '${outName}',\n` +
+                  `    disabled = false,\n` +
                   `    mode = '${modeStr}',\n` +
                   `    position = '${posStr}',\n` +
                   `    scale = ${scaleVal},\n` +

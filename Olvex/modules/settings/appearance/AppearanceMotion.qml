@@ -53,6 +53,25 @@ ColumnLayout {
         }
         
         SettingRow {
+            title: qsTr("Drawer transition")
+            description: qsTr("Slide drawers from screen edges or morph directly from taskbar pills")
+            OptionPicker {
+                readonly property var styleOptions: [
+                    { label: qsTr("Classic"), val: "classic" },
+                    { label: qsTr("Pill Morph"), val: "morph" }
+                ]
+                model: styleOptions
+                currentIndex: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic") ? 0 : 1
+                onSelected: i => {
+                    if (GlobalConfig.appearance && GlobalConfig.appearance.anim && i >= 0 && i < styleOptions.length) {
+                        GlobalConfig.appearance.anim.drawerStyle = styleOptions[i].val;
+                        GlobalConfig.save();
+                    }
+                }
+            }
+        }
+
+        SettingRow {
             title: qsTr("No Animation")
             description: qsTr("Disable all animations globally")
             divider: false

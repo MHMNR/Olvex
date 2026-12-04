@@ -19,6 +19,7 @@ Item {
     property var mediaMorph
     property var notificationMorph
     property var audioBrightnessMorph
+    property var drawerPillMorph
 
     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
     readonly property string position: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
@@ -52,6 +53,12 @@ Item {
     function handleWheel(pos: real, angleDelta: point) {
         if (content.item && content.item.handleWheel)
             content.item.handleWheel(pos, angleDelta);
+    }
+
+    function getPillRect(drawerName: string, targetItem) {
+        if (content.item && content.item.getPillRect)
+            return content.item.getPillRect(drawerName, targetItem);
+        return null;
     }
 
     clip: true
@@ -135,6 +142,7 @@ Item {
                 mediaMorph: root.mediaMorph
                 notificationMorph: root.notificationMorph
                 audioBrightnessMorph: root.audioBrightnessMorph
+                drawerPillMorph: root.drawerPillMorph
             }
         }
     }

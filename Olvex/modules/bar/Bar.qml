@@ -41,8 +41,39 @@ GridLayout {
     property var mediaMorph
     property var notificationMorph
     property var audioBrightnessMorph
+    property var drawerPillMorph
+    property Item clockPillItem: null
+    property Item statusPillItem: null
+    property Item notifPillItem: null
     readonly property int vPadding: Tokens.padding.large
     readonly property alias osIcon: osIconWrapper
+
+    function getPillRect(drawerName, targetItem) {
+        const anchor = targetItem ?? root;
+        let pill = null;
+        if (drawerName === "launcher")
+            pill = osIconWrapper;
+        else if (drawerName === "dashboard")
+            pill = clockPillItem;
+        else if (drawerName === "qspanel")
+            pill = statusPillItem;
+        else if (drawerName === "notificationcenter")
+            pill = notifPillItem;
+        if (pill && pill.width > 0 && pill.height > 0) {
+            const p = pill.mapToItem(anchor, 0, 0);
+            const p2 = pill.mapToItem(anchor, pill.width, pill.height);
+            return {
+                x: p.x,
+                y: p.y,
+                w: Math.max(1, p2.x - p.x),
+                h: Math.max(1, p2.y - p.y),
+                radius: Tokens.rounding.full,
+                color: Colours.tileSurface,
+                item: pill
+            };
+        }
+        return null;
+    }
 
     function expandMediaMorphFromPill(pill, art, controls,
                                       accent, buttonSize) {
@@ -268,6 +299,8 @@ GridLayout {
                         radius: Tokens.rounding.full
                         border.width: 0
                         border.color: "transparent"
+                        opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("dashboard")) ? 0 : 1
+                        Component.onCompleted: root.clockPillItem = clockPillContainer
 
                         MouseArea {
                             id: clockPillHover
@@ -276,6 +309,10 @@ GridLayout {
                             acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                if (root.drawerPillMorph) {
+                                    root.drawerPillMorph.toggle("dashboard", clockPillContainer, clockPillContainer.radius, Colours.tileSurface);
+                                    return;
+                                }
                                 const vis = root.visibilities ?? Visibilities.getForActive();
                                 if (vis)
                                     vis.dashboard = !vis.dashboard;
@@ -333,12 +370,18 @@ GridLayout {
                     sourceComponent: StatusIcons {
                         id: statusIcons
                         bar: root
+                        opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("qspanel")) ? 0 : 1
+                        Component.onCompleted: root.statusPillItem = statusIcons
 
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                if (root.drawerPillMorph) {
+                                    root.drawerPillMorph.toggle("qspanel", statusIcons, statusIcons.radius, Colours.tileSurface);
+                                    return;
+                                }
                                 if (root.visibilities) {
                                     root.visibilities.qspanel = !root.visibilities.qspanel;
                                 }

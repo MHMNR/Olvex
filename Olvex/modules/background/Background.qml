@@ -12,7 +12,7 @@ import qs.utils
 import "../setup"
 
 Variants {
-    model: Screens.screens.filter(s => GlobalConfig.forScreen(s.name).background.enabled)
+    model: Screens.screens
 
     StyledWindow {
         id: win
@@ -21,6 +21,19 @@ Variants {
 
         screen: modelData
         name: "background"
+        readonly property bool bgEnabled: Boolean(win.modelData && GlobalConfig.forScreen(win.modelData.name).background.enabled)
+        readonly property bool screenAlive: win.screen !== null && win.modelData !== null && win.bgEnabled
+        visible: win.screenAlive
+        onScreenChanged: {
+            if (!screen) {
+                clockLoader.active = false;
+                wallpaper.active = false;
+            }
+        }
+        Component.onDestruction: {
+            clockLoader.active = false;
+            wallpaper.active = false;
+        }
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled ? WlrLayer.Background : WlrLayer.Bottom
         color: contentItem.Config.background.wallpaperEnabled ? "black" : "transparent"
@@ -31,7 +44,7 @@ Variants {
         anchors.left: true
         anchors.right: true
 
-        readonly property string currentWallPath: Wallpapers.getMonitorWallpaper(win.modelData.name)
+        readonly property string currentWallPath: Wallpapers.getMonitorWallpaper(win.modelData ? win.modelData.name : "")
         readonly property string analysisImagePath: {
             const raw = win.currentWallPath;
             if (!raw) return "";
@@ -154,25 +167,25 @@ Variants {
                 asynchronous: true
 
                 anchors.fill: parent
-                active: Config.background.wallpaperEnabled
+                active: win.screenAlive && Config.background.wallpaperEnabled
 
                 sourceComponent: Olvex.BackgroundWallpaper {
                     screen: win.modelData
-                    source: Wallpapers.getMonitorWallpaper(win.modelData.name)
+                    source: Wallpapers.getMonitorWallpaper(win.modelData ? win.modelData.name : "")
 
                     Connections {
                         target: Wallpapers
 
                         function onActualCurrentChanged() {
-                            source = Wallpapers.getMonitorWallpaper(win.modelData.name);
+                            source = Wallpapers.getMonitorWallpaper(win.modelData ? win.modelData.name : "");
                         }
 
                         function onMonitorWallpapersChanged() {
-                            source = Wallpapers.getMonitorWallpaper(win.modelData.name);
+                            source = Wallpapers.getMonitorWallpaper(win.modelData ? win.modelData.name : "");
                         }
 
                         function onPerMonitorWallpaperChanged() {
-                            source = Wallpapers.getMonitorWallpaper(win.modelData.name);
+                            source = Wallpapers.getMonitorWallpaper(win.modelData ? win.modelData.name : "");
                         }
                     }
                 }
@@ -185,7 +198,7 @@ Variants {
             id: clockLoader
 
             asynchronous: true
-            active: (win.contentItem.Config.background && win.contentItem.Config.background.desktopClock ? win.contentItem.Config.background.desktopClock.enabled : true) && !SetupFactory.active
+            active: win.screenAlive && (win.contentItem.Config.background && win.contentItem.Config.background.desktopClock ? win.contentItem.Config.background.desktopClock.enabled : true) && !SetupFactory.active
 
             readonly property bool isAutoPlacement: win.isAutoPlacement
             readonly property real rawAutoX: (win.contentItem.Config.background && win.contentItem.Config.background.desktopClock) ? win.contentItem.Config.background.desktopClock.autoX : 100
@@ -252,7 +265,7 @@ Variants {
             }
 
             // Bake into GPU texture while sliding — eliminates expensive shader re-render per frame
-            layer.enabled: Boolean(clockYAnim.running || clockXAnim.running)
+            layer.enabled: win.screenAlive && Boolean(clockYAnim.running || clockXAnim.running)
             layer.smooth: true
             
             state: isAutoPlacement ? "" : (win.contentItem.Config.background && win.contentItem.Config.background.desktopClock ? win.contentItem.Config.background.desktopClock.position : "middle-center")
@@ -413,7 +426,7 @@ Variants {
                 uiScale: win.uiScale
 
                 // Bake into GPU texture while sliding — eliminates expensive shader re-render per frame
-                layer.enabled: clockYAnim.running || clockXAnim.running
+                layer.enabled: win.screenAlive && Boolean(clockYAnim.running || clockXAnim.running)
             }
         }
     }

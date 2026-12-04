@@ -1,7 +1,9 @@
 
 import QtQuick
+import QtQuick.Window
 import Olvex.Config
 import qs.components
+import qs.services
 
 Item {
     id: root
@@ -16,6 +18,25 @@ Item {
     readonly property bool contentReady: content.status === Loader.Ready
     property bool _warmedUp: false
     property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
+    property bool morphActive: false
+    property bool morphAnimating: false
+    property real morphX: 0
+    property real morphY: 0
+    property real morphW: 380
+    property real morphH: 320
+    property real morphRadius: 24
+    property real morphTargetX: 0
+    property real morphTargetY: 0
+    property real morphTargetW: 380
+    property real morphTargetH: 320
+    property real morphStartW: 40
+    property real morphStartH: 40
+    property real morphPillOpacity: 0
+    property real morphContentOpacity: 1.0
+    property color morphPillColor: Colours.tileSurface
+    property string morphOriginCorner: "bottomLeft"
+    property Item morphSourceItem: null
+    property var drawerPillMorph: null
 
     Timer {
         id: warmupTimer
@@ -24,11 +45,29 @@ Item {
         onTriggered: root._warmedUp = true
     }
 
-    visible: offsetScale < 1
-    x: slideFromLeft
-        ? ((-implicitWidth - 6) * offsetScale)
-        : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale)
-    width: implicitWidth
+    visible: morphActive || offsetScale < 1
+    property real settledMorphX: {
+        const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
+        const sx = (parent && parent.targetSafeX !== undefined) ? parent.targetSafeX : (parent ? parent.x : 0);
+        const sw = (parent && parent.targetSafeW !== undefined) ? parent.targetSafeW : (parent ? parent.width : 1920);
+        return Math.max(sx + pad, Math.min(sx + sw - width - pad, morphX));
+    }
+    Behavior on settledMorphX {
+        enabled: root.morphActive && !root.morphAnimating
+        Anim { type: Anim.DefaultSpatial }
+    }
+    x: {
+        if (morphActive) {
+            const px = parent ? parent.x : 0;
+            if (morphAnimating)
+                return morphX - px;
+            return settledMorphX - px;
+        }
+        return slideFromLeft
+            ? ((-implicitWidth - 6) * offsetScale)
+            : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale);
+    }
+    width: (morphActive && morphAnimating) ? morphW : implicitWidth
     readonly property real desiredHeight: (content.item ? content.item.naturalContentHeight : 220) + Tokens.padding.large * 2
     property real animatedHeight: desiredHeight
     Behavior on animatedHeight {
@@ -43,28 +82,87 @@ Item {
     Behavior on collisionFade {
         NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
     }
-    opacity: (1 - (offsetScale * offsetScale)) * collisionFade
+    opacity: morphActive ? 1.0 : ((1 - (offsetScale * offsetScale)) * collisionFade)
 
     Behavior on offsetScale {
+        enabled: !root.morphActive
         Anim {
             type: Anim.DefaultSpatial
         }
     }
 
-    Loader {
-        id: content
-
+    StyledClippingRect {
+        id: morphClip
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
+        isReady: false
+        Component.onCompleted: isReady = false
+        radius: root.morphActive ? root.morphRadius : 0
+        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        clip: root.morphActive
 
-        asynchronous: true
-        active: root.enabled && (root._warmedUp || root.shouldBeActive || root.visible)
+        Loader {
+            id: content
 
-        sourceComponent: Content {
-            width: content.width
-            height: content.height
-            props: root.props
-            visibilities: root.visibilities
+            x: (root.morphActive && root.morphAnimating) ? (morphClip.width - width) / 2 : Tokens.padding.large
+            y: (root.morphActive && root.morphAnimating) ? (morphClip.height - height) / 2 : Tokens.padding.large
+            width: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetW : morphClip.width) - Tokens.padding.large * 2)
+            height: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetH : morphClip.height) - Tokens.padding.large * 2)
+
+            asynchronous: true
+            active: root.enabled && (root._warmedUp || root.shouldBeActive || root.visible)
+            opacity: root.morphActive ? root.morphContentOpacity : 1.0
+            scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
+            transformOrigin: Item.Center
+
+            sourceComponent: Content {
+                width: content.width
+                height: content.height
+                props: root.props
+                visibilities: root.visibilities
+            }
+        }
+
+        Rectangle {
+            id: pillEcho
+            anchors.fill: parent
+            radius: morphClip.radius
+            color: root.morphPillColor
+            border.width: 0
+            border.color: "transparent"
+            opacity: root.morphActive ? root.morphPillOpacity : 0
+            visible: opacity > 0.001
+
+            Item {
+                anchors.centerIn: parent
+                width: (root.morphSourceItem && root.morphSourceItem.width > 0) ? root.morphSourceItem.width : root.morphStartW
+                height: (root.morphSourceItem && root.morphSourceItem.height > 0) ? root.morphSourceItem.height : root.morphStartH
+                scale: 0.94 + 0.06 * root.morphPillOpacity
+
+                ShaderEffectSource {
+                    anchors.fill: parent
+                    sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
+                    hideSource: sourceItem !== null
+                    live: true
+                    smooth: true
+                    Component.onDestruction: sourceItem = null
+                }
+            }
+        }
+
+        // In-flight press absorber: allows interrupting close or pill click even when Panels z > BarWrapper
+        MouseArea {
+            z: 99
+            anchors.fill: parent
+            enabled: root.morphActive && root.morphAnimating
+            acceptedButtons: Qt.LeftButton
+            onPressed: mouse => {
+                if (root.drawerPillMorph) {
+                    const pt = mapToItem(root.drawerPillMorph, mouse.x, mouse.y);
+                    mouse.accepted = root.drawerPillMorph.handleInFlightPress("notificationcenter", pt.x, pt.y);
+                } else {
+                    mouse.accepted = false;
+                }
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Window
 import Olvex.Config
 import qs.components
 import qs.components.widgets.clocks
@@ -8,6 +9,8 @@ import qs.services
 
 Item {
     id: root
+
+    readonly property bool hasWindow: root.Window.window !== null
 
     readonly property var _desktopClockCfg: (Config.background && Config.background.desktopClock)
         ? Config.background.desktopClock
@@ -91,26 +94,36 @@ Item {
     Loader {
         anchors.fill: parent
         z: -1
-        active: root.blurEnabled && root.hasCardSurface && root.wallpaper !== null && root.width > 0 && root.height > 0
+        active: root.hasWindow && root.blurEnabled && root.hasCardSurface && root.wallpaper !== null && root.wallpaper.Window.window !== null && root.width > 0 && root.height > 0
 
-        sourceComponent: MultiEffect {
-            id: clockBlurEffect
-            source: ShaderEffectSource {
+        sourceComponent: Item {
+            anchors.fill: parent
+
+            ShaderEffectSource {
                 id: clockWallSrc
-                sourceItem: root.wallpaper
+                anchors.fill: parent
+                visible: false
+                sourceItem: (root.hasWindow && root.wallpaper && root.wallpaper.Window.window !== null) ? root.wallpaper : null
                 sourceRect: Qt.rect(root.absX, root.absY, root.width * root.scale * root.parentUiScale, root.height * root.scale * root.parentUiScale)
                 live: true
                 recursive: false
                 hideSource: false
+                Component.onDestruction: sourceItem = null
             }
-            maskEnabled: true
-            maskSource: clockVisual
-            maskThresholdMin: 0.08
-            maskSpreadAtMin: 0.01
-            blurEnabled: true
-            blur: 1.0
-            blurMax: 64
-            autoPaddingEnabled: false
+
+            MultiEffect {
+                id: clockBlurEffect
+                anchors.fill: parent
+                source: clockWallSrc
+                maskEnabled: true
+                maskSource: clockVisual
+                maskThresholdMin: 0.08
+                maskSpreadAtMin: 0.01
+                blurEnabled: true
+                blur: 1.0
+                blurMax: 64
+                autoPaddingEnabled: false
+            }
         }
     }
 
@@ -124,7 +137,7 @@ Item {
     Item {
         id: clockVisual
         anchors.fill: parent
-        layer.enabled: root.blurEnabled && root.hasCardSurface && root.wallpaper !== null
+        layer.enabled: root.hasWindow && root.blurEnabled && root.hasCardSurface && root.wallpaper !== null
 
         Loader {
             id: styleLoader
@@ -711,7 +724,7 @@ Item {
                 StyledRect {
                     id: datePillMask
                     visible: false
-                    layer.enabled: true
+                    layer.enabled: root.hasWindow
                     anchors.fill: parent
                     radius: datePill.radius
                     color: "white"
@@ -719,31 +732,43 @@ Item {
 
                 Loader {
                     anchors.fill: parent
-                    active: root.blurEnabled && root.wallpaper !== null && datePill.width > 0 && datePill.height > 0
+                    active: root.hasWindow && root.blurEnabled && root.wallpaper !== null && root.wallpaper.Window.window !== null && datePill.width > 0 && datePill.height > 0
                     z: -1
 
-                    sourceComponent: MultiEffect {
-                        readonly property real sc: root.clockScale / root.renderBase
-                        readonly property point mappedPos: datePill.mapToItem(root, 0, 0)
-                        source: ShaderEffectSource {
+                    sourceComponent: Item {
+                        anchors.fill: parent
+
+                        ShaderEffectSource {
                             id: datePillWallSrc
-                            sourceItem: root.wallpaper
-                            sourceRect: Qt.rect(
-                                root.absX + mappedPos.x * root.scale * root.parentUiScale,
-                                root.absY + mappedPos.y * root.scale * root.parentUiScale,
-                                datePill.width * sc * root.scale * root.parentUiScale,
-                                datePill.height * sc * root.scale * root.parentUiScale
-                            )
+                            anchors.fill: parent
+                            visible: false
+                            sourceItem: (root.hasWindow && root.wallpaper && root.wallpaper.Window.window !== null) ? root.wallpaper : null
+                            sourceRect: {
+                                const sc = root.clockScale / root.renderBase;
+                                const mappedPos = datePill.mapToItem(root, 0, 0);
+                                return Qt.rect(
+                                    root.absX + mappedPos.x * root.scale * root.parentUiScale,
+                                    root.absY + mappedPos.y * root.scale * root.parentUiScale,
+                                    datePill.width * sc * root.scale * root.parentUiScale,
+                                    datePill.height * sc * root.scale * root.parentUiScale
+                                );
+                            }
                             live: true
                             recursive: false
                             hideSource: false
+                            Component.onDestruction: sourceItem = null
                         }
-                        maskEnabled: true
-                        maskSource: datePillMask
-                        blurEnabled: true
-                        blur: 1.0
-                        blurMax: 48
-                        autoPaddingEnabled: false
+
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: datePillWallSrc
+                            maskEnabled: true
+                            maskSource: datePillMask
+                            blurEnabled: true
+                            blur: 1.0
+                            blurMax: 48
+                            autoPaddingEnabled: false
+                        }
                     }
                 }
 

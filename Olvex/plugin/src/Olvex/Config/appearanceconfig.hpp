@@ -215,6 +215,7 @@ class AppearanceAnim : public ConfigObject {
     QML_ANONYMOUS
 
     CONFIG_SUBOBJECT(AnimDurations, durations)
+    CONFIG_GLOBAL_PROPERTY(QString, drawerStyle, QStringLiteral("morph"))
 
 public:
     explicit AppearanceAnim(QObject* parent = nullptr)

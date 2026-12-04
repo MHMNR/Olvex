@@ -67,7 +67,7 @@ StyledWindow {
     property real borderRounding: hasFullscreen ? 0 : safeBorder.rounding
     readonly property real drawerRounding: hasFullscreen ? 0 : (safeBorder.drawerRounding ?? Math.max(0, safeBorder.rounding - (safeBorder.gap ?? 5)))
     property real shadowOpacity: hasFullscreen ? 0 : 0.7
-    readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
+    readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || drawerPillMorph.animating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
 
     property real topBorderHeight: {
         if (hasFullscreen)
@@ -212,6 +212,7 @@ StyledWindow {
                                         || notifMorph.morphAnimating
                                         || audioBrightnessMorph.active
                                         || audioBrightnessMorph.morphAnimating
+                                        || drawerPillMorph.animating
 
     Region {
         id: emptyRegion
@@ -587,7 +588,7 @@ StyledWindow {
 
             Panels {
                 id: panels
-                z: visibilities.powermenu ? 100 : 0
+                z: visibilities.powermenu ? 100 : (drawerPillMorph.animating ? 50 : 0)
 
                 screen: root.screen
                 visibilities: visibilities
@@ -598,6 +599,7 @@ StyledWindow {
 
                 // Wire the flying-icon morph overlay back into Panels so GridAppItem → Panels.triggerAppMorph reaches it
                 appLaunchMorph: appLaunchMorphId
+                drawerPillMorph: drawerPillMorph
 
                 qspanel.deformMatrix: utilsBg.rawDeformMatrix
 
@@ -641,6 +643,7 @@ StyledWindow {
                 mediaMorph: morph
                 notificationMorph: notifMorph
                 audioBrightnessMorph: audioBrightnessMorph
+                drawerPillMorph: drawerPillMorph
 
                 fullscreen: root.hasFullscreen
                 safeBorder: root.safeBorder
@@ -782,6 +785,15 @@ StyledWindow {
             screen: root.screen
         }
 
+        DrawerPillMorph {
+            id: drawerPillMorph
+
+            panels: panels
+            bar: bar
+            visibilities: visibilities
+            drawerRounding: root.drawerRounding
+        }
+
         // Flying-icon overlay for launcher → pinned-dock morph
         AppLaunchMorph {
             id: appLaunchMorphId
@@ -800,7 +812,7 @@ StyledWindow {
     component PanelBg: BlobRect {
         required property Item panel
         property real deformAmount: 0.15
-        readonly property bool active: panel.visible
+        readonly property bool active: panel.visible && !(panel.morphActive ?? false)
 
         group: root.safeBorder.floating ? drawerGroup : blobGroup
         visible: implicitWidth > 0 && implicitHeight > 0
@@ -810,7 +822,7 @@ StyledWindow {
         height: implicitHeight
         implicitWidth: active ? panel.width : 0
         implicitHeight: active ? panel.height : 0
-        radius: root.drawerRounding
-        deformScale: (deformAmount * Config.appearance.deformScale) / 10000
+        radius: (panel.morphActive ?? false) ? (panel.morphRadius ?? root.drawerRounding) : root.drawerRounding
+        deformScale: (panel.morphActive ?? false) ? 0 : ((deformAmount * Config.appearance.deformScale) / 10000)
     }
 }

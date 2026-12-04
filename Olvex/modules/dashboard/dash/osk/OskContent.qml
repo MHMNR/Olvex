@@ -1,7 +1,7 @@
 import QtQuick
 import QtCore
 import QtQuick.Layouts
-import QtCore
+import QtQuick.Window
 import Olvex.Config
 import "layouts.js" as Layouts
 
@@ -77,12 +77,13 @@ Item {
     ShaderEffectSource {
         id: layoutSnapshot
         anchors.fill: parent
-        sourceItem: (root.currentLayout && root.currentLayout.isCustom) ? customLoader : primaryLoader
+        sourceItem: root.Window.window !== null ? ((root.currentLayout && root.currentLayout.isCustom) ? customLoader : primaryLoader) : null
         live: false 
         recursive: false
         opacity: 0
         visible: opacity > 0
         z: 10
+        Component.onDestruction: sourceItem = null
         
         property real offset: 0
         transform: Translate { x: layoutSnapshot.offset }

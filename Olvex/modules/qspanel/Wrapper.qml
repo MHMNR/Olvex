@@ -1,7 +1,9 @@
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import Olvex.Config
 import qs.components
+import qs.services
 import qs.modules.bar.popouts as BarPopouts
 
 Item {
@@ -54,6 +56,25 @@ Item {
     readonly property bool contentReady: content.status === Loader.Ready
     property bool _warmedUp: false
     property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
+    property bool morphActive: false
+    property bool morphAnimating: false
+    property real morphX: 0
+    property real morphY: 0
+    property real morphW: 420
+    property real morphH: 520
+    property real morphRadius: 24
+    property real morphTargetX: 0
+    property real morphTargetY: 0
+    property real morphTargetW: 420
+    property real morphTargetH: 520
+    property real morphStartW: 40
+    property real morphStartH: 40
+    property real morphPillOpacity: 0
+    property real morphContentOpacity: 1.0
+    property color morphPillColor: Colours.tileSurface
+    property string morphOriginCorner: "bottomLeft"
+    property Item morphSourceItem: null
+    property var drawerPillMorph: null
     property real sidebarLerp
     readonly property bool needsKeyboard: (content.item as Content)?.needsKeyboard ?? false
 
@@ -77,13 +98,30 @@ Item {
         }
     }
 
-    visible: offsetScale < 1 || (peekOffset > 0 && Config.qspanel.enabled)
-    // Slide from left or right edge: offsetScale 1 = fully off-screen, 0 = docked
-    // peekOffset pulls a thin strip into view while closed
-    x: slideFromLeft
-        ? ((-implicitWidth - 6) * offsetScale + peekOffset * offsetScale)
-        : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale - peekOffset * offsetScale)
-    width: implicitWidth
+    visible: morphActive || offsetScale < 1 || (peekOffset > 0 && Config.qspanel.enabled)
+    // Slide from left or right edge, or morph from bar pill
+    property real settledMorphX: {
+        const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
+        const sx = (parent && parent.targetSafeX !== undefined) ? parent.targetSafeX : (parent ? parent.x : 0);
+        const sw = (parent && parent.targetSafeW !== undefined) ? parent.targetSafeW : (parent ? parent.width : 1920);
+        return Math.max(sx + pad, Math.min(sx + sw - width - pad, morphX));
+    }
+    Behavior on settledMorphX {
+        enabled: root.morphActive && !root.morphAnimating
+        Anim { type: Anim.DefaultSpatial }
+    }
+    x: {
+        if (morphActive) {
+            const px = parent ? parent.x : 0;
+            if (morphAnimating)
+                return morphX - px;
+            return settledMorphX - px;
+        }
+        return slideFromLeft
+            ? ((-implicitWidth - 6) * offsetScale + peekOffset * offsetScale)
+            : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale - peekOffset * offsetScale);
+    }
+    width: (morphActive && morphAnimating) ? morphW : implicitWidth
     implicitWidth: Math.min(parent ? Math.max(300, parent.width - 24) : Tokens.sizes.qspanel.width, Tokens.sizes.qspanel.width)
     // Fallback when not yet anchored
     implicitHeight: parent ? parent.height : ((content.item?.implicitHeight || 0) + content.anchors.margins * 2)
@@ -92,7 +130,7 @@ Item {
     Behavior on collisionFade {
         NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
     }
-    opacity: ((hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)) * collisionFade
+    opacity: morphActive ? 1.0 : (((hovered || peekOffset > 0) ? 1 : 1 - (offsetScale * offsetScale)) * collisionFade)
 
     states: State {
         name: "attachedToSidebar"
@@ -125,32 +163,91 @@ Item {
     ]
 
     Behavior on offsetScale {
+        enabled: !root.morphActive
         Anim {
             type: Anim.DefaultSpatial
         }
     }
 
-    Loader {
-        id: content
-
+    StyledClippingRect {
+        id: morphClip
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
+        isReady: false
+        Component.onCompleted: isReady = false
+        radius: root.morphActive ? root.morphRadius : 0
+        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        clip: root.morphActive && root.morphAnimating
 
-        asynchronous: true
-        active: root.contentActive
+        Loader {
+            id: content
 
-        sourceComponent: Content {
-            // Fill the loader so ColumnLayout can expand the notification tile
-            width: content.width
-            height: content.height
-            props: root.props
-            visibilities: root.visibilities
-            popouts: root.popouts
-            deformMatrix: root.deformMatrix
-            slideFromLeft: root.slideFromLeft
-            panelSpaceAbove: root.panelSpaceAbove
-            panelSpaceBelow: root.panelSpaceBelow
-            panelSpaceInward: root.panelSpaceInward
+            x: (root.morphActive && root.morphAnimating) ? (morphClip.width - width) / 2 : Tokens.padding.large
+            y: (root.morphActive && root.morphAnimating) ? (morphClip.height - height) / 2 : Tokens.padding.large
+            width: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetW : morphClip.width) - Tokens.padding.large * 2)
+            height: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetH : morphClip.height) - Tokens.padding.large * 2)
+
+            asynchronous: true
+            active: root.contentActive
+            opacity: root.morphActive ? root.morphContentOpacity : 1.0
+            scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
+            transformOrigin: Item.Center
+
+            sourceComponent: Content {
+                // Fill the loader so ColumnLayout can expand the notification tile
+                width: content.width
+                height: content.height
+                props: root.props
+                visibilities: root.visibilities
+                popouts: root.popouts
+                deformMatrix: root.deformMatrix
+                slideFromLeft: root.slideFromLeft
+                panelSpaceAbove: root.panelSpaceAbove
+                panelSpaceBelow: root.panelSpaceBelow
+                panelSpaceInward: root.panelSpaceInward
+            }
+        }
+
+        Rectangle {
+            id: pillEcho
+            anchors.fill: parent
+            radius: morphClip.radius
+            color: root.morphPillColor
+            border.width: 0
+            border.color: "transparent"
+            opacity: root.morphActive ? root.morphPillOpacity : 0
+            visible: opacity > 0.001
+
+            Item {
+                anchors.centerIn: parent
+                width: (root.morphSourceItem && root.morphSourceItem.width > 0) ? root.morphSourceItem.width : root.morphStartW
+                height: (root.morphSourceItem && root.morphSourceItem.height > 0) ? root.morphSourceItem.height : root.morphStartH
+                scale: 0.94 + 0.06 * root.morphPillOpacity
+
+                ShaderEffectSource {
+                    anchors.fill: parent
+                    sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
+                    hideSource: sourceItem !== null
+                    live: true
+                    smooth: true
+                    Component.onDestruction: sourceItem = null
+                }
+            }
+        }
+
+        // In-flight press absorber: allows interrupting close or pill click even when Panels z > BarWrapper
+        MouseArea {
+            z: 99
+            anchors.fill: parent
+            enabled: root.morphActive && root.morphAnimating
+            acceptedButtons: Qt.LeftButton
+            onPressed: mouse => {
+                if (root.drawerPillMorph) {
+                    const pt = mapToItem(root.drawerPillMorph, mouse.x, mouse.y);
+                    mouse.accepted = root.drawerPillMorph.handleInFlightPress("qspanel", pt.x, pt.y);
+                } else {
+                    mouse.accepted = false;
+                }
+            }
         }
     }
 

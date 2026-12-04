@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
+import QtQuick.Window
 import QtMultimedia
 import Quickshell
 import Olvex
@@ -489,22 +490,24 @@ Item {
 
     ShaderEffectSource {
         id: srcCurrent
-        sourceItem: root.effectActive ? currentImage : null
+        sourceItem: (root.Window.window !== null && root.effectActive) ? currentImage : null
         hideSource: root.effectActive
         live: root.effectActive
         mipmap: false
         recursive: false
         textureSize: Qt.size(root.textureWidth, root.textureHeight)
+        Component.onDestruction: sourceItem = null
     }
 
     ShaderEffectSource {
         id: srcNext
-        sourceItem: root.effectActive ? nextImage : null
+        sourceItem: (root.Window.window !== null && root.effectActive) ? nextImage : null
         hideSource: root.effectActive
         live: root.effectActive
         mipmap: false
         recursive: false
         textureSize: Qt.size(root.textureWidth, root.textureHeight)
+        Component.onDestruction: sourceItem = null
     }
 
     Rectangle {
@@ -517,11 +520,12 @@ Item {
 
     ShaderEffectSource {
         id: srcDummy
-        sourceItem: dummyRect
+        sourceItem: (root.Window.window !== null && root.effectActive) ? dummyRect : null
         hideSource: true
         live: false
         mipmap: false
         recursive: false
+        Component.onDestruction: sourceItem = null
     }
 
     Loader {

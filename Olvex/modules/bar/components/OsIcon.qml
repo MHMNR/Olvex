@@ -40,6 +40,10 @@ Item {
             }
         }
         onClicked: {
+            if (root.bar && root.bar.drawerPillMorph) {
+                root.bar.drawerPillMorph.toggle("launcher", bgContainer, bgContainer.radius, bgContainer.color);
+                return;
+            }
             const v = root.visibilities ?? Visibilities.getForActive();
             if (v)
                 v.launcher = !v.launcher;
@@ -85,6 +89,7 @@ Item {
         transformOrigin: Item.Center
         radius: Tokens.rounding.full
         color: root.bgColor
+        opacity: (root.bar && root.bar.drawerPillMorph && root.bar.drawerPillMorph.isPillHidden("launcher")) ? 0 : 1
 
         Rectangle {
             anchors.fill: parent
