@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
@@ -1891,9 +1892,18 @@ StyledRect {
             // ── Scrollable Categorized Available Tiles Tray ──────────────────
             Flickable {
                 id: trayFlick
-                readonly property real maxTrayH: (root.contentRoot && root.contentRoot.height > 0)
-                    ? Math.max(140, root.contentRoot.height - Tokens.padding.large * 2 - editActionBar.implicitHeight - editBoxFrame.Layout.preferredHeight - editHintText.implicitHeight - editHintText.Layout.topMargin - editHintText.Layout.bottomMargin - editView.spacing * 3 - 16)
-                    : 280
+                readonly property real screenBudgetH: {
+                    if (!root.isSeparateMode)
+                        return (root.contentRoot && root.contentRoot.height > 0) ? root.contentRoot.height : 560;
+                    const winH = root.Window.window
+                        ? (root.Window.window.virtualHeight > 0 ? root.Window.window.virtualHeight : root.Window.window.height)
+                        : 900;
+                    return Math.max(540, Math.min(winH - 96, 840));
+                }
+                readonly property real maxTrayH: Math.max(
+                    root.isSeparateMode ? 220 : 140,
+                    screenBudgetH - Tokens.padding.large * 2 - editActionBar.implicitHeight - editBoxFrame.Layout.preferredHeight - editHintText.implicitHeight - editHintText.Layout.topMargin - editHintText.Layout.bottomMargin - editView.spacing * 3 - 16
+                )
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(maxTrayH, trayCol.implicitHeight)
                 contentWidth: width
