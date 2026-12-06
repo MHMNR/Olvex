@@ -35,8 +35,12 @@ Item {
     readonly property alias morphCard: morphCard
 
     property bool active: false
-    property bool morphAnimating: expandTransition.running || collapseTransition.running
-    property bool closingDown: false
+    property string phase: "idle" // "idle" | "opening" | "closing"
+    property int animGeneration: 0
+    property int _runningGen: 0
+    property bool isInterrupt: false
+    readonly property bool morphAnimating: phase !== "idle"
+    readonly property bool closingDown: phase === "closing"
     property string activeMetric: "volume" // "volume" | "brightness" | "mic"
 
     property real startX: 0
@@ -48,16 +52,32 @@ Item {
     property real realIconW: 48
     property real realIconH: 48
 
-    readonly property real endRadius: 24
+    readonly property real endRadius: (Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
     readonly property real startRadius: Math.min(startW, startH) / 2
 
-    // ── M3 Expressive Tokens (Gentle Spring Bounce ~7%, tuned slightly softer than MediaMorph) ──
-    readonly property int expandDur: 420
-    readonly property int collapseDur: 280
-    readonly property var gentleSpringCurve: [0.32, 1.07, 0.36, 1.015, 1.0, 1.0]
-    readonly property var spatialEasing: gentleSpringCurve
-    readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
-    readonly property int contentRevealDelay: 130
+    // Live physical morph state (matches DrawerPillMorph physics)
+    property real morphX: 0
+    property real morphY: 0
+    property real morphW: 48
+    property real morphH: 48
+    property real morphRadius: 24
+    property real morphPillOpacity: 0.0
+    property real morphContentOpacity: 1.0
+
+    property real targetX: 0
+    property real targetY: 0
+    property real targetW: 380
+    property real targetH: 260
+    property real targetR: endRadius
+
+    // ── M3 Expressive Motion Tokens (identical to DrawerPillMorph) ──
+    readonly property real speedScale: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations)
+        ? Math.max(0.05, GlobalConfig.appearance.anim.durations.scale)
+        : 1.0
+    readonly property int openDur: Math.max(1, Math.round(420 * speedScale))
+    readonly property int closeDur: Math.max(1, Math.round(320 * speedScale))
+    readonly property var openCurve: [0.32, 1.07, 0.36, 1.015, 1.0, 1.0]
+    readonly property var closeCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
 
     readonly property real endW: 380
     readonly property real contentInnerW: endW - 36
@@ -65,18 +85,18 @@ Item {
 
     property real endH: targetEndH
     Behavior on endH {
-        enabled: morphCard.state === "expanded" && !root.morphAnimating
+        enabled: root.active && !root.morphAnimating
         NumberAnimation {
-            duration: 280
+            duration: Math.max(1, Math.round(280 * root.speedScale))
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.gentleSpringCurve
+            easing.bezierCurve: root.openCurve
         }
     }
 
     readonly property string barPosition: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
     readonly property bool isHorizontalBar: barPosition === "top" || barPosition === "bottom"
     readonly property bool opensRight: startX < root.width / 2
-    readonly property real targetEndX: isHorizontalBar ? (startX + (startW - endW) / 2) : (opensRight ? startX + startW + 20 : startX - endW - 20)
+    readonly property real targetEndX: isHorizontalBar ? (startX + (startW - endW) / 2) : (opensRight ? startX + startW + 14 : startX - endW - 14)
     readonly property real endX: Math.max(16, Math.min(root.width - root.endW - 16, targetEndX))
 
     readonly property real targetEndY: Math.max(
@@ -84,17 +104,17 @@ Item {
         Math.min(
             root.height - targetEndH - 32,
             isHorizontalBar
-                ? (barPosition === "top" ? (startY + startH + 20) : (startY - targetEndH - 20))
+                ? (barPosition === "top" ? (startY + startH + 14) : (startY - targetEndH - 14))
                 : (startY + (startH - targetEndH) / 2)
         )
     )
     property real endY: targetEndY
     Behavior on endY {
-        enabled: morphCard.state === "expanded" && !root.morphAnimating
+        enabled: root.active && !root.morphAnimating
         NumberAnimation {
-            duration: 280
+            duration: Math.max(1, Math.round(280 * root.speedScale))
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.gentleSpringCurve
+            easing.bezierCurve: root.openCurve
         }
     }
 
@@ -102,6 +122,19 @@ Item {
     z: 2000
 
     function start(x, y, w, h, iconX, iconY, iconW, iconH, metric) {
+        // Already open or opening (and not mid-close): toggle collapse smoothly
+        if (root.active && root.phase !== "closing") {
+            root.collapse();
+            return;
+        }
+
+        const fromMidClose = root.phase === "closing";
+
+        animGeneration++;
+        openAnim.stop();
+        closeAnim.stop();
+        _runningGen = animGeneration;
+
         startX = x;
         startY = y;
         startW = w;
@@ -113,66 +146,203 @@ Item {
         if (metric)
             activeMetric = metric;
 
-        // HyperOS/M3 Interrupt Reversal: if closing down, reverse immediately
-        if (root.active && root.closingDown) {
-            hideTimer.stop();
-            root.closingDown = false;
-            morphCard.state = "expanded";
-            return;
+        if (!fromMidClose) {
+            morphX = startX;
+            morphY = startY;
+            morphW = startW;
+            morphH = startH;
+            morphRadius = startRadius;
+            morphPillOpacity = 1.0;
+            morphContentOpacity = 0.0;
         }
 
-        // If already expanded, toggle collapse
-        if (root.active && !root.closingDown && morphCard.state === "expanded") {
-            root.collapse();
-            return;
-        }
-
-        hideTimer.stop();
-        expandDeferred.stop();
-        closingDown = false;
-
-        morphCard.opacity = 1.0;
-        morphCard.scale = 1.0;
-        morphCard.x = startX;
-        morphCard.y = startY;
-        morphCard.width = startW;
-        morphCard.height = startH;
-        morphCard.radius = startRadius;
+        isInterrupt = fromMidClose;
+        targetX = root.endX;
+        targetY = root.endY;
+        targetW = root.endW;
+        targetH = root.endH;
+        targetR = root.endRadius;
 
         active = true;
-        morphCard.state = "docked";
-        expandDeferred.start();
+        phase = "opening";
+        openAnim.restart();
     }
 
     function collapse() {
-        if (hideTimer.running)
+        if ((!root.active && root.phase === "idle") || root.phase === "closing")
             return;
-        closingDown = true;
-        morphCard.state = "docked";
-        hideTimer.start();
+
+        const fromMidOpen = root.phase === "opening";
+
+        animGeneration++;
+        openAnim.stop();
+        closeAnim.stop();
+        _runningGen = animGeneration;
+
+        if (!fromMidOpen) {
+            morphX = morphCard.x;
+            morphY = morphCard.y;
+            morphW = morphCard.width;
+            morphH = morphCard.height;
+            morphRadius = morphCard.radius;
+            morphContentOpacity = 1.0;
+            morphPillOpacity = 0.0;
+        }
+
+        isInterrupt = fromMidOpen;
+        targetX = root.startX;
+        targetY = root.startY;
+        targetW = root.startW;
+        targetH = root.startH;
+        targetR = root.startRadius;
+
+        phase = "closing";
+        closeAnim.restart();
     }
 
     function close() {
         collapse();
     }
 
-    Timer {
-        id: expandDeferred
-        interval: 16
-        repeat: false
-        onTriggered: {
-            if (root.active && !root.closingDown)
-                morphCard.state = "expanded";
+    ParallelAnimation {
+        id: openAnim
+
+        NumberAnimation {
+            target: root
+            property: "morphX"
+            to: root.targetX
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphY"
+            to: root.targetY
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphW"
+            to: root.targetW
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphH"
+            to: root.targetH
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphRadius"
+            to: root.targetR
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphPillOpacity"
+            to: 0.0
+            duration: Math.max(1, Math.round(110 * root.speedScale))
+            easing.type: Easing.OutQuad
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(50 * root.speedScale)) }
+            NumberAnimation {
+                target: root
+                property: "morphContentOpacity"
+                to: 1.0
+                duration: Math.max(1, Math.round(190 * root.speedScale))
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        onFinished: {
+            if (root._runningGen !== root.animGeneration || root.phase !== "opening")
+                return;
+            root.morphPillOpacity = 0.0;
+            root.morphContentOpacity = 1.0;
+            root.morphRadius = root.endRadius;
+            root.isInterrupt = false;
+            root.phase = "idle";
         }
     }
 
-    Timer {
-        id: hideTimer
-        interval: root.collapseDur
-        repeat: false
-        onTriggered: {
+    ParallelAnimation {
+        id: closeAnim
+
+        NumberAnimation {
+            target: root
+            property: "morphX"
+            to: root.targetX
+            duration: root.closeDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphY"
+            to: root.targetY
+            duration: root.closeDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphW"
+            to: root.targetW
+            duration: root.closeDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphH"
+            to: root.targetH
+            duration: root.closeDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphRadius"
+            to: root.targetR
+            duration: Math.max(1, Math.round(root.closeDur * 0.85))
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphContentOpacity"
+            to: 0.0
+            duration: Math.max(1, Math.round(root.closeDur * 0.36))
+            easing.type: Easing.OutCubic
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: root.isInterrupt ? Math.max(0, Math.round(root.closeDur * 0.12)) : Math.max(0, Math.round(root.closeDur * 0.25)) }
+            NumberAnimation {
+                target: root
+                property: "morphPillOpacity"
+                to: 1.0
+                duration: Math.max(1, Math.round(root.closeDur * 0.62))
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        onFinished: {
+            if (root._runningGen !== root.animGeneration || root.phase !== "closing")
+                return;
             root.active = false;
-            root.closingDown = false;
+            root.isInterrupt = false;
+            root.phase = "idle";
         }
     }
 
@@ -186,20 +356,18 @@ Item {
         onClicked: root.collapse()
     }
 
-    // Material 3 Morphing Card Container
+    // Material 3 Physical Morphing Card Container
     Rectangle {
         id: morphCard
 
-        x: root.startX
-        y: root.startY
-        width: root.startW
-        height: root.startH
-        radius: root.startRadius
+        x: root.morphAnimating ? root.morphX : root.endX
+        y: root.morphAnimating ? root.morphY : root.endY
+        width: root.morphAnimating ? root.morphW : root.endW
+        height: root.morphAnimating ? root.morphH : root.endH
+        radius: root.morphAnimating ? root.morphRadius : root.endRadius
         color: "transparent"
-        clip: false
+        clip: root.morphAnimating
         z: 1
-
-        state: "docked"
 
         readonly property color opaqueTileBg: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
 
@@ -209,6 +377,8 @@ Item {
             anchors.fill: parent
             radius: morphCard.radius
             color: morphCard.opaqueTileBg
+            border.width: 0
+            border.color: "transparent"
             antialiasing: true
             smooth: true
         }
@@ -217,204 +387,32 @@ Item {
         MouseArea {
             z: 99
             anchors.fill: parent
-            enabled: morphCard.state === "docked" || root.closingDown
+            enabled: root.closingDown
             onClicked: mouse => {
                 mouse.accepted = true;
                 root.start(root.startX, root.startY, root.startW, root.startH, root.realIconX, root.realIconY, root.realIconW, root.realIconH, root.activeMetric);
             }
         }
 
-        states: [
-            State {
-                name: "docked"
-                PropertyChanges {
-                    target: morphCard
-                    x: root.startX
-                    y: root.startY
-                    width: root.startW
-                    height: root.startH
-                    radius: root.startRadius
-                }
-                PropertyChanges {
-                    target: cardBg
-                    color: morphCard.opaqueTileBg
-                }
-                PropertyChanges {
-                    target: cardContent
-                    opacity: 0
-                    slideY: 12
-                }
-                PropertyChanges {
-                    target: collapsedPillContent
-                    opacity: 1
-                    scale: 1.0
-                }
-            },
-            State {
-                name: "expanded"
-                PropertyChanges {
-                    target: morphCard
-                    x: root.endX
-                    y: root.endY
-                    width: root.endW
-                    height: root.endH
-                    radius: root.endRadius
-                }
-                PropertyChanges {
-                    target: cardBg
-                    color: morphCard.opaqueTileBg
-                }
-                PropertyChanges {
-                    target: cardContent
-                    opacity: 1
-                    slideY: 0
-                }
-                PropertyChanges {
-                    target: collapsedPillContent
-                    opacity: 0
-                    scale: 0.92
-                }
-            }
-        ]
+        // Pill Echo: solid orb surface + centered resting dial crossfading with expanded card content
+        Rectangle {
+            id: pillEcho
+            anchors.fill: parent
+            radius: morphCard.radius
+            color: morphCard.opaqueTileBg
+            border.width: 0
+            border.color: "transparent"
+            opacity: root.morphPillOpacity
+            visible: opacity > 0.001
+            z: 5
 
-        transitions: [
-            Transition {
-                id: expandTransition
-                from: "docked"
-                to: "expanded"
-                ParallelAnimation {
-                    // Container bounds travel (Calibrated gentle spring ~7%)
-                    NumberAnimation {
-                        target: morphCard
-                        properties: "x,y,width,height"
-                        duration: root.expandDur
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.spatialEasing
-                    }
-                    // Color transition
-                    ColorAnimation {
-                        target: cardBg
-                        property: "color"
-                        duration: root.expandDur
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.spatialEasing
-                    }
-                    // Shape mask morph
-                    NumberAnimation {
-                        target: morphCard
-                        property: "radius"
-                        duration: Math.round(root.expandDur * 0.75)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.spatialEasing
-                    }
-                    // Pill content fades out cleanly & quickly (exact 90ms matching notif pill)
-                    ParallelAnimation {
-                        NumberAnimation {
-                            target: collapsedPillContent
-                            property: "opacity"
-                            duration: 90
-                            easing: Tokens.anim.expressiveFastSpatial
-                        }
-                        NumberAnimation {
-                            target: collapsedPillContent
-                            property: "scale"
-                            duration: 90
-                            easing: Tokens.anim.expressiveFastSpatial
-                        }
-                    }
-                    // Expanded content reveals smoothly once container is wide enough (exact 130ms delay + spatialEasingDecel)
-                    SequentialAnimation {
-                        PauseAnimation { duration: root.contentRevealDelay }
-                        ParallelAnimation {
-                            NumberAnimation {
-                                target: cardContent
-                                property: "opacity"
-                                duration: root.expandDur - root.contentRevealDelay
-                                easing: root.spatialEasingDecel
-                            }
-                            NumberAnimation {
-                                target: cardContent
-                                property: "slideY"
-                                duration: root.expandDur - root.contentRevealDelay
-                                easing: root.spatialEasingDecel
-                            }
-                        }
-                    }
-                }
-            },
-            Transition {
-                id: collapseTransition
-                from: "expanded"
-                to: "docked"
-                onRunningChanged: {
-                    if (!running && root.closingDown) {
-                        hideTimer.stop();
-                        root.active = false;
-                        root.closingDown = false;
-                    }
-                }
-                ParallelAnimation {
-                    // Container bounds travel back with gentle spring bounce (~7%)
-                    NumberAnimation {
-                        target: morphCard
-                        properties: "x,y,width,height,radius"
-                        duration: root.collapseDur
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.gentleSpringCurve
-                    }
-                    ColorAnimation {
-                        target: cardBg
-                        property: "color"
-                        duration: root.collapseDur
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.gentleSpringCurve
-                    }
-                    // Card content glides down and fades out smoothly as container begins to collapse
-                    ParallelAnimation {
-                        NumberAnimation {
-                            target: cardContent
-                            property: "opacity"
-                            duration: Math.round(root.collapseDur * 0.4)
-                            easing: Tokens.anim.expressiveFastSpatial
-                        }
-                        NumberAnimation {
-                            target: cardContent
-                            property: "slideY"
-                            duration: Math.round(root.collapseDur * 0.4)
-                            easing: Tokens.anim.expressiveFastSpatial
-                        }
-                    }
-                    // Pill content fades in smoothly as card approaches pill bounds
-                    SequentialAnimation {
-                        PauseAnimation { duration: Math.round(root.collapseDur * 0.3) }
-                        ParallelAnimation {
-                            NumberAnimation {
-                                target: collapsedPillContent
-                                property: "opacity"
-                                duration: Math.round(root.collapseDur * 0.7)
-                                easing: Tokens.anim.expressiveDefaultSpatial
-                            }
-                            NumberAnimation {
-                                target: collapsedPillContent
-                                property: "scale"
-                                duration: Math.round(root.collapseDur * 0.7)
-                                easing: root.spatialEasingDecel
-                            }
-                        }
-                    }
-                }
-            }
-        ]
-
-        // Collapsed Shared-Hero Content (Identical to resting taskbar circle)
-        Item {
-            id: collapsedPillContent
-            width: root.startW
-            height: root.startH
-            anchors.centerIn: parent
-            transformOrigin: Item.Center
-            opacity: morphCard.state === "docked" ? 1 : 0
-            scale: morphCard.state === "docked" ? 1.0 : 0.90
+            Item {
+                id: collapsedPillContent
+                anchors.centerIn: parent
+                width: root.startW
+                height: root.startH
+                transformOrigin: Item.Center
+                scale: 0.94 + 0.06 * root.morphPillOpacity
 
             // Circular Gauge Progress Ring
             Shape {
@@ -511,21 +509,22 @@ Item {
                     }
                 }
             }
+            }
         }
 
-        // Expanded Rich Content (Olvex Clean Element Design)
+        // Expanded Rich Content (Olvex Clean Element Design — centered & scaled inside clipped morphCard like DrawerPillMorph)
         StyledFlickable {
             id: cardContent
-            anchors.fill: parent
-            anchors.margins: 18
+            x: root.morphAnimating ? (morphCard.width - width) / 2 : 18
+            y: root.morphAnimating ? (morphCard.height - height) / 2 : 18
+            width: root.contentInnerW
+            height: Math.max(100, (root.morphAnimating ? root.endH : morphCard.height) - 36)
             contentWidth: root.contentInnerW
             contentHeight: cardLayout.implicitHeight
             clip: true
-
-            property real slideY: morphCard.state === "docked" ? 12 : 0
-            transform: Translate {
-                y: cardContent.slideY
-            }
+            opacity: root.morphContentOpacity
+            scale: root.morphAnimating ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
+            transformOrigin: Item.Center
 
             ColumnLayout {
                 id: cardLayout

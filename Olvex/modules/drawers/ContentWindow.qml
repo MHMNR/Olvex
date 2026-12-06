@@ -49,6 +49,7 @@ StyledWindow {
     // OSK registers itself here so its clicks don't close panels
     property var oskWindow: null
     property var activeTooltipPopup: null
+    readonly property bool pointerInside: windowHoverHandler.hovered
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool hasSpecialWorkspace: (monitor && monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace && monitor.lastIpcObject.specialWorkspace.name) ? monitor.lastIpcObject.specialWorkspace.name.length > 0 : false
@@ -583,6 +584,14 @@ StyledWindow {
         }
 
         // Removed global behavior to fix jitter on QS Panel and other drawers
+
+        HoverHandler {
+            id: windowHoverHandler
+            onHoveredChanged: {
+                if (!hovered && Visibilities.activeTooltipPopup && typeof Visibilities.activeTooltipPopup.hide === "function")
+                    Visibilities.activeTooltipPopup.hide();
+            }
+        }
 
         Interactions {
             id: interactions

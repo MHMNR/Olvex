@@ -26,7 +26,10 @@ Popup {
     property bool slidingActive: false
     property Timer showTimer: Timer {
         interval: root.delay
-        onTriggered: root.tooltipVisible = true
+        onTriggered: {
+            if (root.isTargetHovered() && root.isTargetEffectivelyVisible())
+                root.tooltipVisible = true;
+        }
     }
     property Timer hideTimer: Timer {
         interval: root.timeout
@@ -164,6 +167,7 @@ Popup {
     parent: overlayParent
 
     visible: tooltipVisible
+    enabled: false
     modal: false
     closePolicy: Popup.NoAutoClose
     padding: 0
@@ -171,10 +175,15 @@ Popup {
     background: Item {}
 
     onVisibleChanged: {
-        if (root.visible)
+        if (root.visible) {
+            if (Visibilities.activeTooltipPopup && Visibilities.activeTooltipPopup !== root
+                    && typeof Visibilities.activeTooltipPopup.hide === "function") {
+                Visibilities.activeTooltipPopup.hide();
+            }
             Visibilities.activeTooltipPopup = root;
-        else if (Visibilities.activeTooltipPopup === root)
+        } else if (Visibilities.activeTooltipPopup === root) {
             Visibilities.activeTooltipPopup = null;
+        }
 
         const win = root.target ? root.target.Window.window : null;
         if (win && ("activeTooltipPopup" in win)) {
@@ -197,6 +206,10 @@ Popup {
     // Update position when target moves or tooltip becomes visible
     onTooltipVisibleChanged: {
         if (tooltipVisible) {
+            if (Visibilities.activeTooltipPopup && Visibilities.activeTooltipPopup !== root
+                    && typeof Visibilities.activeTooltipPopup.hide === "function") {
+                Visibilities.activeTooltipPopup.hide();
+            }
             updatePosition(true);
             Qt.callLater(() => {
                 if (root.tooltipVisible) {
@@ -315,32 +328,96 @@ Popup {
         target: root.target
     }
 
-    // Monitor hover state
+    readonly property bool _windowHasPointer: {
+        const w = root.target ? root.target.Window.window : null;
+        return (w && "pointerInside" in w) ? Boolean(w.pointerInside) : true;
+    }
+    on_WindowHasPointerChanged: {
+        if (!_windowHasPointer)
+            root.hide();
+    }
+
+    // Monitor hover & target visibility state
     Connections {
         ignoreUnknownSignals: true
+        function onIsHoveredChanged() {
+            if (target && "isHovered" in target)
+                root.handleHover(target.isHovered);
+        }
         function onHoveredChanged() {
             if (target && "hovered" in target)
                 root.handleHover(target.hovered);
         }
         function onContainsMouseChanged() {
-            if (target && "containsMouse" in target)
+            if (target && !("isHovered" in target) && "containsMouse" in target)
                 root.handleHover(target.containsMouse);
+        }
+        function onVisibleChanged() {
+            if (target && !target.visible)
+                root.hide();
+        }
+        function onEnabledChanged() {
+            if (target && !target.enabled)
+                root.hide();
+        }
+        function onPressedChanged() {
+            if (target && target.pressed)
+                root.hide();
         }
 
         target: root.target
     }
 
+    Timer {
+        id: hoverGuardTimer
+        interval: 200
+        repeat: true
+        running: root.tooltipVisible || root.visible
+        onTriggered: {
+            if (!root.isTargetHovered() || !root.isTargetEffectivelyVisible())
+                root.hide();
+        }
+    }
+
+    function isTargetHovered() {
+        if (!target || !_windowHasPointer)
+            return false;
+        if ("pressed" in target && target.pressed)
+            return false;
+        if ("isHovered" in target)
+            return Boolean(target.isHovered);
+        if ("hovered" in target)
+            return Boolean(target.hovered);
+        if ("containsMouse" in target)
+            return Boolean(target.containsMouse);
+        return false;
+    }
+
+    function isTargetEffectivelyVisible() {
+        let p = target;
+        while (p) {
+            if (("visible" in p && !p.visible) || ("opacity" in p && p.opacity <= 0.01))
+                return false;
+            p = p.parent;
+        }
+        return true;
+    }
+
+    function hide() {
+        showTimer.stop();
+        hideTimer.stop();
+        tooltipVisible = false;
+    }
+
     function handleHover(isHovering) {
-        if (isHovering) {
+        if (isHovering && _windowHasPointer && isTargetEffectivelyVisible()) {
             showTimer.start();
             if (timeout > 0) {
                 hideTimer.stop();
                 hideTimer.start();
             }
         } else {
-            showTimer.stop();
-            hideTimer.stop();
-            tooltipVisible = false;
+            hide();
         }
     }
 }

@@ -1182,6 +1182,11 @@ StyledRect {
     clip: true
     readonly property real outerRadius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
     readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property bool tooltipsSuppressed: !root.visibilities.qspanel || root.props.expansionActive !== "" || root.expansionMorphProgress > 0.01
+    onTooltipsSuppressedChanged: {
+        if (tooltipsSuppressed && Visibilities.activeTooltipPopup && typeof Visibilities.activeTooltipPopup.hide === "function")
+            Visibilities.activeTooltipPopup.hide();
+    }
     radius: isSeparateMode ? outerRadius : Math.max(outerRadius / 2, outerRadius - Tokens.padding.large)
     color: isSeparateMode ? "transparent" : Colours.tileGlassStrong
     border.width: 0
@@ -1555,6 +1560,7 @@ StyledRect {
                         buttonMode: "material"
                         expandable: typeof NightLight !== "undefined" && NightLight !== null
                         expanded: root.props.expansionActive === "brightness"
+                        suppressTooltips: root.tooltipsSuppressed
                         isExpanding: root.expansionTileHidden && root.activeDialogTileId === "__slider_brightness__"
                         tooltipText: qsTr("Brightness • %1%").arg(Math.round((root.activeMonitor ? root.activeMonitor.brightness : 0.75) * 100))
                         expandTooltipText: qsTr("Display & Night Light")
@@ -1579,6 +1585,7 @@ StyledRect {
                         buttonMode: "volume"
                         expandable: true
                         expanded: root.props.expansionActive === "audio"
+                        suppressTooltips: root.tooltipsSuppressed
                         isExpanding: root.expansionTileHidden && root.activeDialogTileId === "__slider_audio__"
                         tooltipText: qsTr("Volume • %1%").arg(Math.round(Audio.volume * 100))
                         expandTooltipText: qsTr("Sound & Audio")

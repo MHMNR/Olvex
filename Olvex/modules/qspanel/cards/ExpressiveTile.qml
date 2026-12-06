@@ -81,7 +81,7 @@ StyledRect {
     readonly property bool tileHovered: !root.editMode && !root.isExpanding && root.isPanelVisible && !root.isTilePressed && (
         root.isPowerSlider
             ? powerHoverHandler.hovered
-            : (root.isDualTarget ? (leftMouse.containsMouse || rightState.containsMouse) : fullState.containsMouse)
+            : (root.isDualTarget ? (leftMouse.isHovered || rightState.isHovered) : fullState.isHovered)
     )
 
     readonly property real baseRadius: {
@@ -263,7 +263,7 @@ StyledRect {
         cursorShape: Qt.ArrowCursor
         manualPressOverride: leftMouse.pressed || rightState.pressed
         color: Colours.palette.m3onSurface
-        stateOpacity: (visible && !root.disabled && (leftMouse.containsMouse || rightState.containsMouse))
+        stateOpacity: (visible && !root.disabled && (leftMouse.isHovered || rightState.isHovered))
             ? ((leftMouse.pressed || rightState.pressed) ? 0.12 : 0.08)
             : 0
     }

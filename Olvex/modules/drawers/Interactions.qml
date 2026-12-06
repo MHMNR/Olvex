@@ -545,10 +545,6 @@ CustomMouseArea {
                 return;
 
             root.panels.dashboard.hovered = false;
-
-            // Close qspanel on hover-away
-            if (!qspanelShortcutActive)
-                visibilities.qspanel = false;
             root.panels.qspanel.hovered = false;
 
             if (!secondaryPanelShortcutActive)

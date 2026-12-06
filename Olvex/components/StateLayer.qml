@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Window
 import Olvex
 import Olvex.Config
 import qs.services
@@ -23,7 +24,14 @@ MouseArea {
     // (e.g. MorphControlButton sets enabled: Players.active !== null)
     readonly property bool isActive: interactive && !disabled && enabled
 
-    property real stateOpacity: (isActive && showPressBackground && pressed) ? 0.12 : (isActive && showHoverBackground && containsMouse) ? 0.08 : 0
+    readonly property bool _windowHasPointer: (Window.window && "pointerInside" in Window.window) ? Boolean(Window.window.pointerInside) : true
+    readonly property bool isHovered: isActive && hoverEnabled && _windowHasPointer && hoverTracker.hovered
+    property real stateOpacity: (isActive && showPressBackground && pressed) ? 0.12 : (showHoverBackground && isHovered) ? 0.08 : 0
+
+    HoverHandler {
+        id: hoverTracker
+        enabled: root.isActive && root.hoverEnabled
+    }
 
     property real pressX: width / 2
     property real pressY: height / 2
@@ -84,6 +92,16 @@ MouseArea {
             fadeAnim.start();
     }
 
+    onCanceled: {
+        if (circle.opacity > 0 && !fadeAnim.running)
+            fadeAnim.start();
+    }
+
+    on_WindowHasPointerChanged: {
+        if (!_windowHasPointer && !(pressed || manualPressOverride) && circle.opacity > 0 && !fadeAnim.running)
+            fadeAnim.start();
+    }
+
     onManualPressOverrideChanged: {
         if (!(pressed || manualPressOverride) && circleRadius > endRadiusAtPress * 0.99 && !fadeAnim.running)
             fadeAnim.start();
@@ -103,6 +121,10 @@ MouseArea {
         to: root.endRadius
         easing: Tokens.anim.emphasizedDecel
         duration: Tokens.anim.durations.expressiveDefaultSpatial
+        onFinished: {
+            if (!(root.pressed || root.manualPressOverride) && circle.opacity > 0 && !fadeAnim.running)
+                fadeAnim.start();
+        }
     }
 
     Anim {

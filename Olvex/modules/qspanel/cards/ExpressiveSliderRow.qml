@@ -30,7 +30,17 @@ StyledRect {
     property string tooltipText: ""
     property string expandTooltipText: ""
     property string buttonTooltipText: ""
+    property bool suppressTooltips: false
+    readonly property bool tooltipsAllowed: !root.suppressTooltips && !root.isExpanding && root.visible && root.opacity > 0.5
     readonly property alias trackPill: root
+
+    onTooltipsAllowedChanged: {
+        if (!tooltipsAllowed) {
+            sliderRowTooltip.hide();
+            chevronTooltip.hide();
+            btnTooltip.hide();
+        }
+    }
 
     property bool _layoutReady: false
     Component.onCompleted: Qt.callLater(() => root._layoutReady = true)
@@ -79,7 +89,7 @@ StyledRect {
         y: 0
         width: 1
         height: root.height
-        readonly property bool hovered: (rowHover.hovered || slider.pressed) && !chevronState.containsMouse && !btnState.containsMouse && root.tooltipText !== ""
+        readonly property bool hovered: root.tooltipsAllowed && (rowHover.hovered || slider.pressed) && !chevronState.isHovered && !chevronState.pressed && !btnState.isHovered && !btnState.pressed && root.tooltipText !== ""
         onXChanged: {
             if (sliderRowTooltip.visible)
                 sliderRowTooltip.updatePosition(true);
@@ -220,16 +230,22 @@ StyledRect {
                 anchors.fill: parent
                 radius: 14
                 color: Colours.palette.m3onSurface
-                onClicked: root.expandToggled()
+                onClicked: {
+                    sliderRowTooltip.hide();
+                    chevronTooltip.hide();
+                    btnTooltip.hide();
+                    root.expandToggled();
+                }
             }
 
             Item {
                 id: chevronTooltipTarget
                 anchors.fill: parent
-                readonly property bool hovered: chevronState.containsMouse && root.expandTooltipText !== ""
+                readonly property bool hovered: root.tooltipsAllowed && chevronState.isHovered && !chevronState.pressed && !btnState.pressed && root.expandTooltipText !== ""
             }
 
             Tooltip {
+                id: chevronTooltip
                 target: chevronTooltipTarget
                 side: Tooltip.Top
                 delay: 450
@@ -292,16 +308,22 @@ StyledRect {
                 anchors.fill: parent
                 radius: actionBtn.radius
                 color: root.buttonActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                onClicked: root.toggleClicked()
+                onClicked: {
+                    sliderRowTooltip.hide();
+                    chevronTooltip.hide();
+                    btnTooltip.hide();
+                    root.toggleClicked();
+                }
             }
 
             Item {
                 id: btnTooltipTarget
                 anchors.fill: parent
-                readonly property bool hovered: btnState.containsMouse && root.buttonTooltipText !== ""
+                readonly property bool hovered: root.tooltipsAllowed && btnState.isHovered && !btnState.pressed && !chevronState.pressed && root.buttonTooltipText !== ""
             }
 
             Tooltip {
+                id: btnTooltip
                 target: btnTooltipTarget
                 side: Tooltip.Top
                 delay: 450
