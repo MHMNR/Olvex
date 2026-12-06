@@ -926,13 +926,22 @@ Item {
                 }
             ]
 
-            NumberAnimation {
+            SequentialAnimation {
                 id: badgePressDownAnim
-                target: overflowBadge
-                property: "badgePressScale"
-                to: 0.84
-                duration: 95
-                easing.type: Easing.OutCubic
+                NumberAnimation {
+                    target: overflowBadge
+                    property: "badgePressScale"
+                    to: 0.90
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: overflowBadge
+                    property: "badgePressScale"
+                    to: 0.80
+                    duration: 580
+                    easing.type: Easing.OutExpo
+                }
             }
 
             NumberAnimation {
@@ -940,9 +949,9 @@ Item {
                 target: overflowBadge
                 property: "badgePressScale"
                 to: 1.0
-                duration: 240
+                duration: 280
                 easing.type: Easing.OutBack
-                easing.overshoot: 1.35
+                easing.overshoot: 1.45
             }
 
             SequentialAnimation {

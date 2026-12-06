@@ -50,13 +50,22 @@ Item {
         }
     }
 
-    NumberAnimation {
+    SequentialAnimation {
         id: pressScaleAnim
-        target: bgContainer
-        property: "scale"
-        to: 0.84
-        duration: 95
-        easing.type: Easing.OutCubic
+        NumberAnimation {
+            target: bgContainer
+            property: "scale"
+            to: 0.90
+            duration: 85
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: bgContainer
+            property: "scale"
+            to: 0.80
+            duration: 580
+            easing.type: Easing.OutExpo
+        }
     }
 
     NumberAnimation {
@@ -64,9 +73,9 @@ Item {
         target: bgContainer
         property: "scale"
         to: 1.0
-        duration: 240
+        duration: 280
         easing.type: Easing.OutBack
-        easing.overshoot: 1.35
+        easing.overshoot: 1.45
     }
 
     Controls.Tooltip {

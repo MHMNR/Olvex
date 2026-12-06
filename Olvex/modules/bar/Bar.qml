@@ -316,13 +316,22 @@ GridLayout {
                         opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("dashboard")) ? 0 : 1
                         Component.onCompleted: root.clockPillItem = clockPillContainer
 
-                        NumberAnimation {
+                        SequentialAnimation {
                             id: clockPressDownAnim
-                            target: clockPillContainer
-                            property: "pressScale"
-                            to: 0.92
-                            duration: 95
-                            easing.type: Easing.OutCubic
+                            NumberAnimation {
+                                target: clockPillContainer
+                                property: "pressScale"
+                                to: 0.945
+                                duration: 85
+                                easing.type: Easing.OutCubic
+                            }
+                            NumberAnimation {
+                                target: clockPillContainer
+                                property: "pressScale"
+                                to: 0.895
+                                duration: 580
+                                easing.type: Easing.OutExpo
+                            }
                         }
 
                         NumberAnimation {
@@ -330,9 +339,9 @@ GridLayout {
                             target: clockPillContainer
                             property: "pressScale"
                             to: 1.0
-                            duration: 240
+                            duration: 280
                             easing.type: Easing.OutBack
-                            easing.overshoot: 1.35
+                            easing.overshoot: 1.45
                         }
 
                         Rectangle {
@@ -434,13 +443,22 @@ GridLayout {
                         opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("qspanel")) ? 0 : 1
                         Component.onCompleted: root.statusPillItem = statusIcons
 
-                        NumberAnimation {
+                        SequentialAnimation {
                             id: qsPressDownAnim
-                            target: statusIcons
-                            property: "pressScale"
-                            to: 0.92
-                            duration: 95
-                            easing.type: Easing.OutCubic
+                            NumberAnimation {
+                                target: statusIcons
+                                property: "pressScale"
+                                to: 0.945
+                                duration: 85
+                                easing.type: Easing.OutCubic
+                            }
+                            NumberAnimation {
+                                target: statusIcons
+                                property: "pressScale"
+                                to: 0.895
+                                duration: 580
+                                easing.type: Easing.OutExpo
+                            }
                         }
 
                         NumberAnimation {
@@ -448,9 +466,9 @@ GridLayout {
                             target: statusIcons
                             property: "pressScale"
                             to: 1.0
-                            duration: 240
+                            duration: 280
                             easing.type: Easing.OutBack
-                            easing.overshoot: 1.35
+                            easing.overshoot: 1.45
                         }
 
                         HoverHandler {

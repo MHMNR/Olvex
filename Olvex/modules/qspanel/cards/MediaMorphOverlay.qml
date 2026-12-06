@@ -461,13 +461,22 @@ Item {
         property real pressScale: 1.0
         scale: pressScale
 
-        NumberAnimation {
+        SequentialAnimation {
             id: compactPressDownAnim
-            target: musicPill
-            property: "pressScale"
-            to: 0.93
-            duration: 95
-            easing.type: Easing.OutCubic
+            NumberAnimation {
+                target: musicPill
+                property: "pressScale"
+                to: 0.95
+                duration: 85
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: musicPill
+                property: "pressScale"
+                to: 0.90
+                duration: 580
+                easing.type: Easing.OutExpo
+            }
         }
 
         NumberAnimation {
@@ -475,9 +484,9 @@ Item {
             target: musicPill
             property: "pressScale"
             to: 1.0
-            duration: 240
+            duration: 280
             easing.type: Easing.OutBack
-            easing.overshoot: 1.35
+            easing.overshoot: 1.45
         }
 
         // Crossfades compact visual layer → card visual layer during morph (1=compact, 0=expanded)

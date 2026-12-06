@@ -176,13 +176,22 @@ Item {
         property real pressScale: 1.0
         scale: (0.88 + 0.12 * root.animatedRevealProgress) * pressScale
 
-        NumberAnimation {
+        SequentialAnimation {
             id: orbPressDownAnim
-            target: circleBox
-            property: "pressScale"
-            to: 0.84
-            duration: 95
-            easing.type: Easing.OutCubic
+            NumberAnimation {
+                target: circleBox
+                property: "pressScale"
+                to: 0.90
+                duration: 85
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: circleBox
+                property: "pressScale"
+                to: 0.80
+                duration: 580
+                easing.type: Easing.OutExpo
+            }
         }
 
         NumberAnimation {
@@ -190,9 +199,9 @@ Item {
             target: circleBox
             property: "pressScale"
             to: 1.0
-            duration: 240
+            duration: 280
             easing.type: Easing.OutBack
-            easing.overshoot: 1.35
+            easing.overshoot: 1.45
         }
 
         readonly property real slideOffset: root.animatedKineticShift + (1.0 - root.animatedRevealProgress) * 4
