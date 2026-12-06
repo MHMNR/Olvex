@@ -177,15 +177,11 @@ Item {
         : Colours.opaqueDarkContainer(3)
     readonly property color inactiveWellColor: Colours.light
         ? Colours.palette.m3secondaryContainer
-        : Colours.opaqueDarkContainer(4)
-    readonly property color rowCardColor: Colours.light
-        ? Colours.opaqueLightContainer(4)
-        : Colours.opaqueDarkContainer(3)
+        : Colours.palette.m3surfaceContainer
+    readonly property color rowCardColor: Colours.palette.m3surfaceContainerHighest
     readonly property color activeRowCardColor: Colours.palette.m3primaryContainer
 
-    readonly property color targetDialogColor: Colours.light
-        ? Colours.palette.m3surfaceContainerHigh
-        : Colours.palette.m3surfaceContainer
+    readonly property color targetDialogColor: Colours.palette.m3surfaceContainerHigh
     readonly property color liveSourceColor: {
         if (root.capturedIsSplit || root.capturedIsPowerSlider || root.capturedIsSlider)
             return root.inactiveTileColor;
@@ -257,7 +253,7 @@ Item {
         }
         // Overflow strictly toward empty area, keeping screen-border edge anchored to QS card
         if (root.availableBelow >= root.availableAbove) {
-            return 0;
+            return Math.max(-root.availableAbove, Math.min(0, root.height + root.availableBelow - root.targetH));
         }
         return Math.max(-root.availableAbove, root.height - root.targetH);
     }
@@ -268,11 +264,18 @@ Item {
     }
     readonly property real targetY: root.animatedTargetY
 
-    // Overflow extents beyond Wrapper bounds (used by Regions, VisibleRegions, and Interactions)
-    readonly property real extraTop: card.visible ? Math.max(0, -card.y - Tokens.padding.large) : 0
-    readonly property real extraBottom: card.visible ? Math.max(0, (card.y + card.height) - (root.height + Tokens.padding.large)) : 0
-    readonly property real extraLeft: card.visible ? Math.max(0, -card.x - Tokens.padding.large) : 0
-    readonly property real extraRight: card.visible ? Math.max(0, (card.x + card.width) - (root.width + Tokens.padding.large)) : 0
+    // Per-frame visual overflow extents for scenegraph backgrounds (qsCardBg, expansionScrim, morphClip, utilsBg)
+    readonly property real visualExtraTop: card.visible ? Math.max(0, -card.y) : 0
+    readonly property real visualExtraBottom: card.visible ? Math.max(0, (card.y + card.height) - root.height) : 0
+    readonly property real visualExtraLeft: card.visible ? Math.max(0, -card.x) : 0
+    readonly property real visualExtraRight: card.visible ? Math.max(0, (card.x + card.width) - root.width) : 0
+
+    // Stable bounding overflow extents for Wayland masks (Regions, VisibleRegions, Interactions) — avoids per-frame mask thrashing
+    readonly property bool _maskActive: root.active || root.isMorphing || root.morphProgress > 0.001
+    readonly property real extraTop: _maskActive ? Math.max(0, -root.desiredTargetY) : 0
+    readonly property real extraBottom: _maskActive ? Math.max(0, (root.desiredTargetY + root.desiredTargetH) - root.height) : 0
+    readonly property real extraLeft: (_maskActive && !root.slideFromLeft) ? Math.max(0, root.extraW) : 0
+    readonly property real extraRight: (_maskActive && root.slideFromLeft) ? Math.max(0, root.extraW) : 0
 
     onActiveChanged: {
         if (active) {
@@ -655,7 +658,7 @@ Item {
             opacity: root.capturedIsSlider
                 ? 1.0
                 : Math.max(0.0, Math.min(1.0, (root.morphProgress - 0.25) / 0.60))
-            visible: root.capturedIsSlider ? (root.morphProgress >= 0.35) : (opacity > 0.005)
+            visible: root.capturedIsSlider ? (root.morphProgress >= 0.35) : (root.isMorphing || root.morphProgress > 0.001)
             enabled: true
 
             MouseArea {
@@ -796,7 +799,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                     focus: true
-                    active: root.active || root.isMorphing || root.morphProgress > 0.001
+                    active: (root.visibilities && root.visibilities.qspanel && root.lastActiveType !== "") || root.active || root.isMorphing || root.morphProgress > 0.001
 
                     sourceComponent: {
                         if (root.lastActiveType === "network") {
@@ -822,10 +825,12 @@ Item {
                     }
 
                     onLoaded: {
-                        Qt.callLater(() => {
-                            if (item)
-                                item.forceActiveFocus();
-                        });
+                        if (root.needsKeyboard) {
+                            Qt.callLater(() => {
+                                if (item)
+                                    item.forceActiveFocus();
+                            });
+                        }
                     }
                 }
             }
@@ -845,10 +850,11 @@ Item {
 
     Component {
         id: ghostBtIconComp
-        BluetoothLottieIcon {
-            size: 22
-            connected: !root.capturedDisabled && root.liveCurrentOn
-            deviceConnected: !root.capturedDisabled && root.hasBtDeviceConnected
+        MaterialIcon {
+            iconPointSize: Tokens.font.size.normal + 3
+            text: (!root.capturedDisabled && root.liveCurrentOn)
+                ? (root.hasBtDeviceConnected ? "bluetooth_connected" : "bluetooth")
+                : "bluetooth_disabled"
             color: root.ghostIconColor
         }
     }

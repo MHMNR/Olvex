@@ -68,7 +68,8 @@ Item {
             : ((parent ? parent.width - implicitWidth : 0) + (implicitWidth + 6) * offsetScale);
     }
     width: (morphActive && morphAnimating) ? morphW : implicitWidth
-    readonly property real desiredHeight: (content.item ? content.item.naturalContentHeight : 220) + Tokens.padding.large * 2
+    readonly property real outerPad: root.isSeparateMode ? 0 : Tokens.padding.large
+    readonly property real desiredHeight: (content.item ? content.item.naturalContentHeight : 220) + outerPad * 2
     property real animatedHeight: desiredHeight
     Behavior on animatedHeight {
         Anim {
@@ -91,25 +92,37 @@ Item {
         }
     }
 
-    StyledClippingRect {
+    StyledRect {
         id: morphClip
         anchors.fill: parent
         isReady: false
         Component.onCompleted: isReady = false
         radius: root.morphActive ? root.morphRadius : 0
-        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
-        clip: root.morphActive
+        color: {
+            if (!root.morphActive)
+                return "transparent";
+            if (root.isSeparateMode) {
+                if (!root.morphAnimating)
+                    return "transparent";
+                const baseCol = Colours.tileSurface;
+                return Qt.alpha(baseCol, baseCol.a * Math.max(0, 1 - root.morphContentOpacity));
+            }
+            return Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0);
+        }
+        border.width: 0
+        border.color: "transparent"
+        clip: root.morphActive && root.morphAnimating
 
         Loader {
             id: content
 
-            x: (root.morphActive && root.morphAnimating) ? (morphClip.width - width) / 2 : Tokens.padding.large
-            y: (root.morphActive && root.morphAnimating) ? (morphClip.height - height) / 2 : Tokens.padding.large
-            width: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetW : morphClip.width) - Tokens.padding.large * 2)
-            height: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetH : morphClip.height) - Tokens.padding.large * 2)
+            x: (root.morphActive && root.morphAnimating) ? (morphClip.width - width) / 2 : root.outerPad
+            y: (root.morphActive && root.morphAnimating) ? (morphClip.height - height) / 2 : root.outerPad
+            width: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetW : root.width) - root.outerPad * 2)
+            height: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetH : root.height) - root.outerPad * 2)
 
-            asynchronous: true
-            active: root.enabled && (root._warmedUp || root.shouldBeActive || root.visible)
+            asynchronous: !root.morphActive && !root.shouldBeActive
+            active: root.enabled && (root._warmedUp || root.shouldBeActive || root.morphActive || root.visible)
             opacity: root.morphActive ? root.morphContentOpacity : 1.0
             scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
             transformOrigin: Item.Center

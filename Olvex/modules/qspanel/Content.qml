@@ -24,6 +24,10 @@ Item {
     readonly property real expansionExtraBottom: expansionOverlay.extraBottom
     readonly property real expansionExtraLeft: expansionOverlay.extraLeft
     readonly property real expansionExtraRight: expansionOverlay.extraRight
+    readonly property real expansionVisualExtraTop: expansionOverlay.visualExtraTop
+    readonly property real expansionVisualExtraBottom: expansionOverlay.visualExtraBottom
+    readonly property real expansionVisualExtraLeft: expansionOverlay.visualExtraLeft
+    readonly property real expansionVisualExtraRight: expansionOverlay.visualExtraRight
 
     readonly property Sidebar.Props sidebarProps: Sidebar.Props {}
 
@@ -31,6 +35,7 @@ Item {
     implicitHeight: (qsCard.editMode ? 0 : (110 + Tokens.spacing.normal)) + qsCard.implicitHeight
 
     readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    readonly property real outerPad: isSeparateMode ? 0 : Tokens.padding.large
     readonly property bool needsKeyboard: expansionOverlay.needsKeyboard
     readonly property real cardContentHeight: qsCard.implicitHeight
 
@@ -62,7 +67,8 @@ Item {
                 }
 
                 color: Colours.tileSurface
-                radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
+                readonly property real outerRadius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
+                radius: Math.max(outerRadius / 2, outerRadius - Tokens.padding.large)
 
                 border.width: 0
                 border.color: "transparent"
@@ -76,6 +82,19 @@ Item {
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.large
                 }
+            }
+
+            StyledRect {
+                id: qsCardBg
+                visible: root.isSeparateMode
+                x: -root.expansionVisualExtraLeft
+                y: -root.expansionVisualExtraTop
+                width: qsCard.width + root.expansionVisualExtraLeft + root.expansionVisualExtraRight
+                height: qsCard.height + root.expansionVisualExtraTop + root.expansionVisualExtraBottom
+                radius: qsCard.outerRadius
+                color: Colours.tileGlassStrong
+                border.width: 0
+                border.color: "transparent"
             }
 
             ExpressiveQsCard {
@@ -99,10 +118,13 @@ Item {
     Rectangle {
         id: expansionScrim
         anchors.fill: parent
-        anchors.margins: -Tokens.padding.large
+        anchors.topMargin: -(root.outerPad + root.expansionVisualExtraTop)
+        anchors.bottomMargin: -(root.outerPad + root.expansionVisualExtraBottom)
+        anchors.leftMargin: -(root.outerPad + root.expansionVisualExtraLeft)
+        anchors.rightMargin: -(root.outerPad + root.expansionVisualExtraRight)
         radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
         color: Colours.palette.m3scrim
-        opacity: 0.45 * Math.max(0.0, Math.min(1.0, expansionOverlay.morphProgress))
+        opacity: 0.65 * Math.max(0.0, Math.min(1.0, expansionOverlay.morphProgress))
         visible: opacity > 0.001
         z: 50
     }
@@ -110,6 +132,7 @@ Item {
     ExpansionOverlay {
         id: expansionOverlay
         anchors.fill: parent
+        anchors.margins: root.isSeparateMode ? Tokens.padding.large : 0
         props: root.props
         visibilities: root.visibilities
         slideFromLeft: root.slideFromLeft

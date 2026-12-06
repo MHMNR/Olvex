@@ -22,6 +22,10 @@ Item {
     readonly property real expansionExtraBottom: content.item ? content.item.expansionExtraBottom : 0
     readonly property real expansionExtraLeft: content.item ? content.item.expansionExtraLeft : 0
     readonly property real expansionExtraRight: content.item ? content.item.expansionExtraRight : 0
+    readonly property real expansionVisualExtraTop: content.item ? content.item.expansionVisualExtraTop : 0
+    readonly property real expansionVisualExtraBottom: content.item ? content.item.expansionVisualExtraBottom : 0
+    readonly property real expansionVisualExtraLeft: content.item ? content.item.expansionVisualExtraLeft : 0
+    readonly property real expansionVisualExtraRight: content.item ? content.item.expansionVisualExtraRight : 0
 
     readonly property PersistentProperties props: PersistentProperties {
         property bool recordingListExpanded: false
@@ -51,7 +55,8 @@ Item {
 
     readonly property bool qspanelEnabled: Config.qspanel.enabled
     readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
-    readonly property real compactHeight: (content.item ? content.item.cardContentHeight : 420) + Tokens.padding.large * 2
+    readonly property real outerPad: root.isSeparateMode ? 0 : Tokens.padding.large
+    readonly property real compactHeight: (content.item ? content.item.cardContentHeight : 420) + outerPad * 2
     readonly property bool shouldBeActive: visibilities.qspanel && qspanelEnabled && !(visibilities.powermenu && Config.powermenu.enabled)
     readonly property bool contentReady: content.status === Loader.Ready
     property bool _warmedUp: false
@@ -169,25 +174,45 @@ Item {
         }
     }
 
-    StyledClippingRect {
+    readonly property real visualExtraTop: (root.isSeparateMode || (root.morphActive && root.morphAnimating)) ? 0 : root.expansionVisualExtraTop
+    readonly property real visualExtraBottom: (root.isSeparateMode || (root.morphActive && root.morphAnimating)) ? 0 : root.expansionVisualExtraBottom
+    readonly property real visualExtraLeft: (root.isSeparateMode || (root.morphActive && root.morphAnimating)) ? 0 : root.expansionVisualExtraLeft
+    readonly property real visualExtraRight: (root.isSeparateMode || (root.morphActive && root.morphAnimating)) ? 0 : root.expansionVisualExtraRight
+
+    StyledRect {
         id: morphClip
-        anchors.fill: parent
+        x: -root.visualExtraLeft
+        y: -root.visualExtraTop
+        width: parent.width + root.visualExtraLeft + root.visualExtraRight
+        height: parent.height + root.visualExtraTop + root.visualExtraBottom
         isReady: false
         Component.onCompleted: isReady = false
         radius: root.morphActive ? root.morphRadius : 0
-        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        color: {
+            if (!root.morphActive)
+                return "transparent";
+            if (root.isSeparateMode) {
+                if (!root.morphAnimating)
+                    return "transparent";
+                const baseCol = Colours.tileGlassStrong;
+                return Qt.alpha(baseCol, baseCol.a * Math.max(0, 1 - root.morphContentOpacity));
+            }
+            return Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0);
+        }
+        border.width: 0
+        border.color: "transparent"
         clip: root.morphActive && root.morphAnimating
 
         Loader {
             id: content
 
-            x: (root.morphActive && root.morphAnimating) ? (morphClip.width - width) / 2 : Tokens.padding.large
-            y: (root.morphActive && root.morphAnimating) ? (morphClip.height - height) / 2 : Tokens.padding.large
-            width: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetW : morphClip.width) - Tokens.padding.large * 2)
-            height: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetH : morphClip.height) - Tokens.padding.large * 2)
+            x: (root.morphActive && root.morphAnimating) ? (morphClip.width - width) / 2 : (root.outerPad + root.visualExtraLeft)
+            y: (root.morphActive && root.morphAnimating) ? (morphClip.height - height) / 2 : (root.outerPad + root.visualExtraTop)
+            width: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetW : root.width) - root.outerPad * 2)
+            height: Math.max(100, (root.morphActive && root.morphAnimating ? root.morphTargetH : root.height) - root.outerPad * 2)
 
-            asynchronous: true
-            active: root.contentActive
+            asynchronous: !root.morphActive && !root.shouldBeActive
+            active: root.contentActive || root.morphActive
             opacity: root.morphActive ? root.morphContentOpacity : 1.0
             scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
             transformOrigin: Item.Center

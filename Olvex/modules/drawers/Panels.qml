@@ -1492,6 +1492,10 @@ Item {
                         return;
                     }
                     if (root.visibilities.qspanel) {
+                        if (qspanel && qspanel.props && qspanel.props.expansionActive !== "") {
+                            qspanel.props.expansionActive = "";
+                            return;
+                        }
                         root.visibilities.qspanel = false;
                     }
                     if (root.visibilities.notificationcenter) {

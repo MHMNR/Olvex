@@ -267,6 +267,8 @@ Item {
             }
         }
 
+        d.morphActive = true;
+
         const tr = (fromMidClose && d.morphTargetW > 0)
             ? { x: d.morphTargetX, y: d.morphTargetY, w: d.morphTargetW, h: d.morphTargetH }
             : resolvePillAdjacentRect(name, sx, sy, sw, sh);
@@ -295,7 +297,6 @@ Item {
             d.morphContentOpacity = 0.0;
         }
 
-        d.morphActive = true;
         d.morphAnimating = true;
 
         activeDrawer = name;
@@ -362,7 +363,6 @@ Item {
                 ? "bottomRight"
                 : (barPos === "top" ? (rightSide ? "topRight" : "topLeft") : (barPos === "bottom" && rightSide ? "bottomRight" : "bottomLeft"));
         }
-        d.morphActive = true;
         d.morphAnimating = true;
 
         targetX = pr.x;

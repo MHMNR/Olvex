@@ -467,9 +467,14 @@ CustomMouseArea {
         const inCornerTrigger = inTopRightCorner(event.x, event.y);
         if (!inAnyOpenDrawer && !inCornerTrigger && !inBp) {
             if (visibilities.qspanel) {
-                visibilities.qspanel = false;
-                qspanelShortcutActive = false;
-                dismissedAny = true;
+                if (panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "") {
+                    panels.qspanel.props.expansionActive = "";
+                    dismissedAny = true;
+                } else {
+                    visibilities.qspanel = false;
+                    qspanelShortcutActive = false;
+                    dismissedAny = true;
+                }
             }
             if (visibilities.dashboard) {
                 visibilities.dashboard = false;

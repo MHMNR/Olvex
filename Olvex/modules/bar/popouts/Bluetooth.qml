@@ -21,20 +21,41 @@ ColumnLayout {
     readonly property var allDevices: (Bluetooth.devices && Bluetooth.devices.values) ? Bluetooth.devices.values : []
     readonly property var connectedDevices: allDevices.filter(d => d.connected)
     readonly property var pairedDevices: allDevices.filter(d => d.paired && !d.connected)
-    readonly property var otherDevices: allDevices.filter(d => !d.paired && !d.connected)
+    readonly property var otherDevices: {
+        const list = allDevices.filter(d => !d.paired && !d.connected);
+        list.sort((a, b) => {
+            const an = Boolean(a.name && a.name.trim() !== "" && a.name !== a.address);
+            const bn = Boolean(b.name && b.name.trim() !== "" && b.name !== b.address);
+            return (an === bn) ? 0 : (an ? -1 : 1);
+        });
+        return list.slice(0, 20);
+    }
+
+    Component {
+        id: rowSpinnerComp
+        LoadingIndicator {
+            implicitSize: 20
+            color: Colours.palette.m3primary
+            animated: true
+        }
+    }
 
     spacing: Tokens.spacing.normal
     Layout.fillWidth: true
     implicitWidth: parent ? parent.width : 340
 
-    // ── Bluetooth Disabled State ─────────────────────────────────────────────
-    StyledRect {
-        id: offStateCard
-        visible: !root.btEnabled
+    // ── Bluetooth Disabled State (lazy-loaded only when BT is off) ───────────
+    Loader {
+        id: offStateLoader
+        active: !root.btEnabled
+        visible: active
         Layout.fillWidth: true
-        Layout.preferredHeight: offBtCol.implicitHeight + Tokens.padding.large * 2
-        radius: Tokens.rounding.large
-        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+        Layout.preferredHeight: item ? item.implicitHeight : 0
+        sourceComponent: StyledRect {
+            id: offStateCard
+            implicitHeight: offBtCol.implicitHeight + Tokens.padding.large * 2
+            radius: Tokens.rounding.large
+            color: Colours.palette.m3surfaceContainerHighest
 
         ColumnLayout {
             id: offBtCol
@@ -88,6 +109,7 @@ ColumnLayout {
                 }
             }
         }
+        }
     }
 
     // ── Bluetooth Enabled View ───────────────────────────────────────────────
@@ -112,7 +134,9 @@ ColumnLayout {
             }
 
             Repeater {
-                model: root.connectedDevices
+                model: ScriptModel {
+                    values: root.connectedDevices
+                }
 
                 StyledRect {
                     id: connectedCard
@@ -200,12 +224,10 @@ ColumnLayout {
                             radius: Tokens.rounding.full
                             color: Qt.alpha(Colours.palette.m3primary, 0.14)
 
-                            LoadingIndicator {
+                            Loader {
                                 anchors.centerIn: parent
-                                implicitSize: 22
-                                color: Colours.palette.m3primary
-                                animated: connectedCard.loading
-                                opacity: connectedCard.loading ? 1 : 0
+                                active: connectedCard.loading
+                                sourceComponent: rowSpinnerComp
                             }
 
                             MaterialIcon {
@@ -282,7 +304,9 @@ ColumnLayout {
 
                 // Paired (but not currently connected) devices
                 Repeater {
-                    model: root.pairedDevices
+                    model: ScriptModel {
+                        values: root.pairedDevices
+                    }
 
                     StyledRect {
                         id: pairedItem
@@ -292,7 +316,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: 52
                         radius: Tokens.rounding.normal
-                        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+                        color: Colours.palette.m3surfaceContainerHighest
 
                         readonly property bool loading: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
@@ -371,12 +395,10 @@ ColumnLayout {
                                     radius: Tokens.rounding.full
                                     color: Qt.alpha(Colours.palette.m3primary, 0.12)
 
-                                    LoadingIndicator {
+                                    Loader {
                                         anchors.centerIn: parent
-                                        implicitSize: 20
-                                        color: Colours.palette.m3primary
-                                        animated: pairedItem.loading
-                                        opacity: pairedItem.loading ? 1 : 0
+                                        active: pairedItem.loading
+                                        sourceComponent: rowSpinnerComp
                                     }
 
                                     MaterialIcon {
@@ -409,7 +431,9 @@ ColumnLayout {
 
                 // Other / Discovered Devices
                 Repeater {
-                    model: root.otherDevices
+                    model: ScriptModel {
+                        values: root.otherDevices
+                    }
 
                     StyledRect {
                         id: otherItem
@@ -419,7 +443,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: 52
                         radius: Tokens.rounding.normal
-                        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+                        color: Colours.palette.m3surfaceContainerHighest
 
                         readonly property bool loading: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
@@ -470,12 +494,10 @@ ColumnLayout {
                                 radius: Tokens.rounding.full
                                 color: Qt.alpha(Colours.palette.m3primary, 0.12)
 
-                                LoadingIndicator {
+                                Loader {
                                     anchors.centerIn: parent
-                                    implicitSize: 20
-                                    color: Colours.palette.m3primary
-                                    animated: otherItem.loading
-                                    opacity: otherItem.loading ? 1 : 0
+                                    active: otherItem.loading
+                                    sourceComponent: rowSpinnerComp
                                 }
 
                                 MaterialIcon {
@@ -517,12 +539,24 @@ ColumnLayout {
                         anchors.centerIn: parent
                         spacing: Tokens.spacing.normal
 
-                        LoadingIndicator {
+                        Loader {
                             Layout.alignment: Qt.AlignHCenter
-                            implicitSize: 36
-                            color: Colours.palette.m3primary
-                            animated: root.discovering
-                            opacity: root.discovering ? 1 : 0.45
+                            active: root.discovering
+                            visible: active
+                            sourceComponent: LoadingIndicator {
+                                implicitSize: 36
+                                color: Colours.palette.m3primary
+                                animated: true
+                            }
+                        }
+
+                        MaterialIcon {
+                            Layout.alignment: Qt.AlignHCenter
+                            visible: !root.discovering
+                            text: "bluetooth_searching"
+                            iconPointSize: 32
+                            color: Colours.palette.m3onSurfaceVariant
+                            opacity: 0.65
                         }
 
                         StyledText {
@@ -551,7 +585,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 46
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+        color: Colours.palette.m3surfaceContainerHighest
 
         RowLayout {
             anchors.fill: parent

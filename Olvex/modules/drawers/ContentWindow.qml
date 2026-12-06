@@ -274,6 +274,8 @@ StyledWindow {
         onActivated: {
             if (audioBrightnessMorph && (audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating))
                 audioBrightnessMorph.collapse();
+            else if (visibilities.qspanel && panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "")
+                panels.qspanel.props.expansionActive = "";
             else if (visibilities.wallpaperLauncher || visibilities.launcher || visibilities.dashboard
                     || visibilities.qspanel || visibilities.notificationcenter || visibilities.powermenu) {
                 visibilities.wallpaperLauncher = false;
@@ -309,6 +311,10 @@ StyledWindow {
         onCleared: {
             if (root.launchTransition || Visibilities.areaPickerActive)
                 return;
+            if (visibilities.qspanel && panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "") {
+                panels.qspanel.props.expansionActive = "";
+                return;
+            }
             visibilities.launcher = false;
             visibilities.wallpaperLauncher = false;
             visibilities.powermenu = false;
@@ -435,13 +441,19 @@ StyledWindow {
                 id: utilsBg
 
                 panel: panels.qspanel
+                suppressed: panels.qspanel.isSeparateMode
                 deformAmount: 0.15
+                exLeft: panels.qspanel.expansionVisualExtraLeft ?? 0
+                exRight: panels.qspanel.expansionVisualExtraRight ?? 0
+                exTop: panels.qspanel.expansionVisualExtraTop ?? 0
+                exBot: panels.qspanel.expansionVisualExtraBottom ?? 0
             }
 
             PanelBg {
                 id: notifCenterBg
 
                 panel: panels.notificationcenter
+                suppressed: panels.notificationcenter.isSeparateMode
                 deformAmount: 0.15
             }
 
@@ -811,17 +823,22 @@ StyledWindow {
 
     component PanelBg: BlobRect {
         required property Item panel
+        property bool suppressed: false
         property real deformAmount: 0.15
-        readonly property bool active: panel.visible && !(panel.morphActive ?? false)
+        property real exLeft: 0
+        property real exRight: 0
+        property real exTop: 0
+        property real exBot: 0
+        readonly property bool active: !suppressed && panel.visible && !(panel.morphActive ?? false)
 
         group: root.safeBorder.floating ? drawerGroup : blobGroup
         visible: implicitWidth > 0 && implicitHeight > 0
-        x: panel.x + panels.x
-        y: panel.y + panels.y
+        x: panel.x + panels.x - exLeft
+        y: panel.y + panels.y - exTop
         width: implicitWidth
         height: implicitHeight
-        implicitWidth: active ? panel.width : 0
-        implicitHeight: active ? panel.height : 0
+        implicitWidth: active ? (panel.width + exLeft + exRight) : 0
+        implicitHeight: active ? (panel.height + exTop + exBot) : 0
         radius: (panel.morphActive ?? false) ? (panel.morphRadius ?? root.drawerRounding) : root.drawerRounding
         deformScale: (panel.morphActive ?? false) ? 0 : ((deformAmount * Config.appearance.deformScale) / 10000)
     }

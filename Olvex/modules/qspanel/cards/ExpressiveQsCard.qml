@@ -1178,10 +1178,12 @@ StyledRect {
 
     // ── Root Card Shell (Clean M3 Tonal Surface, Zero Borders/Gradients) ───
     Layout.fillWidth: true
-    implicitHeight: (root.editMode ? editView.implicitHeight : normalView.implicitHeight) + mainLayout.anchors.margins * 2
+    implicitHeight: (root.editMode ? editView.implicitHeight : normalView.implicitHeight) + Tokens.padding.large * 2
     clip: true
-    radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
-    color: Colours.tileGlassStrong
+    readonly property real outerRadius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
+    readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
+    radius: isSeparateMode ? outerRadius : Math.max(outerRadius / 2, outerRadius - Tokens.padding.large)
+    color: isSeparateMode ? "transparent" : Colours.tileGlassStrong
     border.width: 0
     border.color: "transparent"
 
@@ -1883,7 +1885,7 @@ StyledRect {
             Flickable {
                 id: trayFlick
                 readonly property real maxTrayH: (root.contentRoot && root.contentRoot.height > 0)
-                    ? Math.max(140, root.contentRoot.height - mainLayout.anchors.margins * 2 - editActionBar.implicitHeight - editBoxFrame.Layout.preferredHeight - editHintText.implicitHeight - editHintText.Layout.topMargin - editHintText.Layout.bottomMargin - editView.spacing * 3 - 16)
+                    ? Math.max(140, root.contentRoot.height - Tokens.padding.large * 2 - editActionBar.implicitHeight - editBoxFrame.Layout.preferredHeight - editHintText.implicitHeight - editHintText.Layout.topMargin - editHintText.Layout.bottomMargin - editView.spacing * 3 - 16)
                     : 280
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(maxTrayH, trayCol.implicitHeight)

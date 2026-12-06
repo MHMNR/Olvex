@@ -79,7 +79,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 56
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+        color: Colours.palette.m3surfaceContainerHighest
 
         RowLayout {
             anchors.fill: parent
@@ -92,7 +92,7 @@ ColumnLayout {
                 implicitHeight: 38
                 radius: Tokens.rounding.small
                 color: !Nmcli.hasEthernetHw
-                    ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                    ? Colours.palette.m3surfaceContainer
                     : (Nmcli.activeEthernet && Nmcli.activeEthernet.connected)
                         ? Colours.palette.m3primary
                         : Qt.alpha(Colours.palette.m3primary, 0.12)
@@ -158,7 +158,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 56
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+        color: Colours.palette.m3surfaceContainerHighest
 
         RowLayout {
             anchors.fill: parent
@@ -170,7 +170,7 @@ ColumnLayout {
                 implicitWidth: 38
                 implicitHeight: 38
                 radius: Tokens.rounding.small
-                color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                color: Colours.palette.m3surfaceContainer
 
                 MaterialIcon {
                     anchors.centerIn: parent
@@ -214,7 +214,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 56
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+        color: Colours.palette.m3surfaceContainerHighest
 
         RowLayout {
             anchors.fill: parent
@@ -332,7 +332,7 @@ ColumnLayout {
                 implicitWidth: countText.implicitWidth + 12
                 implicitHeight: 20
                 radius: Tokens.rounding.full
-                color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                color: Colours.palette.m3surfaceContainer
 
                 StyledText {
                     id: countText
@@ -463,9 +463,9 @@ ColumnLayout {
                         implicitHeight: networkItem.isEditing ? 108 : 56
                         radius: Tokens.rounding.normal
                         color: {
-                            if (networkItem.isEditing) return Colours.light ? Qt.tint(Colours.opaqueLightContainer(4), Qt.alpha(Colours.palette.m3primary, 0.08)) : Colours.opaqueDarkContainer(4);
+                            if (networkItem.isEditing) return Colours.palette.m3surfaceContainerHighest;
                             if (networkItem.isActive) return Colours.palette.m3primaryContainer;
-                            return Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3);
+                            return Colours.palette.m3surfaceContainerHighest;
                         }
                         border.width: 0
                         border.color: "transparent"
@@ -496,7 +496,7 @@ ColumnLayout {
                                 Layout.preferredWidth: 38
                                 Layout.preferredHeight: 38
                                 radius: Tokens.rounding.small
-                                color: networkItem.isActive ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                                color: networkItem.isActive ? Colours.palette.m3primary : Colours.palette.m3surfaceContainer
                                 Layout.alignment: Qt.AlignVCenter
 
                                 WifiLottieIcon {
@@ -654,9 +654,9 @@ ColumnLayout {
                             border.color: "transparent"
 
                             color: {
-                                if (networkItem.isEditing) return Qt.alpha(Colours.palette.m3onSurface, 0.12);
-                                if (networkItem.isConnecting) return Qt.alpha(Colours.palette.m3primary, 0.16);
-                                return Qt.alpha(Colours.palette.m3onSurface, 0.08);
+                                if (networkItem.isEditing) return Colours.palette.m3surfaceContainer;
+                                if (networkItem.isConnecting) return Colours.palette.m3secondaryContainer;
+                                return Colours.palette.m3surfaceContainer;
                             }
 
                             Behavior on x {
@@ -816,7 +816,7 @@ ColumnLayout {
                                     implicitWidth: 28
                                     implicitHeight: 28
                                     radius: Tokens.rounding.full
-                                    color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                                    color: Colours.palette.m3surfaceContainer
 
                                     StateLayer {
                                         radius: parent.radius
@@ -927,7 +927,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 46
         radius: Tokens.rounding.normal
-        color: Colours.light ? Colours.opaqueLightContainer(4) : Colours.opaqueDarkContainer(3)
+        color: Colours.palette.m3surfaceContainerHighest
 
         RowLayout {
             anchors.fill: parent
