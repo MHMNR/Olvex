@@ -173,7 +173,27 @@ Item {
         opacity: root.isOverlayRendering ? 0 : Math.min(1.0, root.animatedRevealProgress * 2.0)
         visible: !root.isOverlayRendering && root.animatedRevealProgress > 0.005
         enabled: !root.isOverlayRendering && root.shouldBeVisible
-        scale: 0.88 + 0.12 * root.animatedRevealProgress
+        property real pressScale: 1.0
+        scale: (0.88 + 0.12 * root.animatedRevealProgress) * pressScale
+
+        NumberAnimation {
+            id: orbPressDownAnim
+            target: circleBox
+            property: "pressScale"
+            to: 0.84
+            duration: 95
+            easing.type: Easing.OutCubic
+        }
+
+        NumberAnimation {
+            id: orbPressReleaseAnim
+            target: circleBox
+            property: "pressScale"
+            to: 1.0
+            duration: 240
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.35
+        }
 
         readonly property real slideOffset: root.animatedKineticShift + (1.0 - root.animatedRevealProgress) * 4
 
@@ -188,8 +208,26 @@ Item {
             anchors.fill: parent
             radius: root.circleRadius
             color: Colours.tileSurface
+            border.width: 0
+            border.color: "transparent"
             antialiasing: true
             smooth: true
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: root.circleRadius
+            color: Colours.palette.m3onSurface
+            opacity: orbMouseArea.pressed ? 0.14 : (root.isHovered ? 0.08 : 0)
+            visible: opacity > 0.001
+            border.width: 0
+            border.color: "transparent"
+            antialiasing: true
+            smooth: true
+
+            Behavior on opacity {
+                NumberAnimation { duration: 120 }
+            }
         }
 
         // Circular Gauge Progress Ring
@@ -391,10 +429,21 @@ Item {
 
     // Interaction MouseArea (active on bar circle area during resting & in-flight transitions)
     MouseArea {
+        id: orbMouseArea
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         z: 10
+
+        onPressedChanged: {
+            if (pressed) {
+                orbPressReleaseAnim.stop();
+                orbPressDownAnim.restart();
+            } else {
+                orbPressDownAnim.stop();
+                orbPressReleaseAnim.restart();
+            }
+        }
 
         onEntered: {
             root.isHovered = true;

@@ -534,6 +534,28 @@ Item {
         radius: Math.min(width / 2, height / 2)
         opacity: root.mediaMorphRendering ? 0 : 1
         visible: true
+        transformOrigin: Item.Center
+        property real pressScale: 1.0
+        scale: pressScale
+
+        NumberAnimation {
+            id: mediaPressDownAnim
+            target: musicPill
+            property: "pressScale"
+            to: 0.93
+            duration: 95
+            easing.type: Easing.OutCubic
+        }
+
+        NumberAnimation {
+            id: mediaPressReleaseAnim
+            target: musicPill
+            property: "pressScale"
+            to: 1.0
+            duration: 240
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.35
+        }
 
         Behavior on color {
             CAnim {
@@ -655,9 +677,38 @@ Item {
         }
 
         // ── Tap-to-expand — z:0, buttons are z:2 so they get events first ──
-        MouseArea {
+        Rectangle {
             anchors.fill: parent
+            radius: musicPill.radius
+            color: Colours.palette.m3onSurface
+            opacity: musicPillMouse.pressed ? 0.12 : (musicPillMouse.containsMouse ? 0.06 : 0)
+            visible: opacity > 0.001
+            border.width: 0
+            border.color: "transparent"
+            antialiasing: true
+            smooth: true
+            z: 1
+
+            Behavior on opacity {
+                NumberAnimation { duration: 120 }
+            }
+        }
+
+        MouseArea {
+            id: musicPillMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             z: 0
+            onPressedChanged: {
+                if (pressed) {
+                    mediaPressReleaseAnim.stop();
+                    mediaPressDownAnim.restart();
+                } else {
+                    mediaPressDownAnim.stop();
+                    mediaPressReleaseAnim.restart();
+                }
+            }
             onClicked: mouse => {
                 mouse.accepted = true;
                 root.triggerPillExpand();

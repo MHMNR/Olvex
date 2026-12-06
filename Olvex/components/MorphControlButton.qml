@@ -54,7 +54,7 @@ Item {
     readonly property real innerPad: control.emphasized ? 0 : 4
     readonly property color activeIconColor: control.emphasized ? Players.musicPlayIconColor : Qt.alpha(Players.musicOnSurfaceColor, stateLayer.containsMouse ? 0.98 : 0.78 + 0.12 * control.secondaryMix)
     readonly property color disabledIconColor: Qt.alpha(Players.musicOnSurfaceColor, 0.25)
-    readonly property color containerTone: control.emphasized ? Players.musicPlayButtonBg : Qt.alpha(Players.musicPlayButtonBg, (stateLayer.pressed ? 0.28 : (stateLayer.containsMouse ? 0.20 : 0.12)) * control.secondaryMix)
+    readonly property color containerTone: control.emphasized ? Players.musicPlayButtonBg : Qt.alpha(Players.musicPlayButtonBg, stateLayer.pressed ? 0.28 : (stateLayer.containsMouse ? 0.20 : 0.12))
     readonly property color strokeColor: control.emphasized ? Qt.alpha(Players.musicPlayIconColor, stateLayer.pressed ? 0.30 : 0.16) : "transparent"
     readonly property real secondaryShadowOpacity: control.elevated ? (stateLayer.containsMouse ? 0.18 : 0.11) * control.secondaryMix : 0
 
@@ -77,8 +77,11 @@ Item {
         antialiasing: true
         smooth: true
         rotation: control.emphasized ? 90 : 0
-        shape: control.emphasized ? (control.isPauseIcon ? MaterialShape.Bun : MaterialShape.Arrow) : (control.clickMorphActive ? control.clickMorphShape : (control.secondaryMix > 0.02 ? control.secondaryShape : MaterialShape.Pill))
+        shape: control.emphasized ? (control.isPauseIcon ? MaterialShape.Bun : MaterialShape.Arrow) : (control.clickMorphActive ? control.clickMorphShape : control.secondaryShape)
         color: control.containerTone
+        opacity: control.emphasized ? 1.0 : control.secondaryMix
+        scale: control.emphasized ? 1.0 : (0.72 + 0.28 * control.secondaryMix)
+        visible: opacity > 0.001
         strokeColor: control.strokeColor
         strokeWidth: control.emphasized ? control.secondaryMix : 0
         animationDuration: Tokens.anim.durations.expressiveFastSpatial

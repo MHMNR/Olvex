@@ -70,9 +70,10 @@ Item {
     signal requestDockSync()
     // ── M3 Expressive Tokens (Identical to NotificationMorphOverlay) ──────────
     readonly property int expandDur: 420
-    readonly property int collapseDur: 380
+    readonly property int collapseDur: 320
     readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
     readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
+    readonly property var closeCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
     readonly property int contentRevealDelay: 130
     readonly property int progressRevealDelay: 150
     readonly property bool morphAnimating: expandTransition.running || collapseTransition.running
@@ -456,6 +457,28 @@ Item {
         radius: root.startRadius
         clip: true
         color: "transparent"
+        transformOrigin: Item.Center
+        property real pressScale: 1.0
+        scale: pressScale
+
+        NumberAnimation {
+            id: compactPressDownAnim
+            target: musicPill
+            property: "pressScale"
+            to: 0.93
+            duration: 95
+            easing.type: Easing.OutCubic
+        }
+
+        NumberAnimation {
+            id: compactPressReleaseAnim
+            target: musicPill
+            property: "pressScale"
+            to: 1.0
+            duration: 240
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.35
+        }
 
         // Crossfades compact visual layer → card visual layer during morph (1=compact, 0=expanded)
         property real compactFade: 1.0
@@ -507,13 +530,13 @@ Item {
             anchors.fill: parent
 
             visible: opacity > 0.01
-            opacity: root.mediaVisualizerActive ? 1 : 0
+            opacity: (root.mediaVisualizerActive && !root.morphAnimating && !root.closingDown) ? 1 : 0
 
             Behavior on opacity {
                 Anim { type: Anim.DefaultSpatial }
             }
 
-            layer.enabled: visible
+            layer.enabled: visible && !root.morphAnimating
             layer.smooth: true
             layer.effect: OpacityMask {
                 maskSource: visualizerOverlayMask
@@ -542,7 +565,7 @@ Item {
                 maxHeightRatio: musicPill.state === "expanded" ? 0.46 : 0.76
                 topFadeRatio: musicPill.state === "expanded" ? 0.26 : 0.14
                 valueMultiplier: musicPill.state === "expanded" ? 1.24 : 1.42
-                active: root.mediaVisualizerActive && root.ownsVisualizer
+                active: root.mediaVisualizerActive && root.ownsVisualizer && !root.morphAnimating
                 frameInterval: root.visualizerFrameInterval
             }
         }
@@ -557,6 +580,7 @@ Item {
             property real radius: 17
             
             layer.enabled: true
+            layer.textureSize: Qt.size(80, 80)
             layer.effect: OpacityMask {
                 maskSource: artMask
             }
@@ -565,6 +589,7 @@ Item {
                 id: artMask
                 anchors.fill: parent
                 layer.enabled: true
+                layer.textureSize: Qt.size(80, 80)
                 visible: false
                 Rectangle {
                     anchors.fill: parent
@@ -694,7 +719,17 @@ Item {
             z: 5
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             enabled: musicPill.state !== "expanded" || root.closingDown
+            onPressedChanged: {
+                if (pressed) {
+                    compactPressReleaseAnim.stop();
+                    compactPressDownAnim.restart();
+                } else {
+                    compactPressDownAnim.stop();
+                    compactPressReleaseAnim.restart();
+                }
+            }
             onClicked: mouse => {
                 mouse.accepted = true;
                 if (root.seekPreview >= 0)
@@ -709,14 +744,18 @@ Item {
         // ── Progress bar ───────────────────────────────────────────────────────
         Item {
             id: expandedContent
-            anchors.fill: parent
+            x: 0
+            y: 0
+            width: root.endW
+            height: root.endH
             opacity: 0
+            visible: opacity > 0.01
 
             Item {
                 id: expandedProgressWrap
                 x: 24
                 y: root.expandedProgressY
-                width: musicPill.width - 48
+                width: root.endW - 48
                 height: root.expandedProgressHeight
 
                 Text {
@@ -1136,9 +1175,15 @@ Item {
                     }
                     NumberAnimation {
                         targets: [prevBtnContainer, nextBtnContainer]
-                        properties: "skipIconScale,secondaryProgress"
+                        property: "skipIconScale"
                         duration: root.expandDur
                         easing: root.spatialEasing
+                    }
+                    NumberAnimation {
+                        targets: [prevBtnContainer, nextBtnContainer]
+                        property: "secondaryProgress"
+                        duration: Math.round(root.expandDur * 0.65)
+                        easing.type: Easing.OutCubic
                     }
 
                     // Compact layer fades out fast (110ms like notif pill)
@@ -1188,57 +1233,66 @@ Item {
                     }
                 }
                 ParallelAnimation {
-                    // Container bounds travel back with soft HyperOS Folme overshoot settle
+                    // Container bounds collapse with clean decelerating curve (no overshoot/wobble, matching DrawerPillMorph)
                     NumberAnimation {
                         targets: [musicPill, musicIcon, prevBtnContainer, playBtn, nextBtnContainer]
                         properties: "x,y,width,height"
                         duration: root.collapseDur
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 0.55
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: root.closeCurve
                     }
                     NumberAnimation {
                         targets: [prevBtnContainer, playBtn, nextBtnContainer]
                         property: "iconSize"
                         duration: Math.round(root.collapseDur * 0.65)
-                        easing: root.spatialEasing
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: root.closeCurve
                     }
                     NumberAnimation {
                         targets: [musicPill, musicIcon]
                         property: "radius"
-                        duration: Math.round(root.collapseDur * 0.78)
-                        easing: root.spatialEasing
+                        duration: Math.round(root.collapseDur * 0.85)
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: root.closeCurve
                     }
                     NumberAnimation {
                         targets: [prevBtnContainer, nextBtnContainer]
-                        properties: "skipIconScale,secondaryProgress"
+                        property: "skipIconScale"
                         duration: root.collapseDur
-                        easing: root.spatialEasing
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: root.closeCurve
                     }
-                    // Card content and buttons fade out quickly
+                    NumberAnimation {
+                        targets: [prevBtnContainer, nextBtnContainer]
+                        property: "secondaryProgress"
+                        duration: Math.round(root.collapseDur * 0.45)
+                        easing.type: Easing.OutCubic
+                    }
+                    // Card content and buttons fade out cleanly
                     NumberAnimation {
                         targets: [titleChip, trackInfo, controlsSurface, expandedContent, prevBtnContainer, playBtn, nextBtnContainer]
                         property: "opacity"
-                        duration: Math.round(root.collapseDur * 0.32)
-                        easing: root.spatialEasing
+                        duration: Math.round(root.collapseDur * 0.34)
+                        easing.type: Easing.OutCubic
                     }
                     NumberAnimation {
                         targets: [trackInfo]
                         property: "y"
                         to: 24
-                        duration: Math.round(root.collapseDur * 0.32)
-                        easing: root.spatialEasing
+                        duration: Math.round(root.collapseDur * 0.34)
+                        easing.type: Easing.OutCubic
                     }
                     // Compact pill layer fades back in as it nears docked slot
                     SequentialAnimation {
                         PauseAnimation {
-                            duration: Math.round(root.collapseDur * 0.28)
+                            duration: Math.round(root.collapseDur * 0.25)
                         }
                         NumberAnimation {
                             target: musicPill
                             property: "compactFade"
                             to: 1.0
-                            duration: Math.round(root.collapseDur * 0.55)
-                            easing: Tokens.anim.expressiveDefaultSpatial
+                            duration: Math.round(root.collapseDur * 0.62)
+                            easing.type: Easing.OutCubic
                         }
                     }
                 }

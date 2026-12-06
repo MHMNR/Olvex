@@ -83,18 +83,23 @@ GridLayout {
 
         const anchor = morph.parent ?? morph;
         const pos = pill.mapToItem(anchor, 0, 0);
+        const pos2 = pill.mapToItem(anchor, pill.width, pill.height);
+        const liveW = Math.max(1, pos2.x - pos.x);
+        const liveH = Math.max(1, pos2.y - pos.y);
+        const sx = liveW / Math.max(1, pill.width);
+        const sy = liveH / Math.max(1, pill.height);
         const artPos = art.mapToItem(anchor, 0, 0);
         const b1 = controls.children[0].mapToItem(anchor, 0, 0);
         const b2 = controls.children[1].mapToItem(anchor, 0, 0);
         const b3 = controls.children[2].mapToItem(anchor, 0, 0);
 
         morph.start(
-            pos.x, pos.y, pill.width, pill.height, accent,
-            artPos.x - pos.x, artPos.y - pos.y, art.width, art.height,
+            pos.x, pos.y, liveW, liveH, accent,
+            artPos.x - pos.x, artPos.y - pos.y, art.width * sx, art.height * sy,
             b1.x - pos.x, b1.y - pos.y,
             b2.x - pos.x, b2.y - pos.y,
             b3.x - pos.x, b3.y - pos.y,
-            buttonSize
+            buttonSize * sx
         );
     }
 
@@ -123,14 +128,20 @@ GridLayout {
 
         const anchor = morph.parent ?? morph;
         const pos = pill.mapToItem(anchor, 0, 0);
+        const pos2 = pill.mapToItem(anchor, pill.width, pill.height);
+        const launchW = Math.max(1, pos2.x - pos.x);
+        const launchH = Math.max(1, pos2.y - pos.y);
+        const restX = (pos.x + pos2.x - pill.width) * 0.5;
+        const restY = (pos.y + pos2.y - pill.height) * 0.5;
         const iconPos = iconItem ? iconItem.mapToItem(anchor, 0, 0) : pos;
         const iW = iconItem ? iconItem.width : pill.width;
         const iH = iconItem ? iconItem.height : pill.height;
 
         morph.start(
-            pos.x, pos.y, pill.width, pill.height,
+            restX, restY, pill.width, pill.height,
             iconPos.x - pos.x, iconPos.y - pos.y, iW, iH,
-            metric
+            metric,
+            pos.x, pos.y, launchW, launchH
         );
     }
     // OS/launcher icon is pinned to the bar bottom — never part of reorderable entries.
@@ -299,8 +310,46 @@ GridLayout {
                         radius: Tokens.rounding.full
                         border.width: 0
                         border.color: "transparent"
+                        transformOrigin: Item.Center
+                        property real pressScale: 1.0
+                        scale: pressScale
                         opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("dashboard")) ? 0 : 1
                         Component.onCompleted: root.clockPillItem = clockPillContainer
+
+                        NumberAnimation {
+                            id: clockPressDownAnim
+                            target: clockPillContainer
+                            property: "pressScale"
+                            to: 0.92
+                            duration: 95
+                            easing.type: Easing.OutCubic
+                        }
+
+                        NumberAnimation {
+                            id: clockPressReleaseAnim
+                            target: clockPillContainer
+                            property: "pressScale"
+                            to: 1.0
+                            duration: 240
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.35
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            color: Colours.palette.m3onSurface
+                            opacity: clockPillHover.pressed ? 0.14 : (clockPillHover.containsMouse ? 0.08 : 0)
+                            visible: clockPillContainer.showBg && opacity > 0.001
+                            border.width: 0
+                            border.color: "transparent"
+                            antialiasing: true
+                            smooth: true
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 120 }
+                            }
+                        }
 
                         MouseArea {
                             id: clockPillHover
@@ -308,6 +357,15 @@ GridLayout {
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor
+                            onPressedChanged: {
+                                if (pressed) {
+                                    clockPressReleaseAnim.stop();
+                                    clockPressDownAnim.restart();
+                                } else {
+                                    clockPressDownAnim.stop();
+                                    clockPressReleaseAnim.restart();
+                                }
+                            }
                             onClicked: {
                                 if (root.drawerPillMorph) {
                                     root.drawerPillMorph.toggle("dashboard", clockPillContainer, clockPillContainer.radius, Colours.tileSurface);
@@ -370,13 +428,65 @@ GridLayout {
                     sourceComponent: StatusIcons {
                         id: statusIcons
                         bar: root
+                        transformOrigin: Item.Center
+                        property real pressScale: 1.0
+                        scale: pressScale
                         opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("qspanel")) ? 0 : 1
                         Component.onCompleted: root.statusPillItem = statusIcons
 
+                        NumberAnimation {
+                            id: qsPressDownAnim
+                            target: statusIcons
+                            property: "pressScale"
+                            to: 0.92
+                            duration: 95
+                            easing.type: Easing.OutCubic
+                        }
+
+                        NumberAnimation {
+                            id: qsPressReleaseAnim
+                            target: statusIcons
+                            property: "pressScale"
+                            to: 1.0
+                            duration: 240
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.35
+                        }
+
+                        HoverHandler {
+                            id: qsPillHover
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            color: Colours.palette.m3onSurface
+                            opacity: qsPillMouse.pressed ? 0.14 : (qsPillHover.hovered ? 0.08 : 0)
+                            visible: opacity > 0.001
+                            border.width: 0
+                            border.color: "transparent"
+                            antialiasing: true
+                            smooth: true
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 120 }
+                            }
+                        }
+
                         MouseArea {
+                            id: qsPillMouse
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor
+                            onPressedChanged: {
+                                if (pressed) {
+                                    qsPressReleaseAnim.stop();
+                                    qsPressDownAnim.restart();
+                                } else {
+                                    qsPressDownAnim.stop();
+                                    qsPressReleaseAnim.restart();
+                                }
+                            }
                             onClicked: {
                                 if (root.drawerPillMorph) {
                                     root.drawerPillMorph.toggle("qspanel", statusIcons, statusIcons.radius, Colours.tileSurface);

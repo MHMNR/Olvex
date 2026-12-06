@@ -121,7 +121,7 @@ Item {
     visible: active || morphAnimating
     z: 2000
 
-    function start(x, y, w, h, iconX, iconY, iconW, iconH, metric) {
+    function start(x, y, w, h, iconX, iconY, iconW, iconH, metric, launchX, launchY, launchW, launchH) {
         // Already open or opening (and not mid-close): toggle collapse smoothly
         if (root.active && root.phase !== "closing") {
             root.collapse();
@@ -147,11 +147,15 @@ Item {
             activeMetric = metric;
 
         if (!fromMidClose) {
-            morphX = startX;
-            morphY = startY;
-            morphW = startW;
-            morphH = startH;
-            morphRadius = startRadius;
+            const lx = (launchX !== undefined) ? launchX : startX;
+            const ly = (launchY !== undefined) ? launchY : startY;
+            const lw = (launchW !== undefined && launchW > 0) ? launchW : startW;
+            const lh = (launchH !== undefined && launchH > 0) ? launchH : startH;
+            morphX = lx;
+            morphY = ly;
+            morphW = lw;
+            morphH = lh;
+            morphRadius = Math.min(lw, lh) / 2;
             morphPillOpacity = 1.0;
             morphContentOpacity = 0.0;
         }
