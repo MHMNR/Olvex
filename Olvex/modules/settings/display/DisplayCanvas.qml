@@ -470,6 +470,7 @@ StyledClippingRect {
 
             // Identify button
             IconButton {
+                id: identifyBtn
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 30
                 implicitHeight: 30
@@ -477,6 +478,13 @@ StyledClippingRect {
                 icon: "visibility"
                 iconPointSize: root.fSmall
                 onClicked: DisplayManager.identifyDisplays()
+
+                Tooltip {
+                    target: identifyBtn.stateLayer
+                    side: Tooltip.Top
+                    delay: 450
+                    text: qsTr("Identify displays")
+                }
             }
 
             // Multi-monitor Quick Align Helpers
@@ -492,6 +500,7 @@ StyledClippingRect {
                 }
 
                 IconButton {
+                    id: alignHBtn
                     Layout.alignment: Qt.AlignVCenter
                     implicitWidth: 30
                     implicitHeight: 30
@@ -499,9 +508,17 @@ StyledClippingRect {
                     icon: "align_horizontal_left"
                     iconPointSize: root.fSmall
                     onClicked: root.autoAlignRequested("horizontal")
+
+                    Tooltip {
+                        target: alignHBtn.stateLayer
+                        side: Tooltip.Top
+                        delay: 450
+                        text: qsTr("Align horizontally")
+                    }
                 }
 
                 IconButton {
+                    id: alignVBtn
                     Layout.alignment: Qt.AlignVCenter
                     implicitWidth: 30
                     implicitHeight: 30
@@ -509,6 +526,13 @@ StyledClippingRect {
                     icon: "align_vertical_top"
                     iconPointSize: root.fSmall
                     onClicked: root.autoAlignRequested("vertical")
+
+                    Tooltip {
+                        target: alignVBtn.stateLayer
+                        side: Tooltip.Top
+                        delay: 450
+                        text: qsTr("Align vertically")
+                    }
                 }
             }
 
@@ -540,6 +564,7 @@ StyledClippingRect {
 
             // Fit to View
             IconButton {
+                id: fitViewBtn
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 30
                 implicitHeight: 30
@@ -547,6 +572,13 @@ StyledClippingRect {
                 icon: "fit_screen"
                 iconPointSize: root.fSmall
                 onClicked: root.fitToView()
+
+                Tooltip {
+                    target: fitViewBtn.stateLayer
+                    side: Tooltip.Top
+                    delay: 450
+                    text: qsTr("Fit to view")
+                }
             }
 
             Rectangle {
@@ -558,6 +590,7 @@ StyledClippingRect {
 
             // Fullscreen Toggle
             IconButton {
+                id: fullscreenBtn
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 30
                 implicitHeight: 30
@@ -568,6 +601,13 @@ StyledClippingRect {
                     root.isFullscreen = !root.isFullscreen;
                     root.toggleFullscreenRequested(root.isFullscreen);
                     Qt.callLater(root.fitToView);
+                }
+
+                Tooltip {
+                    target: fullscreenBtn.stateLayer
+                    side: Tooltip.Top
+                    delay: 450
+                    text: root.isFullscreen ? qsTr("Collapse canvas") : qsTr("Expand canvas")
                 }
             }
         }
