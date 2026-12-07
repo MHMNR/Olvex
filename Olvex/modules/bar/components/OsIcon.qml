@@ -144,6 +144,7 @@ Item {
 
             Logo {
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: -1.5
                 implicitWidth: Math.round(Tokens.font.size.large * 1.65)
                 implicitHeight: Math.round(Tokens.font.size.large * 1.38)
                 topColour: root.isLauncherOpen ? Colours.palette.m3onPrimary : (Colours.light ? Colours.palette.m3primary : Colours.palette.m3primary)
@@ -163,7 +164,7 @@ Item {
                 anchors.centerIn: parent
                 // Dynamic pixel-accurate optical center calculated from font metrics in CUtils
                 anchors.horizontalCenterOffset: (typeof CUtils !== "undefined" && typeof CUtils.glyphHOffset === "function") ? CUtils.glyphHOffset(text, font.pixelSize, font.family) : 0.0
-                anchors.verticalCenterOffset: (typeof CUtils !== "undefined" && typeof CUtils.glyphVOffset === "function") ? CUtils.glyphVOffset(text, font.pixelSize, font.family) : 0.0
+                anchors.verticalCenterOffset: ((typeof CUtils !== "undefined" && typeof CUtils.glyphVOffset === "function") ? CUtils.glyphVOffset(text, font.pixelSize, font.family) : 0.0) - 1.0
                 text: SysInfo.osGlyph || "\uf31a"
                 color: root.fgColor
                 font.family: Tokens.font.family.mono

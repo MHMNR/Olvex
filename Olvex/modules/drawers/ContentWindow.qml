@@ -357,9 +357,11 @@ StyledWindow {
         Item {
             id: blobContainer
             anchors.fill: parent
+            layer.enabled: Colours.transparencyEnabled
+            layer.smooth: true
 
-            // Background fade-in on unlock
-            opacity: root.isVisible ? 1 : 0
+            // Background fade-in on unlock; single FBO alpha prevents edge quad double-blending
+            opacity: root.isVisible ? root.shellBlobAlpha : 0
             Behavior on opacity {
                 NumberAnimation {
                     duration: root.isVisible ? 380 : 200
@@ -370,7 +372,7 @@ StyledWindow {
 
             BlobGroup {
                 id: blobGroup
-                color: Qt.alpha(Colours.shellTint, root.shellBlobAlpha)
+                color: Colours.shellTint
                 smoothing: safeBorder.smoothing
                 shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
@@ -380,7 +382,7 @@ StyledWindow {
 
             BlobGroup {
                 id: drawerGroup
-                color: Qt.alpha(Colours.shellTintDrawer, root.shellBlobAlpha)
+                color: Colours.shellTintDrawer
                 smoothing: safeBorder.smoothing
                 shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
@@ -442,7 +444,7 @@ StyledWindow {
                 id: utilsBg
 
                 panel: panels.qspanel
-                suppressed: panels.qspanel.isSeparateMode
+                suppressed: panels.qspanel.isSeparateMode && root.safeBorder.floating
                 deformAmount: 0.15
                 exLeft: panels.qspanel.expansionVisualExtraLeft ?? 0
                 exRight: panels.qspanel.expansionVisualExtraRight ?? 0
@@ -454,7 +456,7 @@ StyledWindow {
                 id: notifCenterBg
 
                 panel: panels.notificationcenter
-                suppressed: panels.notificationcenter.isSeparateMode
+                suppressed: panels.notificationcenter.isSeparateMode && root.safeBorder.floating
                 deformAmount: 0.15
             }
 

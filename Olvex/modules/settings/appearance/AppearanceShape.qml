@@ -32,7 +32,7 @@ ColumnLayout {
     Section {
         Layout.fillWidth: true
         title: qsTr("Shape & spacing")
-        description: qsTr("Corner rounding, density, and drawer Hugging / Floating mode")
+        description: qsTr("Corner rounding and UI density")
         icon: "aspect_ratio"
 
         SettingRow {
@@ -68,6 +68,7 @@ ColumnLayout {
         SettingRow {
             title: qsTr("Padding scale")
             description: qsTr("Multiplier for padding inside elements")
+            divider: false
             StyledSlider {
                 width: 220
                 from: 0.5
@@ -79,11 +80,20 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    Section {
+        Layout.fillWidth: true
+        title: qsTr("Drawers")
+        description: qsTr("Drawer placement, transition style, and border rounding")
+        icon: "view_sidebar"
 
         SettingRow {
             title: qsTr("Drawer mode")
+            enabled: Boolean(GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic")
             description: qsTr("Hugging sticks panels to screen edges; Floating leaves a gap")
             Segmented {
+                enabled: parent.enabled
                 minSegmentWidth: 100
                 implicitHeight: 42
                 model: [{
@@ -95,6 +105,25 @@ ColumnLayout {
                 onSelected: i => {
                     GlobalConfig.border.floating = (i === 1);
                     GlobalConfig.save();
+                }
+            }
+        }
+
+        SettingRow {
+            title: qsTr("Drawer transition")
+            description: qsTr("Slide drawers from screen edges or morph directly from taskbar pills")
+            OptionPicker {
+                readonly property var styleOptions: [
+                    { label: qsTr("Classic"), val: "classic" },
+                    { label: qsTr("Pill Morph"), val: "morph" }
+                ]
+                model: styleOptions
+                currentIndex: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic") ? 0 : 1
+                onSelected: i => {
+                    if (GlobalConfig.appearance && GlobalConfig.appearance.anim && i >= 0 && i < styleOptions.length) {
+                        GlobalConfig.appearance.anim.drawerStyle = styleOptions[i].val;
+                        GlobalConfig.save();
+                    }
                 }
             }
         }

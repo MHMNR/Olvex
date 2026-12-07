@@ -229,6 +229,7 @@ Item {
                 panelSpaceAbove: root.panelSpaceAbove
                 panelSpaceBelow: root.panelSpaceBelow
                 panelSpaceInward: root.panelSpaceInward
+                isMorphActive: root.morphActive
             }
         }
 

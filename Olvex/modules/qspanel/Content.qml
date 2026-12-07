@@ -19,6 +19,9 @@ Item {
     property real panelSpaceAbove: 0
     property real panelSpaceBelow: 0
     property real panelSpaceInward: 0
+    property bool isMorphActive: false
+    readonly property bool isHuggingMode: !(Config.border ? Config.border.floating : true) && !root.isMorphActive
+    readonly property real expandDimProgress: Math.max(0.0, Math.min(1.0, expansionOverlay.morphProgress))
 
     readonly property real expansionExtraTop: expansionOverlay.extraTop
     readonly property real expansionExtraBottom: expansionOverlay.extraBottom
@@ -86,7 +89,7 @@ Item {
 
             StyledRect {
                 id: qsCardBg
-                visible: root.isSeparateMode
+                visible: root.isSeparateMode && ((Config.border ? Config.border.floating : true) || root.isMorphActive)
                 x: -root.expansionVisualExtraLeft
                 y: -root.expansionVisualExtraTop
                 width: qsCard.width + root.expansionVisualExtraLeft + root.expansionVisualExtraRight
@@ -103,6 +106,7 @@ Item {
                 y: root.isSeparateMode ? 0 : Math.max(0, layout.togglesOnTop ? 0 : (layout.height - height))
                 width: layout.width
                 height: Math.min(layout.height, implicitHeight)
+                opacity: root.isHuggingMode ? (1.0 - 0.72 * root.expandDimProgress) : 1.0
                 props: root.props
                 visibilities: root.visibilities
                 popouts: root.popouts
@@ -124,7 +128,7 @@ Item {
         anchors.rightMargin: -(root.outerPad + root.expansionVisualExtraRight)
         radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
         color: Colours.palette.m3scrim
-        opacity: 0.65 * Math.max(0.0, Math.min(1.0, expansionOverlay.morphProgress))
+        opacity: root.isHuggingMode ? 0 : (0.38 * root.expandDimProgress)
         visible: opacity > 0.001
         z: 50
     }

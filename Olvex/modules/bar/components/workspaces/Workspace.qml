@@ -426,6 +426,8 @@ Item {
             Layout.alignment: Qt.AlignCenter
             Layout.fillWidth: !root.isHorizontal
             Layout.fillHeight: root.isHorizontal
+            Layout.rightMargin: root.isHorizontal ? Tokens.padding.small : 0
+            Layout.bottomMargin: root.isHorizontal ? 0 : Tokens.padding.small
 
             // Stays loaded whenever occupied (not gated on showDetail) so its
             // height is always known for detailHeight above — visibility is

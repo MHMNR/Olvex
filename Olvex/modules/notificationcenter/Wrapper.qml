@@ -132,6 +132,7 @@ Item {
                 height: content.height
                 props: root.props
                 visibilities: root.visibilities
+                isMorphActive: root.morphActive
             }
         }
 

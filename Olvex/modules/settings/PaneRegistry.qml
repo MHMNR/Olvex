@@ -316,6 +316,19 @@ QtObject {
         },
         // ── Cursor ──
         {
+            id: "appearance_cursor_size",
+            pageId: "appearance",
+            sectionId: "cursor",
+            rowTitle: "Cursor Size",
+            title: "Cursor Size",
+            sub: "Adjust pointer and cursor icon size",
+            breadcrumb: "Settings › Appearance › Cursor",
+            icon: "mouse",
+            accentRole: "m3primary",
+            keywords: "cursor size pointer mouse scale",
+            isOption: true
+        },
+        {
             id: "appearance_cursor",
             pageId: "appearance",
             sectionId: "cursor",
@@ -428,6 +441,32 @@ QtObject {
             icon: "gradient",
             accentRole: "m3tertiary",
             keywords: "base opacity alpha transparency percent level surface background",
+            isOption: true
+        },
+        {
+            id: "appearance_transparency_mode_target",
+            pageId: "appearance",
+            sectionId: "transparency",
+            rowTitle: "Mode target",
+            title: "Transparency Mode Target",
+            sub: "Adjust opacity settings separately for Dark or Light mode",
+            breadcrumb: "Settings › Appearance › Transparency › Mode target",
+            icon: "contrast",
+            accentRole: "m3tertiary",
+            keywords: "transparency dark light mode target opacity",
+            isOption: true
+        },
+        {
+            id: "appearance_transparency_layer_opacity",
+            pageId: "appearance",
+            sectionId: "transparency",
+            rowTitle: "Layer opacity",
+            title: "Layer & Tile Opacity",
+            sub: "Raised card, tile, and surface opacity",
+            breadcrumb: "Settings › Appearance › Transparency › Layer opacity",
+            icon: "layers",
+            accentRole: "m3tertiary",
+            keywords: "layer opacity transparency tiles cards alpha",
             isOption: true
         },
         {
@@ -561,6 +600,19 @@ QtObject {
             isOption: true
         },
         {
+            id: "appearance_shape_border_rounding",
+            pageId: "appearance",
+            sectionId: "shape",
+            rowTitle: "Border rounding",
+            title: "Shell Border Corner Rounding",
+            sub: "Roundness of shell screen edges and drawer corners",
+            breadcrumb: "Settings › Appearance › Shape › Border rounding",
+            icon: "rounded_corner",
+            accentRole: "m3tertiary",
+            keywords: "border rounding corner radius shell drawer frame",
+            isOption: true
+        },
+        {
             id: "appearance_shape",
             pageId: "appearance",
             sectionId: "shape",
@@ -597,6 +649,19 @@ QtObject {
             icon: "motion_photos_off",
             accentRole: "m3tertiary",
             keywords: "no animation disable motion reduce turn off instant performance",
+            isOption: true
+        },
+        {
+            id: "appearance_motion_drawer_transition",
+            pageId: "appearance",
+            sectionId: "shape",
+            rowTitle: "Drawer transition",
+            title: "Drawer Transition Style (Pill Morph / Classic)",
+            sub: "Switch between physical pill morph transitions and classic drawer slides",
+            breadcrumb: "Settings › Appearance › Shape › Drawer transition",
+            icon: "animation",
+            accentRole: "m3tertiary",
+            keywords: "pill morph classic drawer animation transition style",
             isOption: true
         },
         {
@@ -650,18 +715,59 @@ QtObject {
             keywords: "wallpaper background image picture photo cycle slideshow interval fit fill lockscreen"
         },
 
+        // ── Clock ──
+        {
+            id: "appearance_clock_show",
+            pageId: "appearance",
+            sectionId: "clock",
+            rowTitle: "Show clock",
+            title: "Desktop Clock Widget",
+            sub: "Show or hide desktop wallpaper clock widget",
+            breadcrumb: "Settings › Appearance › Clock",
+            icon: "schedule",
+            accentRole: "m3tertiary",
+            keywords: "desktop clock widget show hide wallpaper time",
+            isOption: true
+        },
+        {
+            id: "appearance_clock_blur",
+            pageId: "appearance",
+            sectionId: "clock",
+            rowTitle: "Clock background blur",
+            title: "Clock Background Blur",
+            sub: "Blur backdrop behind desktop clock widget",
+            breadcrumb: "Settings › Appearance › Clock",
+            icon: "blur_on",
+            accentRole: "m3tertiary",
+            keywords: "clock background blur desktop widget",
+            isOption: true
+        },
+
         // ── Lockscreen ──
         {
             id: "appearance_lockscreen_style",
             pageId: "appearance",
             sectionId: "lockscreen",
-            rowTitle: "Lockscreen",
-            title: "Lockscreen Authentication & Clock",
-            sub: "Lockscreen clock format, PAM password unlock, and blur",
+            rowTitle: "Style",
+            title: "Lockscreen Style",
+            sub: "Choose lockscreen visual layout and clock style",
             breadcrumb: "Settings › Appearance › Lockscreen",
             icon: "lock",
             accentRole: "m3tertiary",
-            keywords: "lock lockscreen authentication pam password security screenlock login auth",
+            keywords: "lock lockscreen style layout clock design",
+            isOption: true
+        },
+        {
+            id: "appearance_lockscreen_glass_blur",
+            pageId: "appearance",
+            sectionId: "lockscreen",
+            rowTitle: "Glass blur",
+            title: "Lockscreen Glass Blur",
+            sub: "Frosted glass blur behind lockscreen cards and controls",
+            breadcrumb: "Settings › Appearance › Lockscreen",
+            icon: "blur_on",
+            accentRole: "m3tertiary",
+            keywords: "lock lockscreen glass blur frost wallpaper",
             isOption: true
         },
         {
@@ -934,7 +1040,7 @@ QtObject {
             id: "sound_uisounds_toggle",
             pageId: "sound",
             sectionId: "uisounds",
-            rowTitle: "UI Sounds",
+            rowTitle: "UI Sound Effects",
             title: "System Feedback Sounds",
             sub: "System click chimes, alert tones, and feedback beeps",
             breadcrumb: "Settings › Sound › UI Sounds",
@@ -957,41 +1063,28 @@ QtObject {
 
         // ── Sound Behavior ──
         {
-            id: "sound_behavior_cava",
+            id: "sound_behavior_scroll",
             pageId: "sound",
             sectionId: "behavior",
-            rowTitle: "Cava Visualizer",
-            title: "Cava Equalizer Visualizer",
-            sub: "Real-time audio spectrum visualizer bars and sensitivity",
-            breadcrumb: "Settings › Sound › Behavior › Visualizer",
-            icon: "graphic_eq",
+            rowTitle: "Scroll bar to change volume",
+            title: "Scroll Bar to Change Volume",
+            sub: "Adjust system volume by scrolling over taskbar or bar",
+            breadcrumb: "Settings › Sound › Behavior",
+            icon: "tune",
             accentRole: "m3secondary",
-            keywords: "cava visualizer audio equalizer spectrum bars music wave animation",
-            isOption: true
-        },
-        {
-            id: "sound_behavior_ducking",
-            pageId: "sound",
-            sectionId: "behavior",
-            rowTitle: "Audio Ducking",
-            title: "Audio Ducking",
-            sub: "Lower background media volume during voice calls and audio events",
-            breadcrumb: "Settings › Sound › Behavior › Ducking",
-            icon: "hearing",
-            accentRole: "m3secondary",
-            keywords: "audio ducking volume lower voice calls background media pipewire",
+            keywords: "scroll wheel bar volume step maximum",
             isOption: true
         },
         {
             id: "sound_behavior",
             pageId: "sound",
             sectionId: "behavior",
-            title: "Sound Behavior & Visualizer",
-            sub: "Audio ducking, PipeWire backend, and Cava equalizer visualizer",
+            title: "Sound Behavior & Steps",
+            sub: "Volume step size, maximum volume, and scroll bar volume control",
             breadcrumb: "Settings › Sound › Behavior",
             icon: "tune",
             accentRole: "m3secondary",
-            keywords: "sound audio pipewire cava visualizer equalizer ducking latency behavior backend"
+            keywords: "sound audio volume step maximum brightness scroll behavior"
         },
 
         // ═════════════════════════════════════════════════════════════════════
@@ -1015,26 +1108,13 @@ QtObject {
             id: "taskbar_behavior_autohide",
             pageId: "taskbar",
             sectionId: "behavior",
-            rowTitle: "Autohide",
-            title: "Taskbar Autohide",
-            sub: "Automatically hide dock when not mouse hovered",
-            breadcrumb: "Settings › Taskbar › Behavior › Autohide",
+            rowTitle: "Show on hover",
+            title: "Taskbar Show on Hover",
+            sub: "Automatically reveal dock when mouse hovers edge",
+            breadcrumb: "Settings › Taskbar › Behavior › Show on hover",
             icon: "visibility_off",
             accentRole: "m3primary",
-            keywords: "autohide auto hide taskbar dock peek reveal hover invisible",
-            isOption: true
-        },
-        {
-            id: "taskbar_behavior_floating",
-            pageId: "taskbar",
-            sectionId: "behavior",
-            rowTitle: "Floating bar",
-            title: "Floating Dock Margin",
-            sub: "Detached floating bar with margins vs edge attached",
-            breadcrumb: "Settings › Taskbar › Behavior › Floating",
-            icon: "picture_in_picture_center",
-            accentRole: "m3primary",
-            keywords: "floating dock margin attached gap pill bar rounded",
+            keywords: "autohide auto hide show on hover taskbar dock peek reveal hover persistent",
             isOption: true
         },
         {
@@ -1042,11 +1122,11 @@ QtObject {
             pageId: "taskbar",
             sectionId: "behavior",
             title: "Taskbar & Dock Behavior",
-            sub: "Position (top/bottom/left/right), autohide, and floating bar",
+            sub: "Position (top/bottom/left/right), persistent mode, and hover reveal",
             breadcrumb: "Settings › Taskbar › Behavior",
             icon: "dock",
             accentRole: "m3primary",
-            keywords: "taskbar dock bar position top bottom left right autohide floating size height width margin layer"
+            keywords: "taskbar dock bar position top bottom left right autohide hover persistent drag monitors"
         },
 
         // ── Quick Orb ──
@@ -1054,13 +1134,26 @@ QtObject {
             id: "taskbar_quickorb_style",
             pageId: "taskbar",
             sectionId: "quickorb",
-            rowTitle: "Quick Orb",
-            title: "Quick Orb Start Button",
-            sub: "Launcher trigger button style, logo icon, and morph animations",
+            rowTitle: "Enable Quick Orb",
+            title: "Enable Quick Orb",
+            sub: "Enable interactive Quick Orb pill on taskbar for volume & brightness",
             breadcrumb: "Settings › Taskbar › Quick Orb",
             icon: "adjust",
             accentRole: "m3primary",
-            keywords: "quick orb start button menu icon logo trigger launcher position style morph",
+            keywords: "quick orb pill audio brightness mic trigger taskbar",
+            isOption: true
+        },
+        {
+            id: "taskbar_quickorb_percentage",
+            pageId: "taskbar",
+            sectionId: "quickorb",
+            rowTitle: "Show percentage readout",
+            title: "Quick Orb Percentage Readout",
+            sub: "Display numeric percentage inside Quick Orb pill",
+            breadcrumb: "Settings › Taskbar › Quick Orb",
+            icon: "percent",
+            accentRole: "m3primary",
+            keywords: "quick orb percentage number readout",
             isOption: true
         },
         {
@@ -1068,11 +1161,11 @@ QtObject {
             pageId: "taskbar",
             sectionId: "quickorb",
             title: "Quick Orb",
-            sub: "Start button icon, quick orb style, and morph animations",
+            sub: "Quick Orb pill toggles, percentage readout, and morph controls",
             breadcrumb: "Settings › Taskbar › Quick Orb",
             icon: "adjust",
             accentRole: "m3primary",
-            keywords: "orb quick orb start button menu icon logo trigger launcher position style"
+            keywords: "orb quick orb pill volume brightness mic percentage morph"
         },
 
         // ── Workspaces ──
@@ -1080,7 +1173,7 @@ QtObject {
             id: "taskbar_workspaces_indicator",
             pageId: "taskbar",
             sectionId: "workspaces",
-            rowTitle: "Workspaces",
+            rowTitle: "Active indicator",
             title: "Workspaces Pager Indicator",
             sub: "Virtual desktop indicators, numbering, and active dot animation",
             breadcrumb: "Settings › Taskbar › Workspaces",
@@ -1132,13 +1225,39 @@ QtObject {
             id: "taskbar_secondarypanel_shelf",
             pageId: "taskbar",
             sectionId: "secondaryPanel",
-            rowTitle: "Secondary Panel",
+            rowTitle: "Enable Secondary Panel",
             title: "Secondary Shelf & Pinned Apps",
-            sub: "Secondary quick shelf, pinned applications, and quick actions",
+            sub: "Enable secondary quick shelf for pinned apps and actions",
             breadcrumb: "Settings › Taskbar › Secondary Panel",
             icon: "bottom_panel_open",
             accentRole: "m3primary",
             keywords: "secondary panel shelf dock drawer actions shortcuts pinned quick apps shelf bottom",
+            isOption: true
+        },
+        {
+            id: "taskbar_secondarypanel_dock_bg",
+            pageId: "taskbar",
+            sectionId: "secondaryPanel",
+            rowTitle: "Dock Background",
+            title: "Secondary Panel Dock Background",
+            sub: "Toggle floating dock backdrop behind secondary shelf",
+            breadcrumb: "Settings › Taskbar › Secondary Panel",
+            icon: "dock",
+            accentRole: "m3primary",
+            keywords: "secondary panel dock background pill backdrop",
+            isOption: true
+        },
+        {
+            id: "taskbar_secondarypanel_visibility",
+            pageId: "taskbar",
+            sectionId: "secondaryPanel",
+            rowTitle: "Visibility Mode",
+            title: "Secondary Panel Visibility",
+            sub: "Choose always visible, smart hide, or auto hide",
+            breadcrumb: "Settings › Taskbar › Secondary Panel",
+            icon: "visibility",
+            accentRole: "m3primary",
+            keywords: "secondary panel visibility always smarthide autohide",
             isOption: true
         },
         {
@@ -1184,15 +1303,28 @@ QtObject {
             isOption: true
         },
         {
+            id: "notifs_behavior_timeout",
+            pageId: "notifs",
+            sectionId: "behavior",
+            rowTitle: "Default timeout (seconds)",
+            title: "Notification Auto-Expire Timeout",
+            sub: "Seconds before auto-expiring notification banners",
+            breadcrumb: "Settings › Notifications › General",
+            icon: "timer",
+            accentRole: "m3primary",
+            keywords: "timeout expire duration seconds notification banner auto dismiss",
+            isOption: true
+        },
+        {
             id: "notifs_behavior",
             pageId: "notifs",
             sectionId: "behavior",
             title: "Do Not Disturb & General",
-            sub: "DND mode, notification history, and silent alerts",
+            sub: "DND mode, notification timeout, and fullscreen behavior",
             breadcrumb: "Settings › Notifications › General",
             icon: "notifications",
             accentRole: "m3primary",
-            keywords: "notifications notifs dnd do not disturb quiet silent history mute alerts sounds center"
+            keywords: "notifications notifs dnd do not disturb quiet silent timeout alerts sounds center"
         },
 
         // ── Toasts ──
@@ -1210,28 +1342,15 @@ QtObject {
             isOption: true
         },
         {
-            id: "notifs_toasts_timeout",
-            pageId: "notifs",
-            sectionId: "toasts",
-            rowTitle: "Timeout duration",
-            title: "Toast Timeout Duration",
-            sub: "Banner display duration before auto-dismissing (in seconds)",
-            breadcrumb: "Settings › Notifications › Toasts › Duration",
-            icon: "timer",
-            accentRole: "m3primary",
-            keywords: "toast timeout duration seconds auto dismiss time banner popup display",
-            isOption: true
-        },
-        {
             id: "notifs_toasts",
             pageId: "notifs",
             sectionId: "toasts",
             title: "Toast Notifications",
-            sub: "Toast screen corner, banner timeout duration, and urgency levels",
+            sub: "Toast triggers, visible toasts, and fullscreen alerts",
             breadcrumb: "Settings › Notifications › Toasts",
             icon: "campaign",
             accentRole: "m3primary",
-            keywords: "toast toasts popups banners timeout duration corner position urgency action dismiss"
+            keywords: "toast toasts popups banners bluetooth usb battery volume alert dismiss"
         },
 
         // ═════════════════════════════════════════════════════════════════════
@@ -1275,6 +1394,19 @@ QtObject {
             isOption: true
         },
         {
+            id: "panels_launcher_emblem",
+            pageId: "panels",
+            sectionId: "launcher",
+            rowTitle: "Button Emblem",
+            title: "Launcher Button Emblem",
+            sub: "Customize OS logo / Olvex emblem icon on launcher button",
+            breadcrumb: "Settings › Panels › Launcher",
+            icon: "token",
+            accentRole: "m3secondary",
+            keywords: "launcher button emblem os logo arch olvex icon",
+            isOption: true
+        },
+        {
             id: "panels_launcher",
             pageId: "panels",
             sectionId: "launcher",
@@ -1299,6 +1431,45 @@ QtObject {
             isOption: true
         },
         {
+            id: "panels_qspanel_notif_panel",
+            pageId: "panels",
+            sectionId: "qspanel",
+            rowTitle: "Notification panel",
+            title: "Separate Notification Panel",
+            sub: "Enable dedicated notification drawer in separate panel mode",
+            breadcrumb: "Settings › Panels › Quick Settings",
+            icon: "notifications",
+            accentRole: "m3primary",
+            keywords: "notification panel separate drawer quick settings qspanel",
+            isOption: true
+        },
+        {
+            id: "panels_qspanel_m3_shapes",
+            pageId: "panels",
+            sectionId: "qspanel",
+            rowTitle: "M3 expressive shapes",
+            title: "QS Tile M3 Expressive Shapes",
+            sub: "Use M3 Expressive morphing shapes on quick settings toggle wells",
+            breadcrumb: "Settings › Panels › Quick Settings",
+            icon: "shapes",
+            accentRole: "m3primary",
+            keywords: "m3 expressive shapes tiles qspanel fan gem cookie",
+            isOption: true
+        },
+        {
+            id: "panels_qspanel_sliders",
+            pageId: "panels",
+            sectionId: "qspanel",
+            rowTitle: "Slider position",
+            title: "QS Panel Slider Position",
+            sub: "Place brightness and volume sliders above or below tiles",
+            breadcrumb: "Settings › Panels › Quick Settings",
+            icon: "tune",
+            accentRole: "m3primary",
+            keywords: "slider position brightness volume top bottom qspanel",
+            isOption: true
+        },
+        {
             id: "panels_qspanel",
             pageId: "panels",
             sectionId: "qspanel",
@@ -1318,13 +1489,26 @@ QtObject {
             id: "power_battery_profile",
             pageId: "power",
             sectionId: "battery",
-            rowTitle: "Power Profile",
+            rowTitle: "Energy profile",
             title: "Power Governor Profile",
             sub: "Performance, Balanced, or Power Saver battery mode",
             breadcrumb: "Settings › Power › Battery › Profile",
             icon: "bolt",
             accentRole: "m3secondary",
             keywords: "power profile governor performance balanced power saver battery mode energy cpu",
+            isOption: true
+        },
+        {
+            id: "power_battery_ripple",
+            pageId: "power",
+            sectionId: "battery",
+            rowTitle: "Charging ripple effect",
+            title: "Charging Ripple Effect",
+            sub: "Animate charging wave ripple when plugging in AC power",
+            breadcrumb: "Settings › Power › Battery",
+            icon: "bolt",
+            accentRole: "m3secondary",
+            keywords: "charging ripple animation battery plug charger effect",
             isOption: true
         },
         {
@@ -1354,23 +1538,10 @@ QtObject {
 
         // ── Timeouts ──
         {
-            id: "power_idle_dim",
-            pageId: "power",
-            sectionId: "idle",
-            rowTitle: "Screen Dimming",
-            title: "Screen Dimming Delay",
-            sub: "Idle delay before dimming screen brightness",
-            breadcrumb: "Settings › Power › Idle › Dim",
-            icon: "brightness_medium",
-            accentRole: "m3secondary",
-            keywords: "idle dim screen brightness timeout delay sleep minutes brightness",
-            isOption: true
-        },
-        {
             id: "power_idle_turnoff",
             pageId: "power",
             sectionId: "idle",
-            rowTitle: "Turn off display",
+            rowTitle: "Turn off screen",
             title: "Display Turn-off Timeout",
             sub: "Idle delay before turning off monitors and display outputs",
             breadcrumb: "Settings › Power › Idle › Display off",
@@ -1383,7 +1554,7 @@ QtObject {
             id: "power_idle_suspend",
             pageId: "power",
             sectionId: "idle",
-            rowTitle: "System Suspend",
+            rowTitle: "System sleep",
             title: "System Sleep / Suspend Delay",
             sub: "Idle timeout before suspending PC to RAM",
             breadcrumb: "Settings › Power › Idle › Suspend",
@@ -1393,15 +1564,28 @@ QtObject {
             isOption: true
         },
         {
+            id: "power_timeouts_caffeine",
+            pageId: "power",
+            sectionId: "idle",
+            rowTitle: "Keep awake (Caffeine mode)",
+            title: "Keep Awake (Caffeine Mode)",
+            sub: "Prevent display dimming, screen lock, and sleep while active",
+            breadcrumb: "Settings › Power › Idle",
+            icon: "coffee",
+            accentRole: "m3secondary",
+            keywords: "caffeine keep awake inhibit idle prevent sleep lock",
+            isOption: true
+        },
+        {
             id: "power_idle",
             pageId: "power",
             sectionId: "idle",
             title: "Idle & Sleep Timeouts",
-            sub: "Screen dimming timeout, display turn off, and system suspend",
+            sub: "Screen turn off, lock timeout, sleep delay, and Caffeine mode",
             breadcrumb: "Settings › Power › Idle",
             icon: "bedtime",
             accentRole: "m3secondary",
-            keywords: "idle sleep timeout dim turn off monitor suspend standby hibernate lock delay screen timeout"
+            keywords: "idle sleep timeout turn off monitor suspend standby hibernate lock delay caffeine screen timeout"
         },
 
         // ── Hardware ──
@@ -1409,7 +1593,7 @@ QtObject {
             id: "power_behavior_lid",
             pageId: "power",
             sectionId: "behavior",
-            rowTitle: "Lid Action",
+            rowTitle: "Laptop lid close action",
             title: "Laptop Lid Close Action",
             sub: "Action when closing laptop lid: Suspend, Screen off, or Do nothing",
             breadcrumb: "Settings › Power › Hardware › Lid",
@@ -1422,7 +1606,7 @@ QtObject {
             id: "power_behavior_button",
             pageId: "power",
             sectionId: "behavior",
-            rowTitle: "Power Button",
+            rowTitle: "Power button action",
             title: "Power Button Action",
             sub: "Action when pressing hardware power button",
             breadcrumb: "Settings › Power › Hardware › Button",
@@ -1449,38 +1633,38 @@ QtObject {
         // ── Displays ──
         {
             id: "system_display_resolution",
-            pageId: "system",
-            sectionId: "display",
-            rowTitle: "Resolution",
-            title: "Display Resolution",
-            sub: "Monitor resolution (1080p, 1440p, 4K UHD, Ultrawide)",
-            breadcrumb: "Settings › System › Displays › Resolution",
+            pageId: "display",
+            sectionId: "",
+            rowTitle: "Resolution & Refresh Rate",
+            title: "Display Resolution & Refresh Rate",
+            sub: "Monitor resolution and refresh rate (1080p, 1440p, 4K, 60–240Hz)",
+            breadcrumb: "Settings › Displays",
             icon: "desktop_windows",
             accentRole: "m3primary",
-            keywords: "display resolution monitor screen 1920x1080 2560x1440 4k ultrawide width height pixel",
+            keywords: "display resolution monitor screen 1920x1080 2560x1440 4k refresh rate hz width height",
             isOption: true
         },
         {
             id: "system_display_refreshrate",
-            pageId: "system",
-            sectionId: "display",
-            rowTitle: "Refresh Rate",
-            title: "Display Refresh Rate (Hz)",
-            sub: "Display refresh rate (60Hz, 120Hz, 144Hz, 165Hz, 240Hz)",
-            breadcrumb: "Settings › System › Displays › Refresh Rate",
+            pageId: "display",
+            sectionId: "",
+            rowTitle: "Variable Refresh Rate (VRR)",
+            title: "Variable Refresh Rate (VRR)",
+            sub: "Adaptive sync / FreeSync / VRR toggle per display",
+            breadcrumb: "Settings › Displays",
             icon: "speed",
             accentRole: "m3primary",
-            keywords: "refresh rate hz 60hz 120hz 144hz 165hz 240hz framerate smoothness vrr monitor",
+            keywords: "vrr freesync adaptive sync refresh rate hz framerate smoothness monitor",
             isOption: true
         },
         {
             id: "system_display_scaling",
-            pageId: "system",
-            sectionId: "display",
-            rowTitle: "Scaling",
+            pageId: "display",
+            sectionId: "",
+            rowTitle: "Display Scaling",
             title: "Display UI Scaling %",
             sub: "Wayland display scale factor (100%, 125%, 150%, 200%)",
-            breadcrumb: "Settings › System › Displays › Scaling",
+            breadcrumb: "Settings › Displays",
             icon: "zoom_in",
             accentRole: "m3primary",
             keywords: "display scale scaling dpi factor 100% 125% 150% 200% size zoom fractional",
@@ -1488,11 +1672,11 @@ QtObject {
         },
         {
             id: "system_display",
-            pageId: "system",
-            sectionId: "display",
+            pageId: "display",
+            sectionId: "",
             title: "Displays & Resolution",
             sub: "Display resolution, refresh rate Hz, scaling %, and multi-monitor",
-            breadcrumb: "Settings › System › Displays",
+            breadcrumb: "Settings › Displays",
             icon: "desktop_windows",
             accentRole: "m3primary",
             keywords: "display monitor screen resolution refresh rate hz scale scaling 4k 1440p 1080p hdmi dp output brightness backlight"
@@ -1529,39 +1713,13 @@ QtObject {
             id: "system_clock_format",
             pageId: "system",
             sectionId: "clock",
-            rowTitle: "Time Format",
+            rowTitle: "Clock format",
             title: "Time Format (12h / 24h)",
             sub: "12-hour AM/PM or 24-hour military time format",
             breadcrumb: "Settings › System › Clock › Format",
             icon: "schedule",
             accentRole: "m3primary",
             keywords: "clock time format 12h 24h 12-hour 24-hour am pm military format",
-            isOption: true
-        },
-        {
-            id: "system_clock_seconds",
-            pageId: "system",
-            sectionId: "clock",
-            rowTitle: "Seconds",
-            title: "Show Seconds in Clock",
-            sub: "Display seconds in desktop and taskbar clocks",
-            breadcrumb: "Settings › System › Clock › Seconds",
-            icon: "timer",
-            accentRole: "m3primary",
-            keywords: "clock seconds show display taskbar desktop timer",
-            isOption: true
-        },
-        {
-            id: "system_clock_date",
-            pageId: "system",
-            sectionId: "clock",
-            rowTitle: "Date Format",
-            title: "Date Display Format",
-            sub: "Calendar date style, day of week, and year display",
-            breadcrumb: "Settings › System › Clock › Date",
-            icon: "calendar_today",
-            accentRole: "m3primary",
-            keywords: "date calendar day week format clock month year",
             isOption: true
         },
         {
@@ -1603,6 +1761,19 @@ QtObject {
         },
 
         // ── Privacy & Clipboard ──
+        {
+            id: "system_privacy_clipboard",
+            pageId: "system",
+            sectionId: "privacy",
+            rowTitle: "Record clipboard history",
+            title: "Record Clipboard History",
+            sub: "Save copied text and images to clipboard history",
+            breadcrumb: "Settings › System › Privacy & Clipboard",
+            icon: "content_paste",
+            accentRole: "m3primary",
+            keywords: "record clipboard history cliphist copy paste privacy",
+            isOption: true
+        },
         {
             id: "system_privacy",
             pageId: "system",

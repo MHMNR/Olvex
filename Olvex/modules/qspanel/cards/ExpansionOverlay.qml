@@ -193,6 +193,7 @@ Item {
         : Qt.tint(Colours.opaqueDarkContainer(4), Qt.alpha(Colours.palette.m3onSurface, 0.08))
     readonly property color rowCardColor: Colours.palette.m3surfaceContainerHighest
     readonly property color activeRowCardColor: Colours.palette.m3primaryContainer
+    readonly property color sliderInactiveTrackColor: Colours.light ? Qt.alpha(Colours.palette.m3onSurface, 0.10) : Qt.alpha(Colours.palette.m3onSurface, 0.14)
 
     readonly property color targetDialogColor: Colours.palette.m3surfaceContainerHigh
     readonly property color liveSourceColor: {
@@ -619,6 +620,7 @@ Item {
                     showValuePopup: false
                     trackHeight: 36
                     activeTrackColor: Colours.palette.m3primary
+                    inactiveTrackColor: root.sliderInactiveTrackColor
                     thumbColor: Colours.palette.m3primary
                 }
 
@@ -1024,6 +1026,7 @@ Item {
                                 to: 1.0
                                 value: (root.activeBrightnessMonitor && typeof root.activeBrightnessMonitor.brightness === "number") ? root.activeBrightnessMonitor.brightness : 0
                                 activeTrackColor: Colours.palette.m3primary
+                                inactiveTrackColor: root.sliderInactiveTrackColor
                                 thumbColor: Colours.palette.m3primary
                                 onMoved: {
                                     if (root.activeBrightnessMonitor)
@@ -1112,6 +1115,7 @@ Item {
                                 stepSize: 50
                                 value: (typeof NightLight !== "undefined" && NightLight) ? NightLight.temperature : 4500
                                 activeTrackColor: NightLight.enabled ? Colours.palette.m3secondary : Qt.alpha(Colours.palette.m3outline, 0.45)
+                                inactiveTrackColor: root.sliderInactiveTrackColor
                                 thumbColor: NightLight.enabled ? Colours.palette.m3secondary : Qt.alpha(Colours.palette.m3outline, 0.45)
                                 opacity: NightLight.enabled ? 1.0 : 0.65
                                 onMoved: {
@@ -1233,6 +1237,7 @@ Item {
                                     to: GlobalConfig.services.maxVolume || 1.0
                                     value: Audio.volume
                                     activeTrackColor: Audio.muted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    inactiveTrackColor: root.sliderInactiveTrackColor
                                     thumbColor: Audio.muted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
                                     onMoved: Audio.setVolume(value)
                                 }
@@ -1348,6 +1353,7 @@ Item {
                                     to: 1.0
                                     value: ovNotifSoundSection.isNotifSoundEnabled ? ovNotifSoundSection.notifVol : 0
                                     activeTrackColor: ovNotifSoundSection.isEffectivelyMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    inactiveTrackColor: root.sliderInactiveTrackColor
                                     thumbColor: ovNotifSoundSection.isEffectivelyMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
                                     onMoved: {
                                         if (GlobalConfig.services.uiSounds) {
@@ -1442,6 +1448,7 @@ Item {
                                     to: GlobalConfig.services.maxVolume || 1.0
                                     value: Audio.sourceVolume
                                     activeTrackColor: Audio.sourceMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                    inactiveTrackColor: root.sliderInactiveTrackColor
                                     thumbColor: Audio.sourceMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
                                     onMoved: Audio.setSourceVolume(value)
                                 }
@@ -1727,6 +1734,7 @@ Item {
                                                 to: GlobalConfig.services.maxVolume || 1.0
                                                 value: ovStreamItem.streamVol
                                                 activeTrackColor: ovStreamItem.isStreamMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
+                                                inactiveTrackColor: root.sliderInactiveTrackColor
                                                 thumbColor: ovStreamItem.isStreamMuted ? Qt.alpha(Colours.palette.m3outline, 0.45) : Colours.palette.m3primary
                                                 onMoved: Audio.setStreamVolume(ovStreamItem.modelData, value)
                                             }
@@ -2086,6 +2094,7 @@ Item {
                         stepSize: 0.0125
                         value: nlCol.nlIntensity
                         activeTrackColor: NightLight.enabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.55)
+                        inactiveTrackColor: root.sliderInactiveTrackColor
                         thumbColor: NightLight.enabled ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                         onMoved: {
                             if (typeof NightLight === "undefined" || !NightLight)

@@ -208,6 +208,7 @@ Item {
                     pageId: s.pageId,
                     sectionId: s.sectionId,
                     title: s.title,
+                    rowTitle: s.rowTitle || "",
                     sub: s.sub,
                     breadcrumb: s.breadcrumb,
                     icon: s.icon,

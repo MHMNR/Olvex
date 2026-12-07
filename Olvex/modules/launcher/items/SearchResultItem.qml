@@ -80,7 +80,7 @@ Item {
         const pageId = root.modelData.pageId || "";
         const sectionId = root.modelData.sectionId || "";
         const id = root.modelData.id || root.modelData.settingId || "";
-        const title = root.modelData.title || root.modelData.name || "";
+        const title = root.modelData.rowTitle || root.modelData.title || root.modelData.name || "";
         const query = root.modelData.searchQuery || "";
 
         WindowFactory.create(null, {
