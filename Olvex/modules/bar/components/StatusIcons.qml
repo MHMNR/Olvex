@@ -7,7 +7,9 @@ import Quickshell.Services.UPower
 import Olvex.Config
 import qs.components
 import qs.components.controls as Controls
+import qs.components.effects
 import qs.components.icons
+import qs.components.images
 import qs.components.misc
 import qs.services
 import qs.utils
@@ -62,12 +64,54 @@ StyledRect {
     readonly property int netSpeedMaxDigits: netSpeedConfig?.maxDigits ?? 0
     readonly property bool showSpeed: root.netSpeedEnabled
 
+    readonly property bool notifDrawerOpen: Boolean(root.bar && root.bar.visibilities && root.bar.visibilities.qspanel)
+    readonly property bool notifExpanded: root.showNotifIcon && Notifs.hasBarNotif && Boolean(Notifs.currentBarNotif) && !notifDrawerOpen
+    property var displayNotif: null
+    readonly property int wingQueueCount: Notifs.barQueue ? Notifs.barQueue.filter(n => n && !n.closed && n !== Notifs.currentBarNotif).length : 0
+
+    onNotifExpandedChanged: {
+        if (notifExpanded && Notifs.currentBarNotif)
+            displayNotif = Notifs.currentBarNotif;
+        else if (!notifExpanded && wingMouse.containsMouse)
+            Notifs.barNotifHovered = false;
+    }
+
+    Connections {
+        target: Notifs
+        function onCurrentBarNotifChanged() {
+            if (Notifs.currentBarNotif && root.notifExpanded)
+                root.displayNotif = Notifs.currentBarNotif;
+        }
+    }
+
+    Connections {
+        target: (root.bar && root.bar.visibilities) ? root.bar.visibilities : null
+        function onQspanelChanged() {
+            if (root.showNotifIcon && root.bar?.visibilities?.qspanel && Notifs.hasBarNotif)
+                Notifs.dismissBarNotif();
+        }
+    }
+
+    function getNotifPreviewText(notif) {
+        if (!notif)
+            return qsTr("Notification");
+        let msg = "";
+        if (notif.body)
+            msg = notif.body.replace(/<[^>]*>?/gm, "").replace(/\n/g, " ").trim();
+        return msg || notif.summary || notif.appName || qsTr("Notification");
+    }
+
+    property real notifWingSpan: notifExpanded ? (root.isHorizontal ? 196 : 148) : 0
+    Behavior on notifWingSpan {
+        Anim { type: Anim.DefaultSpatial }
+    }
+
     color: Colours.tileSurface
     radius: Tokens.rounding.full
 
     clip: true
-    implicitWidth: isHorizontal ? (iconColumn.implicitWidth + Tokens.padding.normal * 2) : Tokens.sizes.bar.innerWidth
-    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (iconColumn.implicitHeight + Tokens.spacing.small * 2)
+    implicitWidth: isHorizontal ? (pillLayout.implicitWidth + Tokens.padding.normal * 2) : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (pillLayout.implicitHeight + Tokens.spacing.small * 2)
 
     Ref {
         service: NetworkUsage
@@ -75,18 +119,183 @@ StyledRect {
     }
 
     GridLayout {
-        id: iconColumn
-
-        readonly property real spacing: Tokens.spacing.extraSmall
-        columns: root.isHorizontal ? -1 : 1
-        rows: root.isHorizontal ? 1 : -1
-        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-        rowSpacing: Tokens.spacing.extraSmall
-        columnSpacing: Tokens.spacing.extraSmall
+        id: pillLayout
+        z: 2
 
         anchors.centerIn: parent
         width: root.isHorizontal ? implicitWidth : parent.width
         height: root.isHorizontal ? parent.height : implicitHeight
+        columns: root.isHorizontal ? -1 : 1
+        rows: root.isHorizontal ? 1 : -1
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: 0
+        columnSpacing: 0
+
+        // Dynamic Island Notification Wing (Combined Mode; expands ahead of stationary system icons)
+        Item {
+            id: notifWing
+            visible: root.showNotifIcon && root.notifWingSpan > 1
+            clip: true
+            Layout.alignment: Qt.AlignCenter
+            Layout.preferredWidth: root.isHorizontal ? root.notifWingSpan : Tokens.sizes.bar.innerWidth
+            Layout.preferredHeight: root.isHorizontal ? Tokens.sizes.bar.innerWidth : root.notifWingSpan
+            opacity: root.notifExpanded ? 1.0 : 0.0
+
+            Behavior on opacity {
+                Anim { type: Anim.FastEffects }
+            }
+
+            Item {
+                id: wingIcon
+                readonly property int iconSize: 26
+                width: iconSize
+                height: iconSize
+                x: root.isHorizontal ? 0 : Math.round((parent.width - width) / 2)
+                y: root.isHorizontal ? Math.round((parent.height - height) / 2) : 0
+                layer.enabled: true
+                layer.smooth: true
+                layer.effect: CircleMask {}
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: Colours.palette.m3surfaceContainerHighest
+                }
+
+                CachingIconImage {
+                    anchors.fill: parent
+                    source: root.displayNotif ? Icons.getNotificationIcon(root.displayNotif) : ""
+                }
+            }
+
+            Rectangle {
+                id: wingDivider
+                width: root.isHorizontal ? 1 : 18
+                height: root.isHorizontal ? 18 : 1
+                radius: 1
+                color: Qt.alpha(Colours.palette.m3outlineVariant, 0.40)
+                x: root.isHorizontal ? (parent.width - width - Tokens.spacing.small) : Math.round((parent.width - width) / 2)
+                y: root.isHorizontal ? Math.round((parent.height - height) / 2) : (parent.height - height - Tokens.spacing.small)
+            }
+
+            Rectangle {
+                id: wingQueueBadge
+                visible: root.wingQueueCount > 0 && root.notifWingSpan > 96
+                height: 16
+                width: visible ? Math.max(20, wingQueueText.implicitWidth + 8) : 0
+                radius: height / 2
+                color: Colours.palette.m3primaryContainer
+                border.width: 0
+                border.color: "transparent"
+                x: root.isHorizontal ? (wingDivider.x - width - 6) : Math.round((parent.width - width) / 2)
+                y: root.isHorizontal ? Math.round((parent.height - height) / 2) : (wingDivider.y - height - 6)
+
+                StyledText {
+                    id: wingQueueText
+                    anchors.centerIn: parent
+                    text: "+" + root.wingQueueCount
+                    textPointSize: Tokens.font.size.smaller - 1
+                    font.family: Tokens.font.family.mono
+                    font.weight: Font.Bold
+                    color: Colours.palette.m3onPrimaryContainer
+                }
+            }
+
+            Item {
+                id: wingTextFrame
+                readonly property real endLimit: wingQueueBadge.visible
+                    ? (root.isHorizontal ? (wingQueueBadge.x - 6) : (wingQueueBadge.y - 6))
+                    : (root.isHorizontal ? (wingDivider.x - 6) : (wingDivider.y - 6))
+                x: root.isHorizontal ? (wingIcon.x + wingIcon.width + 6) : 2
+                y: root.isHorizontal ? 2 : (wingIcon.y + wingIcon.height + 6)
+                width: Math.max(0, root.isHorizontal ? (endLimit - x) : (parent.width - 4))
+                height: Math.max(0, root.isHorizontal ? (parent.height - 4) : (endLimit - y))
+                clip: true
+
+                Item {
+                    id: wingMarqueeWrapper
+                    anchors.centerIn: parent
+                    width: Math.max(1, root.isHorizontal ? wingTextFrame.width : wingTextFrame.height)
+                    height: root.isHorizontal ? wingTextFrame.height : wingTextFrame.width
+
+                    property real slideOffset: 0
+
+                    transform: [
+                        Rotation {
+                            angle: root.isHorizontal ? 0 : 90
+                            origin.x: wingMarqueeWrapper.width / 2
+                            origin.y: wingMarqueeWrapper.height / 2
+                        },
+                        Translate {
+                            x: wingMarqueeWrapper.slideOffset
+                        }
+                    ]
+
+                    NumberAnimation {
+                        id: wingSlideAnim
+                        target: wingMarqueeWrapper
+                        property: "slideOffset"
+                        from: -16
+                        to: 0
+                        duration: 280
+                        easing: Tokens.anim.emphasizedDecel
+                    }
+
+                    Connections {
+                        target: root
+                        function onDisplayNotifChanged() {
+                            if (root.displayNotif)
+                                wingSlideAnim.restart();
+                        }
+                    }
+
+                    WingMarquee {
+                        anchors.fill: parent
+                        text: root.getNotifPreviewText(root.displayNotif)
+                        color: Colours.palette.m3onSurface
+                        textPointSize: Tokens.font.size.smaller
+                        running: root.notifExpanded && root.notifWingSpan > 56
+                    }
+                }
+            }
+
+            MouseArea {
+                id: wingMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onEntered: {
+                    if (root.notifExpanded)
+                        Notifs.barNotifHovered = true;
+                }
+                onExited: {
+                    if (Notifs.barNotifHovered)
+                        Notifs.barNotifHovered = false;
+                }
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
+                        Notifs.dismissBarNotif();
+                        return;
+                    }
+                    const targetNotif = root.displayNotif || Notifs.currentBarNotif;
+                    if (root.bar && typeof root.bar.expandNotificationMorphFromPill === "function" && targetNotif)
+                        root.bar.expandNotificationMorphFromPill(root, wingIcon, null, targetNotif);
+                }
+            }
+        }
+
+        GridLayout {
+            id: iconColumn
+
+            Layout.alignment: Qt.AlignCenter
+            Layout.fillWidth: !root.isHorizontal
+            Layout.fillHeight: root.isHorizontal
+            readonly property real spacing: Tokens.spacing.extraSmall
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: Tokens.spacing.extraSmall
+            columnSpacing: Tokens.spacing.extraSmall
 
         // Notification indicator w/ unread badge (clicks bubble to StatusIcons -> opens combined qspanel)
         WrappedLoader {
@@ -567,6 +776,7 @@ StyledRect {
                 }
             }
         }
+        }
     }
 
     // Single unified sliding tooltip for all Status Icons
@@ -584,5 +794,80 @@ StyledRect {
         asynchronous: true
         Layout.alignment: Qt.AlignCenter
         visible: active
+    }
+
+    component WingMarquee: Item {
+        id: wMarqueeRoot
+
+        required property string text
+        property color color: Colours.palette.m3onSurface
+        property real textPointSize: Tokens.font.size.smaller
+        property bool running: true
+
+        height: wPrimaryLabel.implicitHeight
+        clip: true
+
+        onTextChanged: {
+            wMarqueeRow.scrollX = 0;
+            wMarqueeAnim.restart();
+        }
+
+        readonly property real speed: 28
+        readonly property real loopSpacing: 24
+        readonly property bool needsMarquee: width > 0 && wPrimaryLabel.implicitWidth > width + 2
+        readonly property real loopDistance: wPrimaryLabel.implicitWidth + loopSpacing
+
+        Row {
+            id: wMarqueeRow
+            spacing: wMarqueeRoot.loopSpacing
+            property real scrollX: 0
+
+            x: wMarqueeRoot.needsMarquee ? scrollX : Math.max(0, Math.round((wMarqueeRoot.width - wPrimaryLabel.implicitWidth) / 2))
+            height: parent.height
+
+            StyledText {
+                id: wPrimaryLabel
+                text: wMarqueeRoot.text
+                color: wMarqueeRoot.color
+                textPointSize: wMarqueeRoot.textPointSize
+                font.family: Tokens.font.family.mono
+                font.weight: Font.Medium
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideNone
+            }
+
+            StyledText {
+                text: wMarqueeRoot.text
+                color: wMarqueeRoot.color
+                textPointSize: wMarqueeRoot.textPointSize
+                font.family: Tokens.font.family.mono
+                font.weight: Font.Medium
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                visible: wMarqueeRoot.needsMarquee
+                elide: Text.ElideNone
+            }
+        }
+
+        SequentialAnimation {
+            id: wMarqueeAnim
+            running: wMarqueeRoot.running && wMarqueeRoot.needsMarquee && wMarqueeRoot.visible && wMarqueeRoot.width > 0
+            loops: Animation.Infinite
+
+            PauseAnimation { duration: 1400 }
+            NumberAnimation {
+                target: wMarqueeRow
+                property: "scrollX"
+                to: -wMarqueeRoot.loopDistance
+                duration: Math.max(1200, wMarqueeRoot.loopDistance * 1000 / wMarqueeRoot.speed)
+                easing.type: Easing.Linear
+            }
+            PropertyAction {
+                target: wMarqueeRow
+                property: "scrollX"
+                value: 0
+            }
+        }
     }
 }

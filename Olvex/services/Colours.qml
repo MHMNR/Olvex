@@ -172,10 +172,10 @@ Singleton {
     // opacity is applied once by ContentWindow via transparencyBase).
     readonly property color shellTint: light
         ? (isMonochromePalette ? bootPalette.m3surfaceContainerHigh : tintContainer(bootPalette.m3surfaceContainer, 0.25))
-        : tintContainer(bootPalette.m3surface, 0.14)
+        : tintContainer(bootPalette.m3surfaceContainerLowest, 0.08)
     readonly property color shellTintDrawer: light
         ? (isMonochromePalette ? bootPalette.m3surfaceContainerHighest : tintContainer(bootPalette.m3surfaceContainer, 0.30))
-        : tintContainer(bootPalette.m3surface, 0.22)
+        : tintContainer(bootPalette.m3surfaceContainerLowest, 0.14)
 
     function opaqueLightContainer(layerLevel, againstColor) {
         const level = Math.max(1, Math.min(4, layerLevel ?? 2));
@@ -219,11 +219,33 @@ Singleton {
         return Qt.tint(base, Qt.alpha(bootPalette.m3onSurface, 0.10));
     }
 
+    readonly property real darkBaseAlpha: transparencyEnabled
+        ? (!light ? (0.56 + 0.34 * Math.max(0.0, Math.min(1.0, transparencyBase))) : transparencyBase)
+        : 1.0
+
+    function darkGlassAlpha(level) {
+        const t = Math.max(0.0, Math.min(1.0, transparencyLayers));
+        if (level <= 1)
+            return 0.48 + 0.34 * t;
+        if (level === 2)
+            return 0.54 + 0.32 * t;
+        if (level === 3)
+            return 0.62 + 0.28 * t;
+        return 0.70 + 0.24 * t;
+    }
+
+    function darkLiftedRgb(darkRgb, layer) {
+        if (!transparencyEnabled || layer < 2)
+            return darkRgb;
+        const lift = layer === 2 ? 0.08 : (layer === 3 ? 0.12 : 0.17);
+        return Qt.tint(darkRgb, Qt.alpha(bootPalette.m3onSurface, lift));
+    }
+
     function alterColour(c, a, layerLevel) {
         const layer = Math.max(1, Math.min(4, surfaceLayer(layerLevel)));
         if (!light) {
-            const darkRgb = opaqueDarkContainer(layer);
-            return Qt.rgba(darkRgb.r, darkRgb.g, darkRgb.b, a);
+            const rgb = darkLiftedRgb(opaqueDarkContainer(layer), layer);
+            return Qt.rgba(rgb.r, rgb.g, rgb.b, a);
         }
         const base = containerAtLevel(layer);
         const tinted = tintContainer(base, 0.12 + layer * 0.02);
@@ -268,7 +290,9 @@ Singleton {
             return alterColour(c, 1.0, layer);
         }
 
-        const layerAlpha = Math.min(1, transparencyLayers * (1 + (layer > 1 ? (layer - 1) * 0.05 : 0)));
+        const layerAlpha = !light
+            ? darkGlassAlpha(layer)
+            : Math.min(1, transparencyLayers * (1 + (layer > 1 ? (layer - 1) * 0.05 : 0)));
 
         if (layer === 0)
             return Qt.alpha(shellTint, transparencyBase);
@@ -319,24 +343,28 @@ Singleton {
     readonly property color _tileFillTonalRgb: opaqueLightContainer(2, _tileSurfaceRgb)
     readonly property color _tileFillElevatedRgb: opaqueLightContainer(3, _tileFillRgb)
 
+    function darkGlassTile(kind, level) {
+        return Qt.alpha(darkLiftedRgb(opaqueDarkTile(kind), level), darkGlassAlpha(level));
+    }
+
     readonly property color tileSurface: light
         ? (transparencyEnabled ? applyTileAlpha(_tileSurfaceRgb, 4) : _tileSurfaceRgb)
-        : (transparencyEnabled ? applyLayer(palette.m3surfaceContainer, 2) : opaqueDarkTile("surface"))
+        : (transparencyEnabled ? darkGlassTile("surface", 2) : opaqueDarkTile("surface"))
     readonly property color tileFill: light
         ? (transparencyEnabled ? applyTileAlpha(tintContainer(containerAtLevel(2), 0.16), 2) : tintContainer(containerAtLevel(2), 0.16))
-        : (transparencyEnabled ? applyLayer(palette.m3surfaceContainerHigh, 3) : opaqueDarkTile("fill"))
+        : (transparencyEnabled ? darkGlassTile("fill", 3) : opaqueDarkTile("fill"))
     readonly property color tileFillHover: light
         ? applyTileAlpha(_tileFillHoverRgb, 4)
-        : (transparencyEnabled ? Qt.tint(applyLayer(palette.m3surfaceContainerHigh, 3), Qt.alpha(palette.m3onSurface, 0.08)) : opaqueDarkTile("hover"))
+        : (transparencyEnabled ? darkGlassTile("hover", 3) : opaqueDarkTile("hover"))
     readonly property color tileFillSubtle: light
         ? applyTileAlpha(_tileFillSubtleRgb, 1)
-        : (transparencyEnabled ? applyLayer(palette.m3surfaceContainerLow, 1) : palette.m3surfaceContainerLow)
+        : (transparencyEnabled ? Qt.alpha(opaqueDarkContainer(1), darkGlassAlpha(1)) : palette.m3surfaceContainerLow)
     readonly property color tileFillTonal: light
         ? applyTileAlpha(_tileFillTonalRgb, 4)
-        : (transparencyEnabled ? applyLayer(palette.m3surfaceContainerHighest, 4) : opaqueDarkTile("tonal"))
+        : (transparencyEnabled ? darkGlassTile("tonal", 4) : opaqueDarkTile("tonal"))
     readonly property color tileFillElevated: light
         ? applyTileAlpha(_tileFillElevatedRgb, 4)
-        : (transparencyEnabled ? applyLayer(palette.m3surfaceContainerHighest, 4) : opaqueDarkTile("elevated"))
+        : (transparencyEnabled ? darkGlassTile("elevated", 4) : opaqueDarkTile("elevated"))
     readonly property color tileStroke: "transparent"
     readonly property color tileStrokeSubtle: "transparent"
     readonly property color tileInnerLine: "transparent"

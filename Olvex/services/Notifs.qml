@@ -22,7 +22,16 @@ Singleton {
     property NotifData currentBarNotif: null
     property NotifData _queuedUnlockNotif: null
     property bool barNotifPopping: false
+    property bool barNotifHovered: false
+    property bool _barExpirePending: false
     readonly property bool hasBarNotif: (currentBarNotif !== null && !currentBarNotif.closed) || (barQueue && barQueue.some(n => n && !n.closed)) || barNotifPopping
+
+    onBarNotifHoveredChanged: {
+        if (!barNotifHovered && _barExpirePending && currentBarNotif && !(notifMorph?.active)) {
+            _barExpirePending = false;
+            dismissBarNotif();
+        }
+    }
     property var barQueue: []
     readonly property var allBarNotifs: {
         let res = [];
@@ -85,6 +94,7 @@ Singleton {
             root.currentBarNotif = comp;
             root.notificationPushed(comp, prev);
         }
+        root._barExpirePending = false;
         barExpireTimer.interval = Math.max(7000, comp.expireTimeout > 0 ? comp.expireTimeout : 8000);
         barExpireTimer.restart();
     }
@@ -103,6 +113,7 @@ Singleton {
 
     function dismissBarNotif(): void {
         barExpireTimer.stop();
+        root._barExpirePending = false;
         const popped = root.currentBarNotif;
         const nextQueue = root.barQueue.filter(n => !n.closed && n !== root.currentBarNotif);
         if (nextQueue.length > 0) {
@@ -128,6 +139,10 @@ Singleton {
         onTriggered: {
             if (root.notifMorph?.active) {
                 // Don't auto-dismiss while overlay card is open
+                return;
+            }
+            if (root.barNotifHovered) {
+                root._barExpirePending = true;
                 return;
             }
             root.dismissBarNotif();

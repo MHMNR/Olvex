@@ -79,10 +79,16 @@ Item {
         return parts.join(" · ");
     }
 
+    Rectangle {
+        anchors.fill: parent
+        z: -1
+        color: Colours.palette.m3surfaceContainer
+    }
+
     WeatherBg {
         anchors.fill: parent
         z: 0
-        bgOpacity: Colours.light ? 0.38 : 0.50
+        bgOpacity: 1.0
         active: root.dashboardActive
     }
 

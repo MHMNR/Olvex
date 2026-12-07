@@ -61,7 +61,7 @@ Item {
     StyledRect {
         anchors.fill: parent
         radius: 0
-        color: Qt.alpha(Colours.shellTint, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0)
+        color: Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha)
         border.width: 0
 
         // ── Subtle ambient depth wash over background blur ─────────────────
@@ -69,16 +69,6 @@ Item {
             anchors.fill: parent
             color: Qt.alpha(Colours.palette.m3primary, Colours.light ? 0.015 : 0.02)
             Behavior on color { CAnim {} }
-        }
-
-        // Ambient depth gradient wash using M3 primary & secondary
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(Colours.palette.m3primary, Colours.light ? 0.02 : 0.03) }
-                GradientStop { position: 0.40; color: "transparent" }
-                GradientStop { position: 1.0; color: Qt.alpha(Colours.palette.m3secondary, Colours.light ? 0.01 : 0.015) }
-            }
         }
 
         // ── top bar ─────────────────────────────────────────────────────

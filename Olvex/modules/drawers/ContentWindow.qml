@@ -67,7 +67,7 @@ StyledWindow {
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : safeBorder.thickness
     property real borderRounding: hasFullscreen ? 0 : safeBorder.rounding
     readonly property real drawerRounding: hasFullscreen ? 0 : (safeBorder.drawerRounding ?? Math.max(0, safeBorder.rounding - (safeBorder.gap ?? 5)))
-    property real shadowOpacity: hasFullscreen ? 0 : 0.7
+    property real shadowOpacity: 0
     readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || drawerPillMorph.animating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
 
     property real topBorderHeight: {
@@ -343,7 +343,7 @@ StyledWindow {
         screen: root.screen
     }
 
-    readonly property real shellBlobAlpha: Colours.transparencyEnabled ? Colours.transparencyBase : 1.0
+    readonly property real shellBlobAlpha: Colours.darkBaseAlpha
 
     Item {
         id: blobShadowLayer

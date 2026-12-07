@@ -415,7 +415,7 @@ Item {
     // crushed by a fully-expanded workspace pill.
     readonly property int titleSlotHeight: Math.max(64, (root.isHorizontal ? (root.width - icon.width) : (root.height - icon.height)) - Tokens.spacing.small * 4 - root.notifReserve - Math.round((root.musicPillWidth + Tokens.spacing.small) * audioCircle.animatedRevealProgress))
 
-    readonly property bool isNotificationPushed: Notifs.hasBarNotif
+    readonly property bool isNotificationPushed: isSeparateNotifPanel && Notifs.hasBarNotif && !(root.bar && root.bar.visibilities && root.bar.visibilities.notificationcenter)
 
     clip: false
     anchors.fill: parent

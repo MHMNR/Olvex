@@ -43,16 +43,16 @@ const char* defaultShellJson() {
         },
         "themeMode": "dark",
         "transparency": {
-            "base": 0.40126329787234044,
-            "baseDark": 0.40126329787234044,
-            "baseLight": 0.40286319813829785,
+            "base": 0.3981224798387097,
+            "baseDark": 0.396463373655914,
+            "baseLight": 0.3981224798387097,
             "blur": true,
             "blurPasses": 3,
             "blurRadius": 10,
             "enabled": true,
-            "layers": 0.5509890292553191,
-            "layersDark": 0.5509890292553191,
-            "layersLight": 0.2960646609042553
+            "layers": 0.45327200940860213,
+            "layersDark": 0.450205813172043,
+            "layersLight": 0.45327200940860213
         }
     },
     "background": {

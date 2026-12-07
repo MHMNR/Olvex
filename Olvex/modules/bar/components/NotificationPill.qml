@@ -21,6 +21,15 @@ Item {
     // Active notif area before the trailing bell circle in separate mode
     readonly property real contentSpan: showSeparateAnchor ? Math.max(0, root.mainSpan - root.anchorSize - Tokens.spacing.normal) : root.mainSpan
     clip: false
+    visible: root.isSeparateMode
+
+    Connections {
+        target: root.bar ? root.bar.visibilities : null
+        function onNotificationcenterChanged() {
+            if (root.isSeparateMode && root.bar?.visibilities?.notificationcenter && Notifs.hasBarNotif)
+                Notifs.dismissBarNotif();
+        }
+    }
 
     readonly property bool hasNotif: Notifs.hasBarNotif
     readonly property var currentNotif: Notifs.currentBarNotif
@@ -145,7 +154,6 @@ Item {
     readonly property real targetTopHeight: Math.max(0, Math.min(availableTopHeight, root.contentSpan))
 
     opacity: 1
-    visible: true
 
     readonly property real targetMainSpan: root.hasNotif ? (160 + (displayedSlotCount + 1) * (pillWidth + Tokens.spacing.small)) : pillWidth
     property real animatedMainSpan: targetMainSpan
@@ -262,6 +270,8 @@ Item {
         target: Notifs
 
         function onNotificationPushed(newNotif, oldNotif) {
+            if (root.isSeparateMode || !root.isSeparateMode)
+                return;
             if (dismissLastAnim.running) {
                 dismissLastAnim.stop();
                 root.isDismissingLast = false;
@@ -304,6 +314,7 @@ Item {
         }
 
         function onNotificationPopped(poppedNotif, newTopNotif) {
+            return;
             if (pushDownAnim.running)
                 pushDownAnim.stop();
 
@@ -549,7 +560,7 @@ Item {
         height: root.isHorizontal ? root.pillWidth : computedSize
         radius: Math.min(width / 2, height / 2)
         color: Colours.tileSurface
-        visible: root.isPushingDown || root.isPoppingUp || root.isDismissingLast
+        visible: false
         z: 8
         clip: true
 
@@ -626,7 +637,7 @@ Item {
         height: root.isHorizontal ? root.pillWidth : computedSize
         radius: Math.min(width / 2, height / 2)
         color: Colours.tileSurface
-        visible: root.isPushingDown || root.isPoppingUp
+        visible: false
         z: 9
         clip: true
 
@@ -786,9 +797,8 @@ Item {
                     }
                     return false;
                 }
-                opacity: (Notifs.notifMorphRendering && Notifs.activeMorphNotif && ((notif && Notifs.activeMorphNotif.id === notif.id) || (olderCircleDelegate.notifId && Notifs.activeMorphNotif.id === olderCircleDelegate.notifId))) ? 0 : 
-                         isOverflowed ? 0 : 1
-                visible: !isAnimatingThis && opacity > 0.01
+                opacity: 0
+                visible: false
 
                 Behavior on color {
                     CAnim {
@@ -840,23 +850,52 @@ Item {
             }
         }
 
-        // ── Trailing Notification Circle (auto-hidden when 0 notifications; acts as +N overflow target too) ──
+        // ── Unified Dynamic Island Notification Circle / Pill (Separate Mode) ──
         StyledRect {
             id: overflowBadge
             z: 2
-            readonly property bool badgeActive: root.showSeparateAnchor || root.hasOverflow
-            readonly property real badgeSize: root.isSeparateMode ? root.anchorSize : root.pillWidth
+            readonly property bool badgeActive: root.showSeparateAnchor
+            readonly property bool notifDrawerOpen: Boolean(root.bar && root.bar.visibilities && root.bar.visibilities.notificationcenter)
+            readonly property bool islandExpanded: root.isSeparateMode && root.hasNotif && Boolean(root.currentNotif) && !notifDrawerOpen
+            property var displayNotif: null
+            onIslandExpandedChanged: {
+                if (islandExpanded && root.currentNotif)
+                    displayNotif = root.currentNotif;
+                else if (!islandExpanded && badgeMouseArea.containsMouse)
+                    Notifs.barNotifHovered = false;
+            }
+            Connections {
+                target: root
+                function onCurrentNotifChanged() {
+                    if (root.currentNotif && overflowBadge.islandExpanded)
+                        overflowBadge.displayNotif = root.currentNotif;
+                }
+            }
+            readonly property real badgeSize: root.anchorSize
+            readonly property real expandedSpan: Math.max(badgeSize, root.mainSpan)
+            readonly property bool isCompactCircle: expandedSpan <= badgeSize + 10
             x: root.isHorizontal ? Math.max(0, root.width - width) : (parent.width - width) / 2
             y: root.isHorizontal ? (parent.height - height) / 2 : Math.max(0, root.height - height)
-            width: badgeSize
-            height: badgeSize
+            width: root.isHorizontal ? expandedSpan : badgeSize
+            height: root.isHorizontal ? badgeSize : expandedSpan
             radius: badgeSize / 2
-            color: root.hasOverflow ? Colours.tPalette.m3surfaceContainerHighest : Colours.tileSurface
+            clip: true
+            color: Colours.tileSurface
             border.width: 0
             border.color: "transparent"
 
+            readonly property bool hiddenByNotifMorph: Boolean(
+                overflowBadge.islandExpanded
+                && Notifs.notifMorphRendering
+                && Notifs.activeMorphNotif
+                && root.currentNotif
+                && Notifs.activeMorphNotif.id === root.currentNotif.id
+            )
+            readonly property bool hiddenByDrawerMorph: Boolean(
+                root.bar && root.bar.drawerPillMorph && root.bar.drawerPillMorph.isPillHidden("notificationcenter")
+            )
             visible: badgeActive || opacity > 0.01
-            opacity: (root.bar && root.bar.drawerPillMorph && root.bar.drawerPillMorph.isPillHidden("notificationcenter")) ? 0.0 : (badgeActive ? 1.0 : 0.0)
+            opacity: (hiddenByDrawerMorph || hiddenByNotifMorph) ? 0.0 : (badgeActive ? 1.0 : 0.0)
             Component.onCompleted: {
                 if (root.bar)
                     root.bar.notifPillItem = overflowBadge;
@@ -878,20 +917,6 @@ Item {
 
             Behavior on color {
                 CAnim {}
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: Qt.alpha(Colours.palette.m3primary, root.hasOverflow ? 0.14 : 0.0)
-                antialiasing: true
-                smooth: true
-
-                Behavior on color {
-                    CAnim {
-                        duration: Tokens.anim.durations.expressiveFastEffects
-                    }
-                }
             }
 
             Rectangle {
@@ -960,22 +985,13 @@ Item {
                 NumberAnimation { target: overflowBadge; property: "badgePulseScale"; to: 1.0; duration: 200; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
             }
 
-            Connections {
-                target: root
-                function onOverflowCountChanged() {
-                    if (root.overflowCount > 0 && root.hasOverflow) {
-                        badgeCountPulse.restart();
-                    }
-                }
-            }
-
-            // Bell icon when idle/non-overflow
+            // Bell icon when idle (morphs out cleanly when island expands)
             Item {
                 anchors.centerIn: parent
                 width: 24
                 height: 24
                 visible: opacity > 0.01
-                opacity: root.hasOverflow ? 0.0 : 1.0
+                opacity: overflowBadge.islandExpanded ? 0.0 : 1.0
 
                 Behavior on opacity {
                     Anim { type: Anim.FastEffects }
@@ -1022,33 +1038,116 @@ Item {
                 }
             }
 
-            // +N count when bar notification queue overflows
-            Row {
-                anchors.centerIn: parent
-                spacing: 1
-                visible: opacity > 0.01
-                opacity: root.hasOverflow ? 1.0 : 0.0
+            // Expanded Dynamic Island preview (App Icon + Notification Body Marquee + optional +N queue chip)
+            Item {
+                id: islandContent
+                anchors.fill: parent
+                visible: opacity > 0.01 && !overflowBadge.isCompactCircle
+                opacity: overflowBadge.islandExpanded ? 1.0 : 0.0
 
                 Behavior on opacity {
                     Anim { type: Anim.FastEffects }
                 }
 
-                StyledText {
-                    text: "+"
-                    color: Colours.palette.m3primary
-                    font.family: Tokens.font.family.sans
-                    font.weight: Font.Bold
-                    textPointSize: Tokens.font.size.smaller
-                    verticalAlignment: Text.AlignVCenter
+                Item {
+                    id: islandIconFrame
+                    readonly property int iconSize: Math.max(24, Math.min(32, Math.round(overflowBadge.badgeSize - 8)))
+                    width: iconSize
+                    height: iconSize
+                    x: root.isHorizontal ? Math.round((overflowBadge.badgeSize - iconSize) / 2) : Math.round((parent.width - iconSize) / 2)
+                    y: root.isHorizontal ? Math.round((parent.height - iconSize) / 2) : Math.round((overflowBadge.badgeSize - iconSize) / 2)
+                    layer.enabled: true
+                    layer.smooth: true
+                    layer.effect: CircleMask {}
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Colours.palette.m3surfaceContainerHighest
+                    }
+
+                    CachingIconImage {
+                        anchors.fill: parent
+                        source: overflowBadge.displayNotif ? Icons.getNotificationIcon(overflowBadge.displayNotif) : ""
+                    }
                 }
 
-                StyledText {
-                    text: `${root.overflowCount}`
-                    color: Colours.palette.m3primary
-                    font.family: Tokens.font.family.mono
-                    font.weight: Font.Bold
-                    textPointSize: Tokens.font.size.normal
-                    verticalAlignment: Text.AlignVCenter
+                Rectangle {
+                    id: islandQueueChip
+                    visible: root.olderNotifs.length > 0 && overflowBadge.expandedSpan > 110
+                    height: 18
+                    width: visible ? Math.max(22, islandQueueText.implicitWidth + 10) : 0
+                    radius: height / 2
+                    color: Colours.palette.m3primaryContainer
+                    border.width: 0
+                    border.color: "transparent"
+                    x: root.isHorizontal ? (parent.width - width - 8) : Math.round((parent.width - width) / 2)
+                    y: root.isHorizontal ? Math.round((parent.height - height) / 2) : (parent.height - height - 8)
+
+                    StyledText {
+                        id: islandQueueText
+                        anchors.centerIn: parent
+                        text: "+" + root.olderNotifs.length
+                        textPointSize: Tokens.font.size.smaller - 1
+                        font.family: Tokens.font.family.mono
+                        font.weight: Font.Bold
+                        color: Colours.palette.m3onPrimaryContainer
+                    }
+                }
+
+                Item {
+                    id: islandTextFrame
+                    readonly property real trailingReserved: islandQueueChip.visible ? ((root.isHorizontal ? islandQueueChip.width : islandQueueChip.height) + 14) : 10
+                    x: root.isHorizontal ? (islandIconFrame.x + islandIconFrame.width + 8) : 2
+                    y: root.isHorizontal ? 2 : (islandIconFrame.y + islandIconFrame.height + 8)
+                    width: Math.max(0, root.isHorizontal ? (parent.width - trailingReserved - x) : (parent.width - 4))
+                    height: Math.max(0, root.isHorizontal ? (parent.height - 4) : (parent.height - trailingReserved - y))
+                    clip: true
+
+                    Item {
+                        id: islandMarqueeWrapper
+                        anchors.centerIn: parent
+                        width: Math.max(1, root.isHorizontal ? islandTextFrame.width : islandTextFrame.height)
+                        height: root.isHorizontal ? islandTextFrame.height : islandTextFrame.width
+
+                        property real slideOffset: 0
+
+                        transform: [
+                            Rotation {
+                                angle: root.isHorizontal ? 0 : 90
+                                origin.x: islandMarqueeWrapper.width / 2
+                                origin.y: islandMarqueeWrapper.height / 2
+                            },
+                            Translate {
+                                x: islandMarqueeWrapper.slideOffset
+                            }
+                        ]
+
+                        NumberAnimation {
+                            id: islandSlideAnim
+                            target: islandMarqueeWrapper
+                            property: "slideOffset"
+                            from: -18
+                            to: 0
+                            duration: 280
+                            easing: Tokens.anim.emphasizedDecel
+                        }
+
+                        Connections {
+                            target: overflowBadge
+                            function onDisplayNotifChanged() {
+                                if (overflowBadge.displayNotif)
+                                    islandSlideAnim.restart();
+                            }
+                        }
+
+                        MarqueeText {
+                            anchors.fill: parent
+                            text: root.getMarqueeText(overflowBadge.displayNotif)
+                            color: Colours.palette.m3onSurface
+                            textPointSize: Tokens.font.size.smaller
+                            running: overflowBadge.islandExpanded && !overflowBadge.isCompactCircle
+                        }
+                    }
                 }
             }
 
@@ -1059,6 +1158,14 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onEntered: {
+                    if (overflowBadge.islandExpanded)
+                        Notifs.barNotifHovered = true;
+                }
+                onExited: {
+                    if (Notifs.barNotifHovered)
+                        Notifs.barNotifHovered = false;
+                }
                 onPressedChanged: {
                     if (pressed) {
                         badgePressReleaseAnim.stop();
@@ -1069,29 +1176,21 @@ Item {
                     }
                 }
                 onClicked: mouse => {
-                    if (root.hasOverflow && (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton)) {
-                        const notifsToDismiss = [];
-                        for (let i = root.olderNotifs.length - 1; i >= root.maxVisibleCircles; i--) {
-                            const n = root.olderNotifs[i];
-                            if (n) notifsToDismiss.push(n);
+                    if (overflowBadge.islandExpanded) {
+                        if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
+                            Notifs.dismissBarNotif();
+                            return;
                         }
-                        for (let i = 0; i < notifsToDismiss.length; i++) {
-                            Notifs.dismissNotif(notifsToDismiss[i]);
-                        }
+                        root.triggerExpand(overflowBadge, islandIconFrame, overflowBadge.displayNotif || root.currentNotif);
                         return;
                     }
                     if (root.bar && root.bar.drawerPillMorph) {
-                        root.bar.drawerPillMorph.toggle(root.isSeparateMode ? "notificationcenter" : "qspanel", overflowBadge, overflowBadge.radius, overflowBadge.color);
+                        root.bar.drawerPillMorph.toggle("notificationcenter", overflowBadge, overflowBadge.radius, overflowBadge.color);
                         return;
                     }
                     const vis = (root.bar && root.bar.visibilities) ? root.bar.visibilities : Visibilities.getForActive();
-                    if (vis) {
-                        if (root.isSeparateMode) {
-                            vis.notificationcenter = !vis.notificationcenter;
-                        } else {
-                            vis.qspanel = !vis.qspanel;
-                        }
-                    }
+                    if (vis)
+                        vis.notificationcenter = !vis.notificationcenter;
                 }
             }
         }
@@ -1106,8 +1205,8 @@ Item {
         height: root.isHorizontal ? root.pillWidth : root.targetTopHeight
         radius: Math.min(width / 2, height / 2)
         color: Colours.tileSurface
-        visible: !root.isPushingDown && !root.isPoppingUp && !root.isDismissingLast && root.hasNotif
-        opacity: (Notifs.notifMorphRendering && Notifs.activeMorphNotif && root.currentNotif && Notifs.activeMorphNotif.id === root.currentNotif.id) ? 0 : 1
+        visible: false
+        opacity: 0
         z: 2
         clip: true
 
