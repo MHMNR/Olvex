@@ -165,6 +165,7 @@ StyledClippingRect {
         acceptedButtons: Qt.NoButton
 
         onWheel: (wheel) => {
+            wheel.accepted = true;
             const factor = wheel.angleDelta.y > 0 ? 1.12 : 0.88;
             root.zoomAt(factor);
         }
@@ -337,6 +338,7 @@ StyledClippingRect {
                             id: dragArea
                             anchors.fill: parent
                             hoverEnabled: true
+                            preventStealing: true
                             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                             property real startMouseRootX: 0
