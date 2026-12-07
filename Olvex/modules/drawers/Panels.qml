@@ -767,7 +767,7 @@ Item {
             Anim { type: Anim.DefaultSpatial }
         }
         property real settledMorphY: {
-            const targetY = bar.isTop
+            const targetY = ((root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
                 ? launcher.morphY
                 : ((launcher.morphY + launcher.morphTargetH) - height);
             return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
@@ -791,18 +791,35 @@ Item {
                 return launcher.morphY - root.y;
             return launcher.settledMorphY - root.y;
         }
-        width: (launcher.morphActive && launcher.morphAnimating) ? launcher.morphW : implicitWidth
-        height: (launcher.morphActive && launcher.morphAnimating) ? launcher.morphH : implicitHeight
+        width: (launcher.morphActive && launcher.morphAnimating)
+            ? launcher.morphW
+            : ((launcher.morphActive && root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive && launcher.morphTargetW > 0)
+                ? launcher.morphTargetW
+                : implicitWidth)
+        height: (launcher.morphActive && launcher.morphAnimating)
+            ? launcher.morphH
+            : ((launcher.morphActive && root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive && launcher.morphTargetH > 0)
+                ? launcher.morphTargetH
+                : implicitHeight)
         Behavior on x {
             enabled: launcher.visible && !launcher.morphActive
+            Anim { type: Anim.DefaultSpatial }
+        }
+        Behavior on width {
+            enabled: launcher.morphActive && !launcher.morphAnimating
             Anim { type: Anim.DefaultSpatial }
         }
         Behavior on height {
             enabled: launcher.morphActive && !launcher.morphAnimating
             Anim { type: Anim.FastSpatial }
         }
-        availableMaxHeight: launcher.morphActive ? -1 : root.solvedLayout.bottomMaxH
-        availableMaxWidth: launcher.morphActive ? -1 : root.solvedLayout.bottomMaxW
+        availableMaxHeight: {
+            const safeMaxH = Math.max(240, root.targetSafeH - root.morphPad * 2);
+            if (launcher.morphActive)
+                return launcher.morphTargetH > 0 ? Math.min(launcher.morphTargetH, safeMaxH) : safeMaxH;
+            return root.solvedLayout.bottomMaxH;
+        }
+        availableMaxWidth: (launcher.morphActive && launcher.morphTargetW > 0) ? launcher.morphTargetW : (launcher.morphActive ? -1 : root.solvedLayout.bottomMaxW)
         z: root.activeDrawerName === "launcher" ? 20 : 10
         collisionSuppressed: launcher.morphActive ? false : root.isSuppressedByCollision("launcher")
     }
@@ -867,7 +884,7 @@ Item {
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
         readonly property real morphFullH: Math.max(240, root.targetSafeH - root.morphPad * 2)
         property real settledMorphY: {
-            const targetY = bar.isTop
+            const targetY = ((root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
                 ? qspanel.morphY
                 : ((qspanel.morphY + qspanel.morphTargetH) - height);
             return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
@@ -913,7 +930,7 @@ Item {
             ? Math.max(180, fullH - qspanel.height - sideGap)
             : fullH
         property real settledMorphY: {
-            const targetY = bar.isTop
+            const targetY = ((root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
                 ? notificationcenter.morphY
                 : ((notificationcenter.morphY + notificationcenter.morphTargetH) - height);
             return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
@@ -932,7 +949,9 @@ Item {
         }
         height: (notificationcenter.morphActive && notificationcenter.morphAnimating)
             ? notificationcenter.morphH
-            : Math.min(notificationcenter.morphActive ? morphMaxH : maxH, notificationcenter.animatedHeight)
+            : ((notificationcenter.morphActive && root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive && notificationcenter.morphTargetH > 0)
+                ? notificationcenter.morphTargetH
+                : Math.min(notificationcenter.morphActive ? morphMaxH : maxH, notificationcenter.animatedHeight))
         Behavior on height {
             enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
             Anim { type: Anim.DefaultSpatial }
@@ -1208,6 +1227,16 @@ Item {
             return { x: qx, y: qspanel.y, w: qspanel.width, h: qspanel.height };
         }
         if (name === "notificationcenter") {
+            if (notificationcenter.morphActive) {
+                const nw = notificationcenter.morphAnimating ? notificationcenter.morphTargetW : (notificationcenter.width > 0 ? notificationcenter.width : notificationcenter.morphTargetW);
+                const nh = notificationcenter.morphAnimating ? notificationcenter.morphTargetH : (notificationcenter.height > 0 ? notificationcenter.height : notificationcenter.morphTargetH);
+                const nx = notificationcenter.morphAnimating ? (notificationcenter.morphTargetX - root.x) : Math.max(8, Math.min(root.width - nw - 8, notificationcenter.morphX - root.x));
+                const nyRaw = notificationcenter.morphAnimating
+                    ? (notificationcenter.morphTargetY - root.y)
+                    : (bar.isTop ? (notificationcenter.morphY - root.y) : ((notificationcenter.morphY + notificationcenter.morphTargetH) - nh - root.y));
+                const ny = notificationcenter.morphAnimating ? nyRaw : Math.max(8, Math.min(root.height - nh - 8, nyRaw));
+                return { x: nx, y: ny, w: nw, h: nh };
+            }
             const nx = notificationcenter.slideFromLeft ? 0 : Math.max(0, root.width - notificationcenter.width);
             const nh = Math.min(notificationcenter.maxH, notificationcenter.animatedHeight);
             const ny = root.qsOnTop ? (root.height - nh - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0);

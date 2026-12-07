@@ -53,62 +53,53 @@ ColumnLayout {
         Layout.preferredHeight: item ? item.implicitHeight : 0
         sourceComponent: StyledRect {
             id: offStateCard
-            implicitHeight: offBtCol.implicitHeight + Tokens.padding.large * 2
-            radius: Tokens.rounding.large
+            implicitHeight: offBtRow.implicitHeight + Tokens.padding.normal * 2
+            radius: Tokens.rounding.normal
             color: Colours.palette.m3surfaceContainerHighest
+            border.width: 0
+            border.color: "transparent"
 
-        ColumnLayout {
-            id: offBtCol
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.normal
+            RowLayout {
+                id: offBtRow
+                anchors.fill: parent
+                anchors.leftMargin: Tokens.padding.normal
+                anchors.rightMargin: Tokens.padding.normal
+                spacing: Tokens.spacing.normal
 
-            StyledRect {
-                Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 48
-                implicitHeight: 48
-                radius: Tokens.rounding.full
-                color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                StyledRect {
+                    implicitWidth: 38
+                    implicitHeight: 38
+                    radius: Tokens.rounding.full
+                    color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                    border.width: 0
+                    border.color: "transparent"
 
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "bluetooth_disabled"
-                    iconPointSize: Tokens.font.size.large
-                    color: Colours.palette.m3onSurfaceVariant
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: "bluetooth_disabled"
+                        iconPointSize: Tokens.font.size.normal + 2
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    StyledText {
+                        text: qsTr("Bluetooth is off")
+                        font.weight: Font.DemiBold
+                        textPointSize: Tokens.font.size.normal
+                        color: Colours.palette.m3onSurface
+                    }
+
+                    StyledText {
+                        text: qsTr("Turn on above to connect devices")
+                        textPointSize: Tokens.font.size.smaller
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
                 }
             }
-
-            ColumnLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 4
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("Bluetooth is turned off")
-                    font.weight: Font.DemiBold
-                    textPointSize: Tokens.font.size.normal
-                    color: Colours.palette.m3onSurface
-                }
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("Turn on Bluetooth to connect devices")
-                    textPointSize: Tokens.font.size.smaller
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-            }
-
-            IconTextButton {
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Turn on Bluetooth")
-                icon: "bluetooth"
-                inactiveColour: Colours.palette.m3primary
-                inactiveOnColour: Colours.palette.m3onPrimary
-                onClicked: {
-                    const a = Bluetooth.defaultAdapter;
-                    if (a) a.enabled = true;
-                }
-            }
-        }
         }
     }
 

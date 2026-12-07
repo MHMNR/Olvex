@@ -68,7 +68,7 @@ GridLayout {
                 w: Math.max(1, p2.x - p.x),
                 h: Math.max(1, p2.y - p.y),
                 radius: Tokens.rounding.full,
-                color: Colours.tileSurface,
+                color: (pill.color !== undefined) ? pill.color : Colours.tileSurface,
                 item: pill
             };
         }

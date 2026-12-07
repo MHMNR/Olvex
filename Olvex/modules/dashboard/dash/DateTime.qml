@@ -77,7 +77,9 @@ Item {
     }
 
     readonly property color accentColor: Colours.palette.m3primary
-    readonly property color fillBase: Colours.palette.m3primary
+    readonly property color fillBase: Colours.isMonochromePalette
+        ? Qt.tint(Colours.light ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainer, Qt.alpha(Colours.palette.m3onSurface, 0.28))
+        : Colours.palette.m3primary
 
     // ── Compiled Hardware GPU Shader Effect (clock_wave.frag.qsb) ──
     ShaderEffect {
@@ -88,9 +90,11 @@ Item {
 
         property real iTime: waveTimer.elapsed
         property real iFillProgress: waveTimer.fillProgress
-        property color iPrimary: Colours.palette.m3primary
-        property color iPrimaryContainer: Colours.palette.m3primaryContainer
-        property color iOnPrimaryContainer: Colours.palette.m3onPrimaryContainer
+        property color iPrimary: root.fillBase
+        property color iPrimaryContainer: Colours.isMonochromePalette
+            ? Qt.tint(Colours.light ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainer, Qt.alpha(Colours.palette.m3onSurface, 0.18))
+            : Colours.palette.m3primaryContainer
+        property color iOnPrimaryContainer: Colours.isMonochromePalette ? Colours.palette.m3onSurface : Colours.palette.m3onPrimaryContainer
         property real iWidth: Math.max(width, 1)
         property real iHeight: Math.max(height, 1)
 

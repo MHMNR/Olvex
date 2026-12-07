@@ -105,9 +105,9 @@ Item {
                 if (!root.morphAnimating)
                     return "transparent";
                 const baseCol = Colours.tileSurface;
-                return Qt.alpha(baseCol, baseCol.a * Math.max(0, 1 - root.morphContentOpacity));
+                return Qt.alpha(baseCol, baseCol.a * Math.max(0, 1 - root.morphContentOpacity) * Math.max(0, 1 - root.morphPillOpacity));
             }
-            return Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0);
+            return Qt.alpha(Colours.shellTintDrawer, (Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) * Math.max(0, 1 - root.morphPillOpacity));
         }
         border.width: 0
         border.color: "transparent"
@@ -139,7 +139,7 @@ Item {
             id: pillEcho
             anchors.fill: parent
             radius: morphClip.radius
-            color: root.morphPillColor
+            color: (pillEchoSource.sourceItem !== null) ? "transparent" : root.morphPillColor
             border.width: 0
             border.color: "transparent"
             opacity: root.morphActive ? root.morphPillOpacity : 0
@@ -152,6 +152,7 @@ Item {
                 scale: 0.94 + 0.06 * root.morphPillOpacity
 
                 ShaderEffectSource {
+                    id: pillEchoSource
                     anchors.fill: parent
                     sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
                     hideSource: sourceItem !== null

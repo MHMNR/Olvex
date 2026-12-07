@@ -301,7 +301,7 @@ StyledWindow {
     HyprlandFocusGrab {
         id: focusGrab
 
-        active: !Visibilities.areaPickerActive && ((visibilities.launcher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.wallpaperLauncher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.powermenu && (GlobalConfig.powermenu.enabled ?? true)) || (visibilities.notificationcenter && (GlobalConfig.notificationcenter.enabled ?? true)) || (visibilities.dashboard && (GlobalConfig.dashboard.enabled ?? true)) || (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu")) || (panels.qspanel && panels.qspanel.needsKeyboard && visibilities.qspanel))
+        active: !Visibilities.areaPickerActive && ((visibilities.launcher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.wallpaperLauncher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.powermenu && (GlobalConfig.powermenu.enabled ?? true)) || (visibilities.notificationcenter && (GlobalConfig.notificationcenter.enabled ?? true)) || (visibilities.dashboard && (GlobalConfig.dashboard.enabled ?? true)) || (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu")) || (visibilities.qspanel && (GlobalConfig.qspanel.enabled ?? true)))
         windows: [root]
         onActiveChanged: {
             if (active) {

@@ -147,21 +147,31 @@ StyledRect {
         }
     }
 
-    readonly property color inactiveTileColor: Colours.light
-        ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
-        : Colours.opaqueDarkContainer(3)
+    readonly property real tileAlpha: Colours.transparencyEnabled
+        ? (Colours.light
+            ? Math.max(0.62, Math.min(0.82, Colours.transparencyLayers + 0.38))
+            : Math.max(0.52, Math.min(0.76, Colours.transparencyLayers + 0.28)))
+        : 1.0
+    readonly property real activeTileAlpha: Colours.transparencyEnabled ? 0.92 : 1.0
+
+    readonly property color inactiveTileColor: Qt.alpha(
+        Colours.light
+            ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
+            : Colours.opaqueDarkContainer(3),
+        root.tileAlpha
+    )
     readonly property color inactiveWellColor: Colours.light
         ? Colours.palette.m3secondaryContainer
         : Qt.tint(Colours.opaqueDarkContainer(4), Qt.alpha(Colours.palette.m3onSurface, 0.08))
 
     color: {
         if (root.editMode)
-            return Colours.palette.m3surfaceContainerHigh;
+            return Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.tileAlpha);
         if (root.isSplit || root.isPowerSlider)
             return root.inactiveTileColor;
         if (root.disabled)
-            return Colours.palette.m3surfaceContainer;
-        return root.active ? Colours.palette.m3primary : root.inactiveTileColor;
+            return Qt.alpha(Colours.palette.m3surfaceContainer, root.tileAlpha);
+        return root.active ? Qt.alpha(Colours.palette.m3primary, root.activeTileAlpha) : root.inactiveTileColor;
     }
 
     // Strict zero border in normal mode; 2px selection outline in Edit Mode

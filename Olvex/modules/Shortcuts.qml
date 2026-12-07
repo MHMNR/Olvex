@@ -54,14 +54,16 @@ Scope {
                 && GlobalConfig.notificationcenter && GlobalConfig.notificationcenter.enabled);
             const anyOpen = v.launcher || v.dashboard || v.qspanel || (sepNotif && v.notificationcenter);
             const next = !anyOpen;
-            v.qspanel = next;
+            Visibilities.bulkShowAllActive = next;
             if (sepNotif)
                 v.notificationcenter = next;
             else if (!next)
                 v.notificationcenter = false;
+            v.qspanel = next;
             v.dashboard = next;
             v.launcher = next;
             Visibilities.launcherInterrupted = true;
+            Visibilities.bulkShowAllActive = false;
         }
     }
 

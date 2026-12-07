@@ -3,8 +3,9 @@ import Olvex.Config
 import qs.components
 import qs.services
 
-// True physical container-transform controller: morphs the real bar pill directly
-// into the real drawer item (and back) next to the pill, matching M3 Expressive motion.
+// True physical container-transform controller with independent per-drawer morph
+// slots so simultaneous opens/closes (e.g. Super+K showall) morph every pill
+// in parallel without falling back to classic slide-in drawers.
 Item {
     id: root
 
@@ -16,13 +17,7 @@ Item {
     anchors.fill: parent
     z: 55
 
-    property string activeDrawer: ""
-    property Item activeTarget: null
-    property string phase: "idle" // "idle" | "opening" | "closing"
-    property int animGeneration: 0
-    property int _runningGen: 0
-    property bool isInterrupt: false
-    readonly property bool animating: phase !== "idle"
+    readonly property bool animating: launcherSlot.animating || dashboardSlot.animating || qspanelSlot.animating || notifSlot.animating
     readonly property bool morphEnabled: ((GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle) ? String(GlobalConfig.appearance.anim.drawerStyle) : "morph") === "morph"
         && ((GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations) ? GlobalConfig.appearance.anim.durations.scale > 0.0 : true)
 
@@ -36,12 +31,195 @@ Item {
 
     // Map<string, bool> tracking drawers opened from their bar pill
     property var openedFromPill: ({})
+    property bool bentoLayoutActive: false
 
-    property real targetX: 0
-    property real targetY: 0
-    property real targetW: 630
-    property real targetH: 590
-    property real targetR: drawerRounding
+    component MorphSlot: Item {
+        id: slot
+        visible: false
+
+        required property string drawerName
+        property string phase: "idle" // "idle" | "opening" | "closing"
+        property int animGeneration: 0
+        property int _runningGen: 0
+        property bool isInterrupt: false
+        property Item activeTarget: null
+        readonly property bool animating: phase !== "idle"
+
+        property real targetX: 0
+        property real targetY: 0
+        property real targetW: 630
+        property real targetH: 590
+        property real targetR: root.drawerRounding
+
+        readonly property alias openAnim: openAnim
+        readonly property alias closeAnim: closeAnim
+
+        ParallelAnimation {
+            id: openAnim
+
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphX"
+                to: slot.targetX
+                duration: root.openDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.openCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphY"
+                to: slot.targetY
+                duration: root.openDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.openCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphW"
+                to: slot.targetW
+                duration: root.openDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.openCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphH"
+                to: slot.targetH
+                duration: root.openDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.openCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphRadius"
+                to: slot.targetR
+                duration: root.openDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.openCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphPillOpacity"
+                to: 0.0
+                duration: Math.max(1, Math.round(110 * root.speedScale))
+                easing.type: Easing.OutQuad
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: slot.isInterrupt ? 0 : Math.max(0, Math.round(50 * root.speedScale)) }
+                NumberAnimation {
+                    target: slot.activeTarget
+                    property: "morphContentOpacity"
+                    to: 1.0
+                    duration: Math.max(1, Math.round(190 * root.speedScale))
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            onFinished: {
+                if (slot._runningGen !== slot.animGeneration || slot.phase !== "opening")
+                    return;
+                const d = slot.activeTarget ?? root.drawerFor(slot.drawerName);
+                if (d) {
+                    d.morphAnimating = false;
+                    d.morphPillOpacity = 0.0;
+                    d.morphContentOpacity = 1.0;
+                    d.morphRadius = root.drawerRounding;
+                    if (slot.drawerName === "launcher" && !root.bentoLayoutActive) {
+                        if (d.implicitWidth > 0)
+                            d.morphTargetW = d.implicitWidth;
+                        if (d.implicitHeight > 0 && d.implicitHeight !== d.morphTargetH) {
+                            const prevH = d.morphTargetH;
+                            if (!root.bar || !root.bar.isTop)
+                                d.morphY += (prevH - d.implicitHeight);
+                            d.morphTargetH = d.implicitHeight;
+                        }
+                    }
+                }
+                slot.activeTarget = null;
+                slot.isInterrupt = false;
+                slot.phase = "idle";
+                if (root.bentoLayoutActive)
+                    Qt.callLater(root.relayoutActiveMorphs);
+            }
+        }
+
+        ParallelAnimation {
+            id: closeAnim
+
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphX"
+                to: slot.targetX
+                duration: root.closeDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.closeCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphY"
+                to: slot.targetY
+                duration: root.closeDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.closeCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphW"
+                to: slot.targetW
+                duration: root.closeDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.closeCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphH"
+                to: slot.targetH
+                duration: root.closeDur
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.closeCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphRadius"
+                to: slot.targetR
+                duration: Math.max(1, Math.round(root.closeDur * 0.85))
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.closeCurve
+            }
+            NumberAnimation {
+                target: slot.activeTarget
+                property: "morphContentOpacity"
+                to: 0.0
+                duration: Math.max(1, Math.round(root.closeDur * 0.36))
+                easing.type: Easing.OutCubic
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: slot.isInterrupt ? Math.max(0, Math.round(root.closeDur * 0.12)) : Math.max(0, Math.round(root.closeDur * 0.25)) }
+                NumberAnimation {
+                    target: slot.activeTarget
+                    property: "morphPillOpacity"
+                    to: 1.0
+                    duration: Math.max(1, Math.round(root.closeDur * 0.62))
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            onFinished: {
+                if (slot._runningGen !== slot.animGeneration || slot.phase !== "closing")
+                    return;
+                const d = slot.activeTarget ?? root.drawerFor(slot.drawerName);
+                root.resetDrawerVisualState(d);
+                slot.activeTarget = null;
+                slot.isInterrupt = false;
+                slot.phase = "idle";
+            }
+        }
+    }
+
+    MorphSlot { id: launcherSlot; drawerName: "launcher" }
+    MorphSlot { id: dashboardSlot; drawerName: "dashboard" }
+    MorphSlot { id: qspanelSlot; drawerName: "qspanel" }
+    MorphSlot { id: notifSlot; drawerName: "notificationcenter" }
 
     function drawerFor(name) {
         if (!panels)
@@ -57,8 +235,21 @@ Item {
         return null;
     }
 
+    function slotFor(name) {
+        if (name === "launcher")
+            return launcherSlot;
+        if (name === "dashboard")
+            return dashboardSlot;
+        if (name === "qspanel")
+            return qspanelSlot;
+        if (name === "notificationcenter")
+            return notifSlot;
+        return null;
+    }
+
     function isMorphing(name) {
-        return activeDrawer === name && animating;
+        const s = slotFor(name);
+        return Boolean(s && s.animating);
     }
 
     function isPillHidden(name) {
@@ -85,7 +276,7 @@ Item {
         drawer.morphSourceItem = null;
     }
 
-    function resolvePillAdjacentRect(name, sx, sy, sw, sh) {
+    function resolveDrawerBounds(name) {
         const d = drawerFor(name);
         const pad = (panels && panels.morphPad !== undefined) ? panels.morphPad : 16;
         const scrW = root.width > 0 ? root.width : 1920;
@@ -120,8 +311,8 @@ Item {
             endW = d ? Math.max(300, d.implicitWidth > 0 ? d.implicitWidth : Tokens.sizes.qspanel.width) : Tokens.sizes.qspanel.width;
             endH = Math.min(maxAvailH, d ? Math.max(220, d.desiredHeight > 0 ? d.desiredHeight : (d.implicitHeight > 0 ? d.implicitHeight : 320)) : 320);
         } else {
-            endW = d ? Math.max(320, d.cachedImplicitWidth > 0 ? d.cachedImplicitWidth : (d.implicitWidth > 0 ? d.implicitWidth : 630)) : 630;
-            endH = d ? Math.max(240, d.cachedImplicitHeight > 0 ? d.cachedImplicitHeight : (d.implicitHeight > 0 ? d.implicitHeight : 566)) : 566;
+            endW = 630;
+            endH = 526 + Tokens.padding.large * 2;
         }
 
         const clampedW = Math.round(Math.min(endW, maxAvailW));
@@ -132,59 +323,313 @@ Item {
         const minY = exclTop + pad;
         const maxY = Math.max(minY, scrH - exclBottom - pad - clampedH);
 
-        let ex = minX;
-        let ey = maxY;
-        const pillRightHalf = (sx + sw * 0.5) > (scrW * 0.5);
-        if (barPos === "right") {
-            ex = Math.max(minX, Math.min(maxX, sx - clampedW - 14));
-            ey = Math.max(minY, Math.min(maxY, sy + sh - clampedH));
-        } else if (barPos === "top") {
-            ex = Math.max(minX, Math.min(maxX, pillRightHalf ? (sx + sw - clampedW) : sx));
-            ey = Math.max(minY, Math.min(maxY, sy + sh + 14));
-        } else if (barPos === "bottom") {
-            ex = Math.max(minX, Math.min(maxX, pillRightHalf ? (sx + sw - clampedW) : sx));
-            ey = Math.max(minY, Math.min(maxY, sy - clampedH - 14));
+        return {
+            d: d,
+            scrW: scrW,
+            barPos: barPos,
+            clampedW: clampedW,
+            clampedH: clampedH,
+            minX: minX,
+            maxX: maxX,
+            minY: minY,
+            maxY: maxY
+        };
+    }
+
+    function resolvePillAdjacentRect(name, sx, sy, sw, sh) {
+        const b = resolveDrawerBounds(name);
+        let ex = b.minX;
+        let ey = b.maxY;
+        const pillRightHalf = (sx + sw * 0.5) > (b.scrW * 0.5);
+        if (b.barPos === "right") {
+            ex = Math.max(b.minX, Math.min(b.maxX, sx - b.clampedW - 14));
+            ey = Math.max(b.minY, Math.min(b.maxY, sy + sh - b.clampedH));
+        } else if (b.barPos === "top") {
+            ex = Math.max(b.minX, Math.min(b.maxX, pillRightHalf ? (sx + sw - b.clampedW) : sx));
+            ey = Math.max(b.minY, Math.min(b.maxY, sy + sh + 14));
+        } else if (b.barPos === "bottom") {
+            ex = Math.max(b.minX, Math.min(b.maxX, pillRightHalf ? (sx + sw - b.clampedW) : sx));
+            ey = Math.max(b.minY, Math.min(b.maxY, sy - b.clampedH - 14));
         } else {
             // left bar: flush with pill bottom (clamped out of exclusive zones), 14px beside bar
-            ex = Math.max(minX, Math.min(maxX, sx + sw + 14));
-            ey = Math.max(minY, Math.min(maxY, sy + sh - clampedH));
+            ex = Math.max(b.minX, Math.min(b.maxX, sx + sw + 14));
+            ey = Math.max(b.minY, Math.min(b.maxY, sy + sh - b.clampedH));
         }
 
         return {
             x: Math.round(ex),
             y: Math.round(ey),
-            w: clampedW,
-            h: clampedH
+            w: b.clampedW,
+            h: b.clampedH
         };
+    }
+
+    function resolveNonOverlappingRect(name, sx, sy, sw, sh) {
+        const ideal = resolvePillAdjacentRect(name, sx, sy, sw, sh);
+        const b = resolveDrawerBounds(name);
+        const others = ["notificationcenter", "qspanel", "launcher", "dashboard"];
+        const occupied = [];
+        for (let i = 0; i < others.length; i++) {
+            const other = others[i];
+            if (other === name || !visibilities || !visibilities[other])
+                continue;
+            const dOther = drawerFor(other);
+            if (!dOther)
+                continue;
+            if (dOther.morphActive && dOther.morphTargetW > 0 && dOther.morphTargetH > 0) {
+                occupied.push({
+                    x: dOther.morphTargetX,
+                    y: dOther.morphTargetY,
+                    w: dOther.morphTargetW,
+                    h: dOther.morphTargetH
+                });
+            } else if (dOther.width > 0 && dOther.height > 0 && panels) {
+                occupied.push({
+                    x: panels.x + dOther.x,
+                    y: panels.y + dOther.y,
+                    w: dOther.width,
+                    h: dOther.height
+                });
+            }
+        }
+        if (occupied.length === 0)
+            return ideal;
+
+        function overlapAreaWithGap(cx, cy, cw, ch, gap) {
+            let area = 0;
+            for (let i = 0; i < occupied.length; i++) {
+                const o = occupied[i];
+                const ox = Math.max(0, Math.min(cx + cw, o.x + o.w + gap) - Math.max(cx, o.x - gap));
+                const oy = Math.max(0, Math.min(cy + ch, o.y + o.h + gap) - Math.max(cy, o.y - gap));
+                area += ox * oy;
+            }
+            return area;
+        }
+
+        if (overlapAreaWithGap(ideal.x, ideal.y, ideal.w, ideal.h, 12) === 0)
+            return ideal;
+
+        const gaps = [12, 6, 0];
+        let bestZero = null;
+        let bestZeroDist = Infinity;
+        let fallbackBest = ideal;
+        let fallbackArea = overlapAreaWithGap(ideal.x, ideal.y, ideal.w, ideal.h, 0);
+        let fallbackDist = 0;
+
+        for (let gIdx = 0; gIdx < gaps.length; gIdx++) {
+            const gap = gaps[gIdx];
+            const xs = [ideal.x, b.minX, b.maxX];
+            const ys = [ideal.y, b.minY, b.maxY];
+            for (let i = 0; i < occupied.length; i++) {
+                const o = occupied[i];
+                xs.push(o.x + o.w + gap, o.x - b.clampedW - gap);
+                ys.push(o.y + o.h + gap, o.y - b.clampedH - gap);
+            }
+            for (let xi = 0; xi < xs.length; xi++) {
+                const cx = Math.round(Math.max(b.minX, Math.min(b.maxX, xs[xi])));
+                for (let yi = 0; yi < ys.length; yi++) {
+                    const cy = Math.round(Math.max(b.minY, Math.min(b.maxY, ys[yi])));
+                    const dx = cx - ideal.x;
+                    const dy = cy - ideal.y;
+                    const dist = dx * dx + dy * dy;
+                    const area = overlapAreaWithGap(cx, cy, b.clampedW, b.clampedH, gap);
+                    if (area === 0) {
+                        if (dist < bestZeroDist) {
+                            bestZeroDist = dist;
+                            bestZero = { x: cx, y: cy, w: b.clampedW, h: b.clampedH };
+                        }
+                    } else if (gap === 0 && (area < fallbackArea || (area === fallbackArea && dist < fallbackDist))) {
+                        fallbackArea = area;
+                        fallbackDist = dist;
+                        fallbackBest = { x: cx, y: cy, w: b.clampedW, h: b.clampedH };
+                    }
+                }
+            }
+            if (bestZero)
+                return bestZero;
+        }
+        return fallbackBest;
+    }
+
+    function resolveBentoRect(name) {
+        const bNotif = resolveDrawerBounds("notificationcenter");
+        const bQs = resolveDrawerBounds("qspanel");
+        const bDash = resolveDrawerBounds("dashboard");
+        const bLaunch = resolveDrawerBounds("launcher");
+        const gap = 16;
+
+        const baseMinX = bDash.minX;
+        const baseMinY = bDash.minY;
+        const availW = Math.max(600, (bDash.maxX + bDash.clampedW) - baseMinX);
+        const availH = Math.max(400, (bDash.maxY + bDash.clampedH) - baseMinY);
+
+        const sepNotif = Boolean(bQs.d && bQs.d.isSeparateMode
+            && GlobalConfig.notificationcenter && GlobalConfig.notificationcenter.enabled);
+        const col1W = sepNotif ? Math.max(bNotif.clampedW, bQs.clampedW) : bQs.clampedW;
+        const qsH = bQs.clampedH;
+        const notifH = sepNotif ? Math.min(bNotif.clampedH, Math.max(200, availH - qsH - gap)) : 0;
+        const col1H = sepNotif ? (notifH + gap + qsH) : qsH;
+
+        const dashW = bDash.clampedW;
+        const dashH = bDash.clampedH;
+        const launchPrefW = bLaunch.clampedW;
+        const launchH = bLaunch.clampedH;
+
+        const rightAnchored = bDash.barPos === "right";
+        const min3ColW = col1W + gap + dashW + gap + 520;
+
+        if (availW >= min3ColW) {
+            const col3W = Math.min(launchPrefW, availW - col1W - dashW - gap * 2);
+            const totalW = col1W + gap + dashW + gap + col3W;
+            const startX = baseMinX + Math.max(0, Math.round((availW - totalW) * 0.5));
+            const bentoH = Math.max(col1H, dashH, launchH);
+            const startY = baseMinY + Math.max(0, Math.round((availH - bentoH) * 0.5));
+            const notifH3 = sepNotif ? Math.max(notifH, Math.min(availH - qsH - gap, bentoH - qsH - gap)) : 0;
+
+            const col1X = rightAnchored ? (startX + col3W + gap + dashW + gap) : startX;
+            const col2X = rightAnchored ? (startX + col3W + gap) : (startX + col1W + gap);
+            const col3X = rightAnchored ? startX : (startX + col1W + gap + dashW + gap);
+
+            if (name === "notificationcenter")
+                return { x: col1X, y: startY, w: col1W, h: notifH3 };
+            if (name === "qspanel")
+                return { x: col1X, y: sepNotif ? (startY + notifH3 + gap) : startY, w: col1W, h: qsH };
+            if (name === "dashboard")
+                return { x: col2X, y: startY, w: dashW, h: dashH };
+            return { x: col3X, y: startY, w: col3W, h: launchH };
+        }
+
+        // 2-column Bento fallback for narrower screens
+        const pad2 = Tokens.padding.large * 2;
+        const maxLaunchH = Math.max(286 + pad2, availH - dashH - gap);
+        const launchRows = Math.max(2, Math.min(4, Math.floor((maxLaunchH - pad2 - 46) / 120)));
+        const launchBentoH = Math.min(Math.max(286, availH - dashH - gap), launchRows * 120 + 46 + pad2);
+
+        const col2W = Math.min(Math.max(dashW, launchPrefW), Math.max(370, availW - col1W - gap));
+        const totalW = col1W + gap + col2W;
+        const startX = baseMinX + Math.max(0, Math.round((availW - totalW) * 0.5));
+        const col2H = dashH + gap + launchBentoH;
+        const notifBentoH = sepNotif ? Math.max(220, Math.min(availH - qsH - gap, col2H - qsH - gap)) : 0;
+        const col1BentoH = sepNotif ? (notifBentoH + gap + qsH) : qsH;
+        const bentoH = Math.min(availH, Math.max(col1BentoH, col2H));
+        const startY = baseMinY + Math.max(0, Math.round((availH - bentoH) * 0.5));
+
+        const col1X = rightAnchored ? (startX + col2W + gap) : startX;
+        const col2X = rightAnchored ? startX : (startX + col1W + gap);
+
+        if (name === "notificationcenter")
+            return { x: col1X, y: startY, w: col1W, h: notifBentoH };
+        if (name === "qspanel")
+            return { x: col1X, y: sepNotif ? (startY + notifBentoH + gap) : startY, w: col1W, h: qsH };
+        if (name === "dashboard")
+            return { x: col2X, y: startY, w: col2W, h: dashH };
+        return { x: col2X, y: startY + dashH + gap, w: col2W, h: launchBentoH };
+    }
+
+    function relayoutActiveMorphs() {
+        if (!root.morphEnabled || !visibilities || !panels)
+            return;
+
+        const names = ["notificationcenter", "qspanel", "dashboard", "launcher"];
+        if (root.bentoLayoutActive) {
+            for (let i = 0; i < names.length; i++) {
+                const name = names[i];
+                const d = drawerFor(name);
+                if (!d || !d.morphActive)
+                    continue;
+                const tr = resolveBentoRect(name);
+                d.morphTargetX = tr.x;
+                d.morphTargetY = tr.y;
+                d.morphTargetW = tr.w;
+                d.morphTargetH = tr.h;
+                if (!d.morphAnimating) {
+                    d.morphX = tr.x;
+                    d.morphY = tr.y;
+                }
+            }
+            return;
+        }
+
+        const settled = [];
+        for (let i = 0; i < names.length; i++) {
+            const name = names[i];
+            const d = drawerFor(name);
+            if (d && d.morphActive && !d.morphAnimating)
+                settled.push(name);
+        }
+        if (settled.length === 0)
+            return;
+
+        for (let i = 0; i < settled.length; i++) {
+            const name = settled[i];
+            const d = drawerFor(name);
+            const b = resolveDrawerBounds(name);
+            const cw = d.width > 0 ? d.width : b.clampedW;
+            const ch = d.height > 0 ? d.height : b.clampedH;
+            const outOfBounds = d.morphX < b.minX || (d.morphX + cw) > (b.maxX + b.clampedW)
+                || d.morphY < b.minY || (d.morphY + ch) > (b.maxY + b.clampedH);
+
+            let overlapsOther = false;
+            for (let j = 0; j < settled.length && !overlapsOther; j++) {
+                if (i === j)
+                    continue;
+                const d2 = drawerFor(settled[j]);
+                const ow = d2.width > 0 ? d2.width : d2.morphTargetW;
+                const oh = d2.height > 0 ? d2.height : d2.morphTargetH;
+                const ox = Math.max(0, Math.min(d.morphX + cw, d2.morphX + ow + 12) - Math.max(d.morphX, d2.morphX - 12));
+                const oy = Math.max(0, Math.min(d.morphY + ch, d2.morphY + oh + 12) - Math.max(d.morphY, d2.morphY - 12));
+                if (ox * oy > 0)
+                    overlapsOther = true;
+            }
+
+            const pr = (bar && bar.getPillRect) ? bar.getPillRect(name, root) : null;
+            if (!outOfBounds && !overlapsOther && !pr)
+                continue;
+
+            const tr = pr
+                ? resolveNonOverlappingRect(name, pr.x, pr.y, pr.w, pr.h)
+                : {
+                    x: Math.max(b.minX, Math.min(b.maxX, d.morphX)),
+                    y: Math.max(b.minY, Math.min(b.maxY, d.morphY)),
+                    w: b.clampedW,
+                    h: b.clampedH
+                };
+            d.morphTargetX = tr.x;
+            d.morphTargetY = tr.y;
+            d.morphTargetW = tr.w;
+            d.morphTargetH = tr.h;
+            d.morphX = tr.x;
+            d.morphY = tr.y;
+        }
     }
 
     onMorphEnabledChanged: {
         if (!morphEnabled) {
-            animGeneration++;
-            openAnim.stop();
-            closeAnim.stop();
-            if (activeDrawer)
-                resetDrawerVisualState(drawerFor(activeDrawer));
-            resetDrawerVisualState(drawerFor("launcher"));
-            resetDrawerVisualState(drawerFor("dashboard"));
-            resetDrawerVisualState(drawerFor("qspanel"));
-            resetDrawerVisualState(drawerFor("notificationcenter"));
+            root.bentoLayoutActive = false;
+            const slots = [launcherSlot, dashboardSlot, qspanelSlot, notifSlot];
+            for (let i = 0; i < slots.length; i++) {
+                const s = slots[i];
+                s.animGeneration++;
+                s.openAnim.stop();
+                s.closeAnim.stop();
+                s.activeTarget = null;
+                s.isInterrupt = false;
+                s.phase = "idle";
+                resetDrawerVisualState(drawerFor(s.drawerName));
+            }
             openedFromPill = ({});
-            activeTarget = null;
-            isInterrupt = false;
-            phase = "idle";
-            activeDrawer = "";
         }
     }
 
     function handleInFlightPress(name, rx, ry) {
-        if (activeDrawer !== name || !animating)
+        const s = slotFor(name);
+        if (!s || !s.animating)
             return false;
-        if (phase === "closing") {
+        if (s.phase === "closing") {
             startOpen(name, null, null, null, true);
             return true;
         }
-        if (phase === "opening") {
+        if (s.phase === "opening") {
             const pr = (bar && bar.getPillRect) ? bar.getPillRect(name, root) : null;
             if (pr && rx >= pr.x - 4 && rx <= pr.x + pr.w + 4 && ry >= pr.y - 4 && ry <= pr.y + pr.h + 4) {
                 startClose(name, true);
@@ -196,8 +641,23 @@ Item {
 
     function toggle(name, pillItem, pillRadius, pillColor) {
         const drawer = drawerFor(name);
-        if (!drawer || !visibilities)
+        const s = slotFor(name);
+        if (!drawer || !s || !visibilities)
             return;
+
+        const anyOtherOpen = (name !== "launcher" && visibilities.launcher)
+            || (name !== "dashboard" && visibilities.dashboard)
+            || (name !== "qspanel" && visibilities.qspanel)
+            || (name !== "notificationcenter" && visibilities.notificationcenter)
+            || visibilities.wallpaperLauncher;
+        if (!visibilities[name] && anyOtherOpen) {
+            visibilities.launcher = false;
+            visibilities.dashboard = false;
+            visibilities.qspanel = false;
+            visibilities.notificationcenter = false;
+            visibilities.wallpaperLauncher = false;
+            return;
+        }
 
         if (!morphEnabled) {
             setFromPillFlag(name, false);
@@ -207,11 +667,11 @@ Item {
         }
 
         // Mid-flight interruption: reverse smoothly from live drawer rect
-        if (activeDrawer === name && phase === "opening") {
+        if (s.phase === "opening") {
             startClose(name, true);
             return;
         }
-        if (activeDrawer === name && phase === "closing") {
+        if (s.phase === "closing") {
             startOpen(name, pillItem, pillRadius, pillColor, true);
             return;
         }
@@ -225,19 +685,17 @@ Item {
 
     function startOpen(name, pillItem, pillRadius, pillColor, fromMidClose) {
         const d = drawerFor(name);
-        if (!d || !visibilities)
+        const s = slotFor(name);
+        if (!d || !s || !visibilities)
             return;
 
-        animGeneration++;
-        openAnim.stop();
-        closeAnim.stop();
+        s.animGeneration++;
+        s.openAnim.stop();
+        s.closeAnim.stop();
 
-        if (activeDrawer && activeDrawer !== name)
-            resetDrawerVisualState(drawerFor(activeDrawer));
-
-        _runningGen = animGeneration;
-        activeTarget = d;
-        isInterrupt = Boolean(fromMidClose);
+        s._runningGen = s.animGeneration;
+        s.activeTarget = d;
+        s.isInterrupt = Boolean(fromMidClose);
 
         let sx = 0;
         let sy = 0;
@@ -269,9 +727,18 @@ Item {
 
         d.morphActive = true;
 
+        if (Visibilities.bulkShowAllActive) {
+            root.bentoLayoutActive = true;
+        } else if (!fromMidClose) {
+            const othersOpen = (visibilities.dashboard ? 1 : 0) + (visibilities.qspanel ? 1 : 0)
+                + (visibilities.notificationcenter ? 1 : 0) + (visibilities.launcher ? 1 : 0);
+            if (othersOpen <= 1)
+                root.bentoLayoutActive = false;
+        }
+
         const tr = (fromMidClose && d.morphTargetW > 0)
             ? { x: d.morphTargetX, y: d.morphTargetY, w: d.morphTargetW, h: d.morphTargetH }
-            : resolvePillAdjacentRect(name, sx, sy, sw, sh);
+            : (Visibilities.bulkShowAllActive ? resolveBentoRect(name) : resolveNonOverlappingRect(name, sx, sy, sw, sh));
 
         d.morphTargetX = tr.x;
         d.morphTargetY = tr.y;
@@ -299,46 +766,53 @@ Item {
 
         d.morphAnimating = true;
 
-        activeDrawer = name;
-        phase = "opening";
+        s.phase = "opening";
         setFromPillFlag(name, true);
 
-        targetX = tr.x;
-        targetY = tr.y;
-        targetW = tr.w;
-        targetH = tr.h;
-        targetR = root.drawerRounding;
+        s.targetX = tr.x;
+        s.targetY = tr.y;
+        s.targetW = tr.w;
+        s.targetH = tr.h;
+        s.targetR = root.drawerRounding;
 
-        visibilities[name] = true;
-        openAnim.restart();
+        if (!visibilities[name])
+            visibilities[name] = true;
+        s.openAnim.restart();
     }
 
     function startClose(name, fromMidOpen) {
         const d = drawerFor(name);
-        if (!d || !visibilities)
+        const s = slotFor(name);
+        if (!d || !s || !visibilities)
             return;
 
-        animGeneration++;
-        openAnim.stop();
-        closeAnim.stop();
+        s.animGeneration++;
+        s.openAnim.stop();
+        s.closeAnim.stop();
 
         setFromPillFlag(name, false);
+
+        const anyRemainingOpen = (name !== "dashboard" && visibilities.dashboard)
+            || (name !== "qspanel" && visibilities.qspanel)
+            || (name !== "notificationcenter" && visibilities.notificationcenter)
+            || (name !== "launcher" && visibilities.launcher);
+        if (!anyRemainingOpen)
+            root.bentoLayoutActive = false;
 
         const pr = (bar && bar.shouldBeVisible && bar.getPillRect) ? bar.getPillRect(name, root) : null;
         if (!pr) {
             if (visibilities[name])
                 visibilities[name] = false;
             resetDrawerVisualState(d);
-            activeTarget = null;
-            isInterrupt = false;
-            phase = "idle";
-            activeDrawer = "";
+            s.activeTarget = null;
+            s.isInterrupt = false;
+            s.phase = "idle";
             return;
         }
 
-        _runningGen = animGeneration;
-        activeTarget = d;
-        isInterrupt = Boolean(fromMidOpen);
+        s._runningGen = s.animGeneration;
+        s.activeTarget = d;
+        s.isInterrupt = Boolean(fromMidOpen);
 
         if (!fromMidOpen) {
             const dw = d.width > 0 ? d.width : (d.implicitWidth > 0 ? d.implicitWidth : d.morphW);
@@ -365,32 +839,40 @@ Item {
         }
         d.morphAnimating = true;
 
-        targetX = pr.x;
-        targetY = pr.y;
-        targetW = pr.w;
-        targetH = pr.h;
-        targetR = Math.min(pr.radius ?? Tokens.rounding.full, Math.min(pr.w, pr.h) / 2);
+        s.targetX = pr.x;
+        s.targetY = pr.y;
+        s.targetW = pr.w;
+        s.targetH = pr.h;
+        s.targetR = Math.min(pr.radius ?? Tokens.rounding.full, Math.min(pr.w, pr.h) / 2);
 
-        activeDrawer = name;
-        phase = "closing";
+        s.phase = "closing";
 
         if (visibilities[name])
             visibilities[name] = false;
 
-        closeAnim.restart();
+        s.closeAnim.restart();
     }
 
     Connections {
         target: root.visibilities
         function handleVisibilityChange(name) {
+            const s = root.slotFor(name);
+            if (!s)
+                return;
             if (root.visibilities[name]) {
-                if (root.activeDrawer === name && root.phase === "closing")
+                if (s.phase === "closing") {
                     root.startOpen(name, null, null, null, true);
+                } else if (root.morphEnabled && root.bar && root.bar.shouldBeVisible) {
+                    const d = root.drawerFor(name);
+                    const pr = root.bar.getPillRect ? root.bar.getPillRect(name, root) : null;
+                    if (d && !d.morphActive && pr)
+                        root.startOpen(name, null, null, null, false);
+                }
                 return;
             }
-            if (root.openedFromPill[name] && !(root.activeDrawer === name && root.phase === "closing")) {
+            if (root.openedFromPill[name] && s.phase !== "closing") {
                 if (root.morphEnabled && root.bar && root.bar.shouldBeVisible) {
-                    const fromMidOpen = (root.activeDrawer === name && root.phase === "opening");
+                    const fromMidOpen = (s.phase === "opening");
                     root.startClose(name, fromMidOpen);
                 } else {
                     root.setFromPillFlag(name, false);
@@ -404,164 +886,35 @@ Item {
         function onNotificationcenterChanged() { handleVisibilityChange("notificationcenter"); }
     }
 
-    ParallelAnimation {
-        id: openAnim
+    Connections {
+        target: root.panels
+        function onTargetSafeXChanged() { root.relayoutActiveMorphs(); }
+        function onTargetSafeYChanged() { root.relayoutActiveMorphs(); }
+        function onTargetSafeWChanged() { root.relayoutActiveMorphs(); }
+        function onTargetSafeHChanged() { root.relayoutActiveMorphs(); }
+    }
 
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphX"
-            to: root.targetX
-            duration: root.openDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.openCurve
+    Connections {
+        target: root.panels ? root.panels.dashboard : null
+        function onImplicitWidthChanged() {
+            if (root.bentoLayoutActive)
+                root.relayoutActiveMorphs();
         }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphY"
-            to: root.targetY
-            duration: root.openDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.openCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphW"
-            to: root.targetW
-            duration: root.openDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.openCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphH"
-            to: root.targetH
-            duration: root.openDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.openCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphRadius"
-            to: root.targetR
-            duration: root.openDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.openCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphPillOpacity"
-            to: 0.0
-            duration: Math.max(1, Math.round(110 * root.speedScale))
-            easing.type: Easing.OutQuad
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(50 * root.speedScale)) }
-            NumberAnimation {
-                target: root.activeTarget
-                property: "morphContentOpacity"
-                to: 1.0
-                duration: Math.max(1, Math.round(190 * root.speedScale))
-                easing.type: Easing.OutCubic
-            }
-        }
-
-        onFinished: {
-            if (root._runningGen !== root.animGeneration || root.phase !== "opening")
-                return;
-            const d = root.activeTarget ?? root.drawerFor(root.activeDrawer);
-            if (d) {
-                d.morphAnimating = false;
-                d.morphPillOpacity = 0.0;
-                d.morphContentOpacity = 1.0;
-                d.morphRadius = root.drawerRounding;
-                if (root.activeDrawer === "launcher") {
-                    if (d.implicitWidth > 0)
-                        d.morphTargetW = d.implicitWidth;
-                    if (d.implicitHeight > 0 && d.implicitHeight !== d.morphTargetH) {
-                        const prevH = d.morphTargetH;
-                        if (!root.bar || !root.bar.isTop)
-                            d.morphY += (prevH - d.implicitHeight);
-                        d.morphTargetH = d.implicitHeight;
-                    }
-                }
-            }
-            root.activeTarget = null;
-            root.isInterrupt = false;
-            root.phase = "idle";
-            root.activeDrawer = "";
+        function onImplicitHeightChanged() {
+            if (root.bentoLayoutActive)
+                root.relayoutActiveMorphs();
         }
     }
 
-    ParallelAnimation {
-        id: closeAnim
-
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphX"
-            to: root.targetX
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
+    Connections {
+        target: root.panels ? root.panels.qspanel : null
+        function onCompactHeightChanged() {
+            if (root.bentoLayoutActive)
+                root.relayoutActiveMorphs();
         }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphY"
-            to: root.targetY
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphW"
-            to: root.targetW
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphH"
-            to: root.targetH
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphRadius"
-            to: root.targetR
-            duration: Math.max(1, Math.round(root.closeDur * 0.85))
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root.activeTarget
-            property: "morphContentOpacity"
-            to: 0.0
-            duration: Math.max(1, Math.round(root.closeDur * 0.36))
-            easing.type: Easing.OutCubic
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: root.isInterrupt ? Math.max(0, Math.round(root.closeDur * 0.12)) : Math.max(0, Math.round(root.closeDur * 0.25)) }
-            NumberAnimation {
-                target: root.activeTarget
-                property: "morphPillOpacity"
-                to: 1.0
-                duration: Math.max(1, Math.round(root.closeDur * 0.62))
-                easing.type: Easing.OutCubic
-            }
-        }
-
-        onFinished: {
-            if (root._runningGen !== root.animGeneration || root.phase !== "closing")
-                return;
-            const d = root.activeTarget ?? root.drawerFor(root.activeDrawer);
-            root.resetDrawerVisualState(d);
-            root.activeTarget = null;
-            root.isInterrupt = false;
-            root.phase = "idle";
-            root.activeDrawer = "";
+        function onIsSeparateModeChanged() {
+            if (root.bentoLayoutActive)
+                root.relayoutActiveMorphs();
         }
     }
 }

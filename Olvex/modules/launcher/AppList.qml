@@ -30,7 +30,7 @@ Item {
     readonly property int appsRowHeight: 120
     readonly property int appsHeaderReserve: 46
     readonly property int appsCellWidth: 110
-    readonly property int appsColumns: Math.max(3, Math.min(5, Math.floor(Math.max(330, root.maxWidth - 40) / appsCellWidth)))
+    readonly property int appsColumns: Math.max(3, Math.min(8, Math.floor(Math.max(330, root.maxWidth - 40) / appsCellWidth)))
     readonly property int appsGridWidth: appsColumns * appsCellWidth
     readonly property int appsVisibleRows: Math.max(2, Math.min(4, Math.floor((Math.max(286, root.maxHeight) - appsHeaderReserve) / appsRowHeight)))
     readonly property int appsPaneHeight: appsVisibleRows * appsRowHeight + appsHeaderReserve

@@ -48,11 +48,12 @@ Item {
 
     function lerpColor(c1, c2, t) {
         const k = Math.max(0.0, Math.min(1.0, t));
+        const s = k * k * (3 - 2 * k);
         return Qt.rgba(
-            c1.r + (c2.r - c1.r) * k,
-            c1.g + (c2.g - c1.g) * k,
-            c1.b + (c2.b - c1.b) * k,
-            1.0
+            c1.r + (c2.r - c1.r) * s,
+            c1.g + (c2.g - c1.g) * s,
+            c1.b + (c2.b - c1.b) * s,
+            c1.a + (c2.a - c1.a) * s
         );
     }
 
@@ -160,7 +161,9 @@ Item {
         if (lastActiveType === "network")
             return (Nmcli.hasWifiHw && Nmcli.wifiEnabled) || (Nmcli.hasEthernetHw && Boolean(Nmcli.activeEthernet && Nmcli.activeEthernet.connected));
         if (lastActiveType === "bluetooth")
-            return btEnabled;
+            return Boolean(Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled);
+        if (lastActiveType === "nightlight")
+            return Boolean(NightLight.enabled);
         if (lastActiveType === "recorder")
             return Recorder.running || Recorder.selecting;
         if (lastActiveType === "powerprofile")
@@ -168,16 +171,26 @@ Item {
         if (lastActiveType === "displayprojection")
             return DisplayProjection.activeProjection !== "expand";
         if (props.expansionSourceItem)
-            return Boolean(props.expansionSourceItem.checked);
+            return props.expansionSourceItem.active !== undefined ? Boolean(props.expansionSourceItem.active) : Boolean(props.expansionSourceItem.checked);
         return false;
     }
 
-    readonly property color inactiveTileColor: Colours.light
-        ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
-        : Colours.opaqueDarkContainer(3)
+    readonly property real tileAlpha: Colours.transparencyEnabled
+        ? (Colours.light
+            ? Math.max(0.62, Math.min(0.82, Colours.transparencyLayers + 0.38))
+            : Math.max(0.52, Math.min(0.76, Colours.transparencyLayers + 0.28)))
+        : 1.0
+    readonly property real activeTileAlpha: Colours.transparencyEnabled ? 0.92 : 1.0
+
+    readonly property color inactiveTileColor: Qt.alpha(
+        Colours.light
+            ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
+            : Colours.opaqueDarkContainer(3),
+        root.tileAlpha
+    )
     readonly property color inactiveWellColor: Colours.light
         ? Colours.palette.m3secondaryContainer
-        : Colours.palette.m3surfaceContainer
+        : Qt.tint(Colours.opaqueDarkContainer(4), Qt.alpha(Colours.palette.m3onSurface, 0.08))
     readonly property color rowCardColor: Colours.palette.m3surfaceContainerHighest
     readonly property color activeRowCardColor: Colours.palette.m3primaryContainer
 
@@ -186,8 +199,8 @@ Item {
         if (root.capturedIsSplit || root.capturedIsPowerSlider || root.capturedIsSlider)
             return root.inactiveTileColor;
         if (root.capturedDisabled)
-            return Colours.palette.m3surfaceContainer;
-        return root.liveCurrentOn ? Colours.palette.m3primary : root.inactiveTileColor;
+            return Qt.alpha(Colours.palette.m3surfaceContainer, root.tileAlpha);
+        return root.liveCurrentOn ? Qt.alpha(Colours.palette.m3primary, root.activeTileAlpha) : root.inactiveTileColor;
     }
 
     readonly property real liveSourceRadius: {
@@ -450,9 +463,15 @@ Item {
             y: root.capturedIsSlider ? (card.height - height) / 2 : 0
             width: root.sourceRect.width
             height: root.sourceRect.height
-            opacity: root.capturedIsSlider
-                ? 1.0
-                : Math.max(0.0, Math.min(1.0, 1.0 - (Math.max(0.0, root.morphProgress) / 0.35)))
+            opacity: {
+                if (root.capturedIsSlider)
+                    return 1.0;
+                const p = Math.max(0.0, root.morphProgress);
+                const t = !root.active
+                    ? Math.max(0.0, Math.min(1.0, (0.55 - p) / 0.40))
+                    : Math.max(0.0, Math.min(1.0, 1.0 - (p / 0.35)));
+                return t * t * (3 - 2 * t);
+            }
             visible: root.capturedIsSlider ? (root.morphProgress < 0.35) : (opacity > 0.005)
 
             Rectangle {
@@ -467,6 +486,8 @@ Item {
                 color: "transparent"
                 border.width: 0
                 border.color: "transparent"
+                scale: 0.94 + 0.06 * tileGhost.opacity
+                transformOrigin: Item.Center
 
                 MaterialShape {
                     readonly property bool useM3Shapes: (Config.qspanel && Config.qspanel.useM3Shapes !== undefined) ? Config.qspanel.useM3Shapes : true
@@ -494,9 +515,10 @@ Item {
                         return MaterialShape.Square;
                     }
                     rotation: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network") ? -45 : 0
-                    color: root.capturedDisabled
+                    readonly property color wellBaseColor: root.capturedDisabled
                         ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
                         : (root.liveCurrentOn ? Colours.palette.m3primary : root.inactiveWellColor)
+                    color: wellBaseColor
                     strokeColor: "transparent"
                     strokeWidth: 0
                 }
@@ -850,11 +872,10 @@ Item {
 
     Component {
         id: ghostBtIconComp
-        MaterialIcon {
-            iconPointSize: Tokens.font.size.normal + 3
-            text: (!root.capturedDisabled && root.liveCurrentOn)
-                ? (root.hasBtDeviceConnected ? "bluetooth_connected" : "bluetooth")
-                : "bluetooth_disabled"
+        BluetoothLottieIcon {
+            size: 22
+            connected: !root.capturedDisabled && root.liveCurrentOn
+            deviceConnected: !root.capturedDisabled && root.hasBtDeviceConnected
             color: root.ghostIconColor
         }
     }
@@ -886,7 +907,9 @@ Item {
                 }
                 if (root.lastActiveType === "recorder")
                     return (Recorder.running || Recorder.selecting) ? "stop_circle" : "screen_record";
-                return root.capturedIcon;
+                return (root.props && root.props.expansionSourceItem && root.props.expansionSourceItem.icon)
+                    ? root.props.expansionSourceItem.icon
+                    : root.capturedIcon;
             }
         }
     }

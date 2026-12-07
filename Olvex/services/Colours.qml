@@ -154,8 +154,13 @@ Singleton {
         return bootPalette.m3surfaceContainerHighest;
     }
 
+    readonly property bool isMonochromePalette: (GlobalConfig.appearance && GlobalConfig.appearance.schemeVariant === "monochrome")
+        || bootPalette.m3primaryContainer.hslSaturation < 0.06
+
     function tintContainer(base, amount) {
         const tint = bootPalette.m3primaryContainer;
+        if (isMonochromePalette || tint.hslSaturation < 0.06 || Math.abs(getLuminance(tint) - getLuminance(base)) > 0.35)
+            return base;
         return Qt.rgba(
             Math.max(0, Math.min(1, base.r * (1 - amount) + tint.r * amount)),
             Math.max(0, Math.min(1, base.g * (1 - amount) + tint.g * amount)),
@@ -166,10 +171,10 @@ Singleton {
     // Opaque, palette-tinted shell surface used by ContentWindow blobs (same tint with transparency on or off;
     // opacity is applied once by ContentWindow via transparencyBase).
     readonly property color shellTint: light
-        ? tintContainer(bootPalette.m3surfaceContainer, 0.25)
+        ? (isMonochromePalette ? bootPalette.m3surfaceContainerHigh : tintContainer(bootPalette.m3surfaceContainer, 0.25))
         : tintContainer(bootPalette.m3surface, 0.14)
     readonly property color shellTintDrawer: light
-        ? tintContainer(bootPalette.m3surfaceContainer, 0.30)
+        ? (isMonochromePalette ? bootPalette.m3surfaceContainerHighest : tintContainer(bootPalette.m3surfaceContainer, 0.30))
         : tintContainer(bootPalette.m3surface, 0.22)
 
     function opaqueLightContainer(layerLevel, againstColor) {
@@ -182,6 +187,13 @@ Singleton {
             const s = Math.min(0.20, base.hslSaturation * 0.35);
             const l = Math.min(0.99, 0.92 + level * 0.018);
             return Qt.hsla(h, s, l, 1.0);
+        }
+
+        if (isMonochromePalette) {
+            if (level === 1) return bootPalette.m3surfaceContainerHigh;
+            if (level === 2) return bootPalette.m3surfaceContainer;
+            if (level === 3) return bootPalette.m3surfaceContainerLow;
+            return bootPalette.m3surfaceContainerLowest;
         }
 
         const tintAmounts = [0.20, 0.13, 0.08, 0.04, 0.01];
@@ -568,7 +580,8 @@ Singleton {
         const namespaces = ["olvex-drawers", "quickshell:osk", "olvex-setup-wizard"];
         const messages = [];
         const shouldBlur = transparencyEnabled && transparencyBlur;
-        const ignoreAlpha = transparencyEnabled ? Math.max(0.1, transparencyBase * 0.7) : 1.0;
+        const minSurfaceAlpha = Math.min(transparencyBase, transparencyLayers);
+        const ignoreAlpha = transparencyEnabled ? Math.max(0.05, Math.min(0.25, minSurfaceAlpha * 0.6)) : 1.0;
         namespaces.forEach(ns => {
             if (shouldBlur) {
                 messages.push(`eval hl.layer_rule({ match = { namespace = "${ns}" }, blur = true, ignore_alpha = ${ignoreAlpha.toFixed(3)} })`);

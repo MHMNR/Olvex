@@ -373,14 +373,14 @@ Item {
         clip: root.morphAnimating
         z: 1
 
-        readonly property color opaqueTileBg: Qt.rgba(Colours.tileSurface.r, Colours.tileSurface.g, Colours.tileSurface.b, 1.0)
+        readonly property color drawerBg: Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0)
 
-        // Clean Tonal M3 Surface Background (Zero Borders, Zero Shadows, Strictly Opaque)
+        // Clean Tonal M3 Surface Background (Zero Borders, Zero Shadows; translucent for compositor blur + crossfade out on close)
         Rectangle {
             id: cardBg
             anchors.fill: parent
             radius: morphCard.radius
-            color: morphCard.opaqueTileBg
+            color: Qt.alpha(morphCard.drawerBg, morphCard.drawerBg.a * Math.max(0, 1 - root.morphPillOpacity))
             border.width: 0
             border.color: "transparent"
             antialiasing: true
@@ -403,7 +403,7 @@ Item {
             id: pillEcho
             anchors.fill: parent
             radius: morphCard.radius
-            color: morphCard.opaqueTileBg
+            color: Colours.tileSurface
             border.width: 0
             border.color: "transparent"
             opacity: root.morphPillOpacity

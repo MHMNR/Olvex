@@ -203,7 +203,7 @@ Item {
         isReady: false
         Component.onCompleted: isReady = false
         radius: root.morphActive ? root.morphRadius : 0
-        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, (Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) * Math.max(0, 1 - root.morphPillOpacity)) : "transparent"
         clip: root.morphActive
 
         Loader {
@@ -229,7 +229,7 @@ Item {
             id: pillEcho
             anchors.fill: parent
             radius: morphClip.radius
-            color: root.morphPillColor
+            color: (pillEchoSource.sourceItem !== null) ? "transparent" : root.morphPillColor
             border.width: 0
             border.color: "transparent"
             opacity: root.morphActive ? root.morphPillOpacity : 0
@@ -242,6 +242,7 @@ Item {
                 scale: 0.94 + 0.06 * root.morphPillOpacity
 
                 ShaderEffectSource {
+                    id: pillEchoSource
                     anchors.fill: parent
                     sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
                     hideSource: sourceItem !== null

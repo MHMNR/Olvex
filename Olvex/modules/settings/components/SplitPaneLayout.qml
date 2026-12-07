@@ -51,7 +51,7 @@ Item {
         ? Math.min(0.90, Math.max(0.78, Colours.transparencyLayers + 0.30))
         : 1.0
 
-    readonly property color masterPaneColor: Colours.palette.m3surfaceContainerHigh
+    readonly property color masterPaneColor: Colours.light ? Colours.palette.m3surfaceDim : Colours.palette.m3surfaceContainerHigh
     readonly property color detailsPaneColor: Colours.palette.m3surfaceContainerLow
 
     // ── Unified Surface Group (Master Pane + Sliding Bridge Joint + Details Pane) ──

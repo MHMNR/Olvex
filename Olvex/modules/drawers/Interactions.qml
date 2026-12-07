@@ -465,7 +465,7 @@ CustomMouseArea {
 
         const inAnyOpenDrawer = inUtil || inNotifCenter || inDash || inLaunch || inWallpaper;
         const inCornerTrigger = inTopRightCorner(event.x, event.y);
-        if (!inAnyOpenDrawer && !inCornerTrigger && !inBp) {
+        if (!inAnyOpenDrawer && !inCornerTrigger) {
             if (visibilities.qspanel) {
                 if (panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "") {
                     panels.qspanel.props.expansionActive = "";

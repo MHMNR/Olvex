@@ -51,7 +51,7 @@ Item {
 
     readonly property real maxWidth: {
         const baseW = Math.max(370, (parent && parent.width > 0 ? parent.width : screen.width) - 24);
-        return availableMaxWidth > 0 ? Math.min(baseW, availableMaxWidth) : baseW;
+        return availableMaxWidth > 0 ? Math.min(baseW, availableMaxWidth) : Math.min(baseW, 630);
     }
 
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -165,18 +165,17 @@ Item {
         isReady: false
         Component.onCompleted: isReady = false
         radius: root.morphActive ? root.morphRadius : 0
-        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) : "transparent"
+        color: root.morphActive ? Qt.alpha(Colours.shellTintDrawer, (Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) * Math.max(0, 1 - root.morphPillOpacity)) : "transparent"
         clip: root.morphActive && root.morphAnimating
 
         Loader {
             id: content
 
-            anchors.top: (root.morphActive && root.morphAnimating) ? undefined : parent.top
-            anchors.verticalCenter: (root.morphActive && root.morphAnimating) ? parent.verticalCenter : undefined
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: (morphClip.width - width) / 2
+            y: root.morphActive ? (morphClip.height - height) / 2 : 0
 
-            asynchronous: true
-            active: root.contentActive
+            asynchronous: !root.morphActive && !root.shouldBeActive
+            active: root.contentActive || root.morphActive
             sourceComponent: contentComponent
             opacity: root.morphActive ? root.morphContentOpacity : 1.0
             scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
@@ -191,7 +190,7 @@ Item {
             id: pillEcho
             anchors.fill: parent
             radius: morphClip.radius
-            color: root.morphPillColor
+            color: (pillEchoSource.sourceItem !== null) ? "transparent" : root.morphPillColor
             border.width: 0
             border.color: "transparent"
             opacity: root.morphActive ? root.morphPillOpacity : 0
@@ -204,6 +203,7 @@ Item {
                 scale: 0.94 + 0.06 * root.morphPillOpacity
 
                 ShaderEffectSource {
+                    id: pillEchoSource
                     anchors.fill: parent
                     sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
                     hideSource: sourceItem !== null

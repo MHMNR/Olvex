@@ -45,11 +45,17 @@ StyledRect {
     property bool _layoutReady: false
     Component.onCompleted: Qt.callLater(() => root._layoutReady = true)
 
+    readonly property real tileAlpha: Colours.transparencyEnabled
+        ? (Colours.light
+            ? Math.max(0.62, Math.min(0.82, Colours.transparencyLayers + 0.38))
+            : Math.max(0.52, Math.min(0.76, Colours.transparencyLayers + 0.28)))
+        : 1.0
+
     readonly property color inactivePillColor: {
         const c = Colours.light
             ? Colours.tintContainer(Colours.containerAtLevel(2), 0.16)
             : Colours.opaqueDarkContainer(3);
-        return Qt.rgba(c.r, c.g, c.b, 1.0);
+        return Qt.rgba(c.r, c.g, c.b, root.tileAlpha);
     }
 
     // Volume threshold tier (0: muted/zero, 1: low <35%, 2: mid 35..70%, 3: high >70%)
@@ -205,6 +211,7 @@ StyledRect {
             showValuePopup: false
             trackHeight: 36
             activeTrackColor: root.sliderEnabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.45)
+            inactiveTrackColor: Colours.light ? Qt.alpha(Colours.palette.m3onSurface, 0.10) : Qt.alpha(Colours.palette.m3onSurface, 0.14)
             thumbColor: root.sliderEnabled ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.45)
 
             onMoved: root.moved(value)
@@ -277,7 +284,9 @@ StyledRect {
 
             radius: root.buttonActive ? 14 : (height / 2)
             scale: btnState.pressed ? 0.92 : 1.0
-            color: root.buttonActive ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest
+            color: root.buttonActive
+                ? Qt.alpha(Colours.palette.m3primary, Colours.transparencyEnabled ? 0.92 : 1.0)
+                : Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.tileAlpha)
             border.width: 0
             border.color: "transparent"
 

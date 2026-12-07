@@ -10,6 +10,7 @@ Singleton {
     property var screens: new Map()
     property var bars: new Map()
     property bool launcherInterrupted: false
+    property bool bulkShowAllActive: false
     property bool shellMotionActive: false
     property bool areaPickerActive: false
     property bool cheatsheetActive: false

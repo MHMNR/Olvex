@@ -126,11 +126,12 @@ ColumnLayout {
         
         SettingRow {
             title: qsTr("Variant")
-            visible: Colours.schemeName.toLowerCase() === "dynamic"
+            enabled: Colours.schemeName.toLowerCase() === "dynamic"
             description: qsTr("Algorithm that maps the seed into a full palette")
             divider: false
             OptionPicker {
                 id: variantPicker
+                enabled: Colours.schemeName.toLowerCase() === "dynamic"
                 model: ["tonalspot", "vibrant", "expressive", "fidelity", "fruitsalad", "content", "neutral", "monochrome"]
                 currentIndex: {
                     const v = (GlobalConfig.appearance.schemeVariant || "tonalspot").toLowerCase();
