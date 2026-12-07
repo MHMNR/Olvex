@@ -382,7 +382,7 @@ Item {
                 }
             }
 
-            // ── Section 3: Layout, Position & Mirroring ────────────────────
+            // ── Section 3: Layout, Position & Projection ───────────────────
             Section {
                 title: qsTr("Layout & Position")
                 icon: "crop_rotate"
@@ -446,43 +446,36 @@ Item {
                     }
                 }
 
-                // Mirroring
+                // Display Projection
                 SettingRow {
-                    title: qsTr("Mirror Display")
-                    description: qsTr("Duplicate output from another connected monitor")
+                    title: qsTr("Display Projection")
+                    enabled: DisplayProjection.hasExternalMonitor
+                    description: DisplayProjection.hasExternalMonitor
+                        ? qsTr("Choose how screens are projected across connected displays")
+                        : qsTr("Connect an external display to switch projection modes")
 
                     OptionPicker {
-                        model: {
-                            const opts = [{ label: qsTr("None (Extended)"), val: "" }];
-                            if (root.allMonitors) {
-                                for (let i = 0; i < root.allMonitors.length; i++) {
-                                    const m = root.allMonitors[i];
-                                    if (root.monitor && m.name !== root.monitor.name) {
-                                        opts.push({ label: m.name, val: m.name });
-                                    }
-                                }
-                            }
-                            return opts;
-                        }
+                        enabled: DisplayProjection.hasExternalMonitor
+                        model: [
+                            { label: qsTr("PC screen only"), val: "primary" },
+                            { label: qsTr("Duplicate"), val: "duplicate" },
+                            { label: qsTr("Extend"), val: "expand" },
+                            { label: qsTr("Second screen only"), val: "secondary" }
+                        ]
                         currentIndex: {
-                            if (!root.monitor || !root.monitor.mirrorOf) return 0;
-                            if (!root.allMonitors) return 0;
-                            let found = 0;
-                            for (let i = 0; i < root.allMonitors.length; i++) {
-                                if (root.allMonitors[i].name === root.monitor.mirrorOf) {
-                                    found = i + 1;
-                                    break;
-                                }
+                            if (!DisplayProjection.hasExternalMonitor)
+                                return 0;
+                            const cur = DisplayProjection.activeProjection || "expand";
+                            for (let i = 0; i < model.length; i++) {
+                                if (model[i].val === cur)
+                                    return i;
                             }
-                            return found;
+                            return 2;
                         }
                         onSelected: (idx) => {
-                            if (idx === 0) {
-                                root.updateField("mirrorOf", "");
-                            } else {
-                                const opt = model[idx];
-                                root.updateField("mirrorOf", opt ? opt.val : "");
-                            }
+                            const opt = model[idx];
+                            if (opt)
+                                DisplayProjection.applyProjection(opt.val);
                         }
                     }
                 }
