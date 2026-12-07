@@ -157,6 +157,8 @@ Item {
     opacity: 1
     z: 100
 
+    readonly property bool isEthernetActive: Boolean(Nmcli.hasEthernetHw && Nmcli.activeEthernet && Nmcli.activeEthernet.connected)
+
     readonly property bool liveCurrentOn: {
         if (lastActiveType === "network")
             return (Nmcli.hasWifiHw && Nmcli.wifiEnabled) || (Nmcli.hasEthernetHw && Boolean(Nmcli.activeEthernet && Nmcli.activeEthernet.connected));
@@ -493,9 +495,9 @@ Item {
                 MaterialShape {
                     readonly property bool useM3Shapes: (Config.qspanel && Config.qspanel.useM3Shapes !== undefined) ? Config.qspanel.useM3Shapes : true
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network") ? -3.5 : 0
+                    anchors.verticalCenterOffset: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network" && !root.isEthernetActive) ? -3.5 : 0
                     visible: root.capturedIsSplit
-                    implicitSize: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network")
+                    implicitSize: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network" && !root.isEthernetActive)
                         ? Math.round(root.capturedWellSize * 0.74)
                         : root.capturedWellSize
                     antialiasing: true
@@ -506,7 +508,7 @@ Item {
                         if (!useM3Shapes)
                             return MaterialShape.Square;
                         if (root.lastActiveType === "network")
-                            return MaterialShape.Fan;
+                            return root.isEthernetActive ? MaterialShape.Slanted : MaterialShape.Fan;
                         if (root.lastActiveType === "bluetooth")
                             return MaterialShape.Gem;
                         if (root.lastActiveType === "recorder")
@@ -515,7 +517,7 @@ Item {
                             return MaterialShape.Square;
                         return MaterialShape.Square;
                     }
-                    rotation: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network") ? -45 : 0
+                    rotation: (useM3Shapes && root.liveCurrentOn && root.lastActiveType === "network" && !root.isEthernetActive) ? -45 : 0
                     readonly property color wellBaseColor: root.capturedDisabled
                         ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
                         : (root.liveCurrentOn ? Colours.palette.m3primary : root.inactiveWellColor)
@@ -527,7 +529,7 @@ Item {
                 Loader {
                     anchors.centerIn: parent
                     sourceComponent: {
-                        if (root.lastActiveType === "network")
+                        if (root.lastActiveType === "network" && !root.isEthernetActive)
                             return ghostWifiIconComp;
                         if (root.lastActiveType === "bluetooth")
                             return ghostBtIconComp;

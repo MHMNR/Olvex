@@ -921,8 +921,7 @@ StyledRect {
         let nextActive = !before.active;
         switch (tileId) {
         case "wifi":
-            if (Nmcli.hasWifiHw) Nmcli.toggleWifi();
-            else if (Nmcli.hasEthernetHw) Nmcli.toggleEthernet();
+            Nmcli.toggleLastUsedInternet();
             break;
         case "bluetooth": {
             const a = Bluetooth.defaultAdapter;
@@ -1028,9 +1027,49 @@ StyledRect {
         return { label: before.title, nextActive: nextActive };
     }
 
+    function settingsIdForTile(tileId) {
+        switch (tileId) {
+        case "dnd":
+            return "sound_uisounds_toggle";
+        case "mic":
+            return "sound_input_volume";
+        case "themeMode":
+            return "appearance_theme_mode";
+        case "idleInhibit":
+            return "power_timeouts_caffeine";
+        case "airplane":
+            return "network_wifi_toggle";
+        default:
+            return "";
+        }
+    }
+
     function openTileDialog(tileId, sourceItem) {
         const info = resolveTileState(tileId);
-        if (!info.expansionKey || !sourceItem)
+        if (!info.expansionKey) {
+            const settingId = settingsIdForTile(tileId);
+            if (settingId) {
+                const entry = PaneRegistry.searchItems.find(item => item.id === settingId);
+                if (entry) {
+                    if (root.visibilities)
+                        root.visibilities.qspanel = false;
+                    WindowFactory.create(null, {
+                        currentId: entry.pageId,
+                        activeSection: entry.sectionId
+                    });
+                    PaneRegistry.flashHighlight(
+                        entry.id,
+                        entry.sectionId,
+                        entry.pageId,
+                        "",
+                        entry.rowTitle || entry.title || "",
+                        entry.id
+                    );
+                }
+            }
+            return;
+        }
+        if (!sourceItem)
             return;
         const pos = sourceItem.mapToItem(null, 0, 0);
         const localPos = root.contentRoot ? sourceItem.mapToItem(root.contentRoot, 0, 0) : Qt.point(pos.x, pos.y);

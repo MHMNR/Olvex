@@ -342,8 +342,8 @@ StyledRect {
             }
         }
 
-        onClicked: {
-            if (dragMoved)
+        onClicked: mouse => {
+            if (mouse.wasHeld || dragMoved)
                 return;
             if (root.editMode) {
                 root.selectRequested();
@@ -359,7 +359,7 @@ StyledRect {
         }
 
         onPressAndHold: {
-            if (!root.editMode && root.hasDialog)
+            if (!root.editMode)
                 root.detailRequested();
         }
 
@@ -398,7 +398,12 @@ StyledRect {
                 const pt = mapToItem(splitFullState, mouse.x, mouse.y);
                 splitFullState.press(pt.x, pt.y);
             }
-            onClicked: root.detailRequested()
+            onClicked: mouse => {
+                if (mouse.wasHeld)
+                    return;
+                root.detailRequested();
+            }
+            onPressAndHold: root.detailRequested()
         }
     }
 
@@ -505,13 +510,14 @@ StyledRect {
     readonly property real iconLeftX: root.isSplit ? 6 : 8
 
     readonly property bool useM3Shapes: (Config.qspanel && Config.qspanel.useM3Shapes !== undefined) ? Config.qspanel.useM3Shapes : true
+    readonly property bool isEthernetActive: root.tileId === "wifi" && Boolean(Nmcli.hasEthernetHw && Nmcli.activeEthernet && Nmcli.activeEthernet.connected)
 
     readonly property int wellTargetShape: {
         if (!root.useM3Shapes)
             return root.active ? MaterialShape.Square : MaterialShape.Circle;
         switch (root.tileId) {
         case "wifi":
-            return root.active ? MaterialShape.Fan : MaterialShape.Circle;
+            return root.active ? (root.isEthernetActive ? MaterialShape.Slanted : MaterialShape.Fan) : MaterialShape.Circle;
         case "dnd":
             return root.active ? MaterialShape.Arch : MaterialShape.Ghostish;
         case "airplane":
@@ -546,7 +552,7 @@ StyledRect {
     readonly property real wellTargetRotation: {
         if (!root.useM3Shapes || !root.active)
             return 0;
-        if (root.tileId === "wifi")
+        if (root.tileId === "wifi" && !root.isEthernetActive)
             return -45;
         if (root.tileId === "doNotDisturb")
             return -35;
@@ -554,19 +560,19 @@ StyledRect {
     }
 
     readonly property real wellShapeSize: {
-        if (root.useM3Shapes && root.active && (root.tileId === "wifi" || root.tileId === "doNotDisturb"))
+        if (root.useM3Shapes && root.active && ((root.tileId === "wifi" && !root.isEthernetActive) || root.tileId === "doNotDisturb"))
             return Math.round(root.wellSize * 0.70);
         return root.wellSize;
     }
 
     readonly property real wellShapeYOffset: {
-        if (root.useM3Shapes && root.isSplit && root.active && root.tileId === "wifi")
+        if (root.useM3Shapes && root.isSplit && root.active && root.tileId === "wifi" && !root.isEthernetActive)
             return -3.5;
         return 0;
     }
 
     readonly property real wellIconYOffset: {
-        if (root.useM3Shapes && root.isSplit && root.active && root.tileId === "wifi")
+        if (root.useM3Shapes && root.isSplit && root.active && root.tileId === "wifi" && !root.isEthernetActive)
             return -1;
         return 0;
     }
@@ -639,14 +645,19 @@ StyledRect {
             disabled: root.disabled
             preventStealing: false
             color: "transparent"
-            onClicked: root.toggled()
+            onClicked: mouse => {
+                if (mouse.wasHeld)
+                    return;
+                root.toggled();
+            }
+            onPressAndHold: root.detailRequested()
         }
 
         Loader {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: root.wellIconYOffset
             sourceComponent: {
-                if (root.tileId === "wifi")
+                if (root.tileId === "wifi" && !root.isEthernetActive)
                     return wifiIconComp;
                 if (root.tileId === "bluetooth")
                     return btIconComp;

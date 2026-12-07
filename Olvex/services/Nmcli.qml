@@ -12,6 +12,7 @@ Singleton {
     property var ethernetInterfaces: []
     readonly property bool hasWifiHw: Boolean(wirelessInterfaces && wirelessInterfaces.length > 0)
     readonly property bool hasEthernetHw: Boolean(ethernetInterfaces && ethernetInterfaces.length > 0)
+    readonly property bool ethernetAvailable: Boolean(ethernetInterfaces && ethernetInterfaces.some(d => d && d.state && d.state !== "unavailable" && d.state !== "unmanaged"))
     readonly property bool hasInternetHw: hasWifiHw || hasEthernetHw
     property bool isConnected: false
     property string activeInterface: ""
@@ -41,6 +42,20 @@ Singleton {
     property var ethernetDevices: []
     readonly property var activeEthernet: ethernetDevices.find(d => d.connected) ?? null
     readonly property bool ethernetConnected: Boolean(activeEthernet && activeEthernet.connected)
+    property string lastUsedInternet: "wifi"
+
+    onEthernetConnectedChanged: {
+        if (ethernetConnected)
+            lastUsedInternet = "ethernet";
+    }
+    onWifiEnabledChanged: {
+        if (wifiEnabled && !ethernetConnected)
+            lastUsedInternet = "wifi";
+    }
+    onActiveChanged: {
+        if (active && !ethernetConnected)
+            lastUsedInternet = "wifi";
+    }
     property var activeProcesses: []
     property bool monitorEnabled: false
 
@@ -339,6 +354,35 @@ Singleton {
     function toggleEthernet(callback) {
         const isConn = Boolean(root.activeEthernet && root.activeEthernet.connected);
         enableEthernet(!isConn, callback);
+    }
+
+    function toggleLastUsedInternet(callback) {
+        if (root.hasWifiHw && root.ethernetAvailable) {
+            if (root.ethernetConnected && !root.wifiEnabled) {
+                root.lastUsedInternet = "ethernet";
+                toggleEthernet(callback);
+            } else if (root.wifiEnabled && !root.ethernetConnected) {
+                root.lastUsedInternet = "wifi";
+                toggleWifi(callback);
+            } else if (root.lastUsedInternet === "ethernet") {
+                if (!root.ethernetConnected) {
+                    toggleEthernet(result => {
+                        if (!result?.success && root.hasWifiHw)
+                            toggleWifi(callback);
+                        else if (callback)
+                            callback(result);
+                    });
+                } else {
+                    toggleEthernet(callback);
+                }
+            } else {
+                toggleWifi(callback);
+            }
+        } else if (root.hasWifiHw) {
+            toggleWifi(callback);
+        } else if (root.ethernetAvailable) {
+            toggleEthernet(callback);
+        }
     }
 
     function getAllInterfaces(callback) {

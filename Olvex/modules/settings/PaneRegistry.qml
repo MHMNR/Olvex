@@ -975,7 +975,7 @@ QtObject {
             id: "sound_input_volume",
             pageId: "sound",
             sectionId: "input",
-            rowTitle: "Input Volume",
+            rowTitle: "Microphone",
             title: "Microphone Input Volume",
             sub: "Recording input level, gain sensitivity, and mic mute",
             breadcrumb: "Settings › Sound › Input › Volume",
