@@ -188,9 +188,16 @@ Singleton {
         });
     }
 
+    function syncWorkspaceAnimation(): void {
+        const pos = (GlobalConfig.bar && GlobalConfig.bar.position) ? GlobalConfig.bar.position : "left";
+        const style = (pos === "top" || pos === "bottom") ? "slide" : "slidevert";
+        extras.batchMessage([`eval hl.animation({ leaf = 'workspaces', enabled = true, speed = 6, bezier = 'springWS', style = '${style}' })`]);
+    }
+
     function reloadDynamicConfs(): void {
         extras.batchMessage(["eval hl.bind('Caps_Lock', hl.dsp.global('olvex:refreshDevices'), { locked = true, non_consuming = true, ignore_mods = true })", "eval hl.bind('Num_Lock', hl.dsp.global('olvex:refreshDevices'), { locked = true, non_consuming = true, ignore_mods = true })"]);
         syncGaps();
+        syncWorkspaceAnimation();
     }
 
     Component.onCompleted: {
@@ -251,6 +258,13 @@ Singleton {
         }
         function onDrawerRoundingChanged(): void {
             root.syncGaps();
+        }
+    }
+
+    Connections {
+        target: GlobalConfig.bar
+        function onPositionChanged(): void {
+            root.syncWorkspaceAnimation();
         }
     }
 
