@@ -88,8 +88,9 @@ void main() {
     // Keep body translucent frosted-aurora so white quote text stays high-contrast
     float bodyAlpha = mix(0.62, 0.82, edgeEnergy * 0.5 + depthT * 0.35) * inside;
 
-    // Soft outer aurora mist halo outside the metaball boundary
-    float halo = exp(-max(d, 0.0) * 18.0) * (1.0 - inside) * 0.32 * env;
+    // Soft outer aurora mist halo outside the metaball boundary (fades to 0 before early-out)
+    float haloFade = smoothstep(baseY - 0.22, baseY - 0.12, uv.y);
+    float halo = exp(-max(d, 0.0) * 18.0) * (1.0 - inside) * 0.32 * env * haloFade;
 
     vec3 outRgb = bodyColor * bodyAlpha + iPrimary.rgb * halo;
     float outAlpha = clamp(bodyAlpha + halo, 0.0, 1.0);

@@ -98,7 +98,7 @@ Item {
         property real iWidth: Math.max(width, 1)
         property real iHeight: Math.max(height, 1)
 
-        fragmentShader: Qt.resolvedUrl("../../../assets/shaders/clock_wave_v3.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("../../../assets/shaders/clock_wave_v4.frag.qsb")
     }
 
     // Canvas fallback if ShaderEffect isn't ready
