@@ -376,13 +376,14 @@ Item {
             easing.type: Easing.OutQuad
         }
         SequentialAnimation {
-            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(50 * root.speedScale)) }
+            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(105 * root.speedScale)) }
             NumberAnimation {
                 target: root
                 property: "morphContentOpacity"
                 to: 1.0
-                duration: Math.max(1, Math.round(190 * root.speedScale))
-                easing.type: Easing.OutCubic
+                duration: Math.max(1, Math.round(250 * root.speedScale))
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
             }
         }
 
@@ -571,6 +572,11 @@ Item {
             anchors.fill: parent
             visible: root.morphContentOpacity > 0.01
             opacity: root.morphContentOpacity
+            transformOrigin: Item.Center
+            scale: root.closingDown ? 1.0 : (0.95 + 0.05 * root.morphContentOpacity)
+            transform: Translate {
+                y: root.closingDown ? 0 : (1.0 - root.morphContentOpacity) * 6
+            }
             z: 2
 
             // ── VIEW 1: Tray App Grid ──
@@ -653,10 +659,12 @@ Item {
                         delegate: StyledRect {
                             id: tileRoot
                             required property SystemTrayItem modelData
-                            readonly property string itemTitle: (modelData.tooltipTitle && modelData.tooltipTitle.length > 0)
-                                ? modelData.tooltipTitle
-                                : ((modelData.title && modelData.title.length > 0) ? modelData.title : modelData.id)
-                            readonly property bool needsAttention: (modelData.status === "NeedsAttention") || (!!modelData.attentionIcon && modelData.attentionIcon !== "")
+                            readonly property string itemTitle: modelData
+                                ? ((modelData.tooltipTitle && modelData.tooltipTitle.length > 0)
+                                    ? modelData.tooltipTitle
+                                    : ((modelData.title && modelData.title.length > 0) ? modelData.title : (modelData.id ?? "")))
+                                : ""
+                            readonly property bool needsAttention: !!modelData && ((modelData.status === "NeedsAttention") || (!!modelData.attentionIcon && modelData.attentionIcon !== ""))
 
                             Layout.fillWidth: true
                             implicitHeight: 78
@@ -665,7 +673,7 @@ Item {
                             border.width: 0
                             border.color: "transparent"
                             clip: true
-                            opacity: (root.activeTrayItem === modelData && root.viewMorphProgress > 0.001) ? 0.0 : 1.0
+                            opacity: (tileRoot.modelData && root.activeTrayItem === tileRoot.modelData && root.viewMorphProgress > 0.001) ? 0.0 : 1.0
 
                             StateLayer {
                                 anchors.fill: parent
@@ -673,6 +681,8 @@ Item {
                                 color: Colours.palette.m3onSurface
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                                 onClicked: mouse => {
+                                    if (!tileRoot.modelData)
+                                        return;
                                     if (mouse.button === Qt.MiddleButton) {
                                         TrayService.secondaryActivate(tileRoot.modelData);
                                         root.collapse();
@@ -699,7 +709,7 @@ Item {
                                         height: 22
                                         smooth: true
                                         asynchronous: true
-                                        source: Icons.getTrayIcon(tileRoot.modelData.id, tileRoot.modelData.icon || tileRoot.modelData.attentionIcon)
+                                        source: tileRoot.modelData ? Icons.getTrayIcon(tileRoot.modelData.id, tileRoot.modelData.icon || tileRoot.modelData.attentionIcon) : ""
 
                                         layer.enabled: root.recolour
                                         layer.smooth: true
@@ -722,15 +732,10 @@ Item {
                                     }
                                 }
 
-                                StyledText {
+                                TrayMarqueeText {
                                     Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
                                     text: tileRoot.itemTitle
-                                    textPointSize: Tokens.font.size.smaller
-                                    font.weight: Font.Medium
-                                    color: Colours.palette.m3onSurface
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
+                                    running: root.active && !root.morphAnimating && !root.closingDown && root.viewMode === "grid" && !root.viewMorphing
                                 }
                             }
                         }
@@ -951,6 +956,87 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    component TrayMarqueeText: Item {
+        id: mRoot
+
+        required property string text
+        property color color: Colours.palette.m3onSurface
+        property real textPointSize: Tokens.font.size.smaller
+        property bool running: true
+
+        implicitHeight: mPrimary.implicitHeight
+        height: implicitHeight
+        clip: true
+
+        readonly property real speed: 26
+        readonly property real loopSpacing: 20
+        readonly property bool needsMarquee: width > 0 && mPrimary.implicitWidth > width + 2
+        readonly property real loopDistance: mPrimary.implicitWidth + loopSpacing
+
+        function syncMarquee() {
+            mAnim.stop();
+            mRow.scrollX = 0;
+            if (mRoot.running && mRoot.needsMarquee && mRoot.visible && mRoot.width > 0)
+                mAnim.start();
+        }
+
+        onTextChanged: syncMarquee()
+        onNeedsMarqueeChanged: syncMarquee()
+        onRunningChanged: syncMarquee()
+        onVisibleChanged: syncMarquee()
+
+        Row {
+            id: mRow
+            spacing: mRoot.loopSpacing
+            property real scrollX: 0
+
+            x: mRoot.needsMarquee ? scrollX : Math.max(0, Math.round((mRoot.width - mPrimary.implicitWidth) * 0.5))
+            height: parent.height
+
+            StyledText {
+                id: mPrimary
+                text: mRoot.text
+                color: mRoot.color
+                textPointSize: mRoot.textPointSize
+                font.weight: Font.Medium
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideNone
+            }
+
+            StyledText {
+                text: mRoot.text
+                color: mRoot.color
+                textPointSize: mRoot.textPointSize
+                font.weight: Font.Medium
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                visible: mRoot.needsMarquee
+                elide: Text.ElideNone
+            }
+        }
+
+        SequentialAnimation {
+            id: mAnim
+            running: mRoot.running && mRoot.needsMarquee && mRoot.visible && mRoot.width > 0
+            loops: Animation.Infinite
+
+            PauseAnimation { duration: 1200 }
+            NumberAnimation {
+                target: mRow
+                property: "scrollX"
+                to: -mRoot.loopDistance
+                duration: Math.max(1200, mRoot.loopDistance * 1000 / mRoot.speed)
+                easing.type: Easing.Linear
+            }
+            PropertyAction {
+                target: mRow
+                property: "scrollX"
+                value: 0
             }
         }
     }
