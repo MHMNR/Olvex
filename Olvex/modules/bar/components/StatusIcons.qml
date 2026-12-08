@@ -130,7 +130,9 @@ StyledRect {
     StyledRect {
         id: pillBg
         z: 0
-        readonly property real wingInset: (root.hiddenByNotifMorph && notifWing.visible) ? (root.isHorizontal ? notifWing.width : notifWing.height) : 0
+        readonly property real wingInset: (root.hiddenByNotifMorph && notifWing.visible)
+            ? Math.max(0, (root.isHorizontal ? notifWing.width : notifWing.height) - (root.isHorizontal ? Tokens.padding.normal : Tokens.spacing.small))
+            : 0
         property real animatedWingInset: wingInset
         Behavior on animatedWingInset {
             enabled: pillBg.wingInset > 0
