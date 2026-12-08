@@ -68,7 +68,7 @@ StyledWindow {
     property real borderRounding: hasFullscreen ? 0 : safeBorder.rounding
     readonly property real drawerRounding: hasFullscreen ? 0 : (safeBorder.drawerRounding ?? Math.max(0, safeBorder.rounding - (safeBorder.gap ?? 5)))
     property real shadowOpacity: 0
-    readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || drawerPillMorph.animating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
+    readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || trayMorph.active || trayMorph.morphAnimating || drawerPillMorph.animating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
 
     property real topBorderHeight: {
         if (hasFullscreen)
@@ -213,6 +213,8 @@ StyledWindow {
                                         || notifMorph.morphAnimating
                                         || audioBrightnessMorph.active
                                         || audioBrightnessMorph.morphAnimating
+                                        || trayMorph.active
+                                        || trayMorph.morphAnimating
                                         || drawerPillMorph.animating
 
     Region {
@@ -245,6 +247,7 @@ StyledWindow {
         morph: morph
         notifMorph: notifMorph
         audioBrightnessMorph: audioBrightnessMorph
+        trayMorph: trayMorph
     }
 
     anchors.top: true
@@ -275,6 +278,8 @@ StyledWindow {
         onActivated: {
             if (audioBrightnessMorph && (audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating))
                 audioBrightnessMorph.collapse();
+            else if (trayMorph && (trayMorph.active || trayMorph.morphAnimating))
+                trayMorph.collapse();
             else if (visibilities.qspanel && panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "")
                 panels.qspanel.props.expansionActive = "";
             else if (visibilities.wallpaperLauncher || visibilities.launcher || visibilities.dashboard
@@ -301,7 +306,7 @@ StyledWindow {
     HyprlandFocusGrab {
         id: focusGrab
 
-        active: !Visibilities.areaPickerActive && ((visibilities.launcher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.wallpaperLauncher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.powermenu && (GlobalConfig.powermenu.enabled ?? true)) || (visibilities.notificationcenter && (GlobalConfig.notificationcenter.enabled ?? true)) || (visibilities.dashboard && (GlobalConfig.dashboard.enabled ?? true)) || (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu")) || (visibilities.qspanel && (GlobalConfig.qspanel.enabled ?? true)))
+        active: !Visibilities.areaPickerActive && ((visibilities.launcher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.wallpaperLauncher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.powermenu && (GlobalConfig.powermenu.enabled ?? true)) || (visibilities.notificationcenter && (GlobalConfig.notificationcenter.enabled ?? true)) || (visibilities.dashboard && (GlobalConfig.dashboard.enabled ?? true)) || (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu")) || (trayMorph && trayMorph.active) || (visibilities.qspanel && (GlobalConfig.qspanel.enabled ?? true)))
         windows: [root]
         onActiveChanged: {
             if (active) {
@@ -324,6 +329,8 @@ StyledWindow {
             visibilities.qspanel = false;
             panels.popouts.hasCurrent = false;
             bar.closeTray();
+            if (trayMorph && trayMorph.active && !trayMorph.closingDown)
+                trayMorph.collapse();
         }
     }
 
@@ -520,6 +527,21 @@ StyledWindow {
                 radius: audioBrightnessMorph.morphCard ? audioBrightnessMorph.morphCard.radius : Tokens.rounding.large
                 deformScale: (0.05 * Config.appearance.deformScale) / 10000
             }
+
+            BlobRect {
+                id: trayMorphBg
+
+                group: drawerGroup
+                visible: implicitWidth > 0 && implicitHeight > 0
+                x: trayMorph.morphCard ? trayMorph.morphCard.x : 0
+                y: trayMorph.morphCard ? trayMorph.morphCard.y : 0
+                width: implicitWidth
+                height: implicitHeight
+                implicitWidth: (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.width : 0
+                implicitHeight: (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.height : 0
+                radius: trayMorph.morphCard ? trayMorph.morphCard.radius : Tokens.rounding.large
+                deformScale: (0.05 * Config.appearance.deformScale) / 10000
+            }
         }
     }
 
@@ -666,6 +688,7 @@ StyledWindow {
                 mediaMorph: morph
                 notificationMorph: notifMorph
                 audioBrightnessMorph: audioBrightnessMorph
+                trayMorph: trayMorph
                 drawerPillMorph: drawerPillMorph
 
                 fullscreen: root.hasFullscreen
@@ -768,7 +791,7 @@ StyledWindow {
         // Dismiss layer: closes tray popout menu when clicking outside it
         MouseArea {
             anchors.fill: parent
-            enabled: panels.popouts.hasCurrent && !morph.active && !notifMorph.active && !audioBrightnessMorph.active
+            enabled: panels.popouts.hasCurrent && !morph.active && !notifMorph.active && !audioBrightnessMorph.active && !trayMorph.active
             hoverEnabled: false
             z: 46
             propagateComposedEvents: true
@@ -804,6 +827,12 @@ StyledWindow {
 
         Cards.AudioBrightnessMorphOverlay {
             id: audioBrightnessMorph
+
+            screen: root.screen
+        }
+
+        Cards.TrayMorphOverlay {
+            id: trayMorph
 
             screen: root.screen
         }

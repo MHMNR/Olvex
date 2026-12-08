@@ -12,6 +12,7 @@ Region {
     required property var morph
     required property var notifMorph
     required property var audioBrightnessMorph
+    required property var trayMorph
 
     readonly property real s: (win && win.uiScale !== undefined) ? win.uiScale : 1.0
     readonly property int blobPad: Math.ceil(((win.safeBorder ? win.safeBorder.smoothing : 32) * 2 + 40) * s)
@@ -145,6 +146,11 @@ Region {
     OverlayRegion {
         active: Boolean(root.audioBrightnessMorph && (root.audioBrightnessMorph.active || root.audioBrightnessMorph.morphAnimating))
         card: root.audioBrightnessMorph ? root.audioBrightnessMorph.morphCard : null
+    }
+
+    OverlayRegion {
+        active: Boolean(root.trayMorph && (root.trayMorph.active || root.trayMorph.morphAnimating))
+        card: root.trayMorph ? root.trayMorph.morphCard : null
     }
 
     // Active Tooltip popup (reparented to revealContainer)

@@ -21,6 +21,7 @@ T.Slider {
     property bool previewOnly: false
     property bool showValue: true
     property bool showValuePopup: true // Floating M3 value pin popup above thumb
+    property bool showTickMarks: true // Discrete stop dots when stepCount is sparse (<= 10)
     property int valueDecimals: -1
     property string valueSuffix: ""
     property var valueAsPercent: null // Force percent / decimal; auto when null
@@ -228,9 +229,9 @@ T.Slider {
             }
         }
 
-        // Discrete Tick Marks (when stepSize is active and step count is reasonable)
+        // Discrete Tick Marks (only when stepSize is active and step count is sparse)
         readonly property int stepCount: (root.stepSize > 0 && root.to > root.from) ? Math.round((root.to - root.from) / root.stepSize) : 0
-        readonly property bool showTicks: stepCount > 1 && stepCount <= 30
+        readonly property bool showTicks: root.showTickMarks && stepCount > 1 && stepCount <= 10
 
         Repeater {
             model: parent.showTicks ? (parent.stepCount + 1) : 0

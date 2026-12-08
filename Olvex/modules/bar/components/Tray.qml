@@ -14,6 +14,7 @@ StyledRect {
 
     readonly property bool compactMode: Config.bar ? Config.bar.tray.compact : (GlobalConfig.bar.tray.compact ?? false)
     readonly property bool trayBackground: Config.bar ? Config.bar.tray.background : (GlobalConfig.bar.tray.background ?? false)
+    readonly property bool isPillMorphMode: !(GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic")
 
     readonly property int padding: trayBackground ? (compactMode ? 4 : 8) : 2
     readonly property int spacing: compactMode ? 4 : 6
@@ -26,6 +27,14 @@ StyledRect {
 
     onCompactModeChanged: {
         root.expanded = !root.compactMode;
+        if (!root.compactMode && root.bar && root.bar.trayMorph && root.bar.trayMorph.active)
+            root.bar.trayMorph.collapse();
+    }
+    onIsPillMorphModeChanged: {
+        if (root.isPillMorphMode && root.compactMode)
+            root.expanded = false;
+        else if (!root.isPillMorphMode && root.bar && root.bar.trayMorph && root.bar.trayMorph.active)
+            root.bar.trayMorph.collapse();
     }
 
     readonly property bool isAnyMenuOpen: {
@@ -61,13 +70,14 @@ StyledRect {
         if (!compactMode) {
             return itemsSize + padding * 2;
         }
-        return root.expanded ? (itemsSize + btnSize + spacing + padding * 2) : collapsedSize;
+        return (!root.isPillMorphMode && root.expanded) ? (itemsSize + btnSize + spacing + padding * 2) : collapsedSize;
     }
 
     property real animatedContentSize: 0
 
     clip: true
     visible: TrayService.hasItems || animatedContentSize > 0.5
+    opacity: (root.bar && root.bar.trayMorph && (root.bar.trayMorph.active || root.bar.trayMorph.morphAnimating)) ? 0 : 1
 
     implicitWidth: isHorizontal ? animatedContentSize : collapsedSize
     implicitHeight: isHorizontal ? collapsedSize : animatedContentSize
@@ -102,6 +112,8 @@ StyledRect {
         margin: 6
 
         onHoveredChanged: {
+            if (root.isPillMorphMode)
+                return;
             if (hovered) {
                 collapseTimer.stop();
                 if (root.compactMode && !root.expanded) {
@@ -173,7 +185,7 @@ StyledRect {
             columnSpacing: root.spacing
             Layout.alignment: Qt.AlignCenter
 
-            visible: !root.compactMode || root.expanded
+            visible: !root.compactMode || (!root.isPillMorphMode && root.expanded)
             opacity: visible ? 1.0 : 0.0
 
             Behavior on opacity {
@@ -222,6 +234,10 @@ StyledRect {
                     expandTimer.stop();
                     collapseTimer.stop();
                     expandSpring.start();
+                    if (root.isPillMorphMode && root.bar && typeof root.bar.toggleTrayMorph === "function") {
+                        root.bar.toggleTrayMorph(root);
+                        return;
+                    }
                     root.expanded = !root.expanded;
                 }
             }

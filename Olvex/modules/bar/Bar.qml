@@ -41,6 +41,7 @@ GridLayout {
     property var mediaMorph
     property var notificationMorph
     property var audioBrightnessMorph
+    property var trayMorph
     property var drawerPillMorph
     property Item clockPillItem: null
     property Item statusPillItem: null
@@ -117,7 +118,7 @@ GridLayout {
         morph.start(
             pos.x, pos.y, pill.width, pill.height,
             iconPos.x - pos.x, iconPos.y - pos.y, iW, iH,
-            notifData
+            notifData, pill, iconItem
         );
     }
 
@@ -203,6 +204,16 @@ GridLayout {
         if (popouts.hasCurrent && !popouts.currentName.startsWith("traymenu")) {
             popouts.hasCurrent = false;
         }
+    }
+
+    function toggleTrayMorph(pill) {
+        if (!pill || !root.trayMorph || typeof root.trayMorph.toggle !== "function")
+            return;
+        if (popouts.hasCurrent)
+            popouts.hasCurrent = false;
+        if (audioBrightnessMorph && audioBrightnessMorph.active && !audioBrightnessMorph.closingDown)
+            audioBrightnessMorph.collapse();
+        root.trayMorph.toggle(pill);
     }
 
     function checkPopout(pos) {

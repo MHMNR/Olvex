@@ -25,6 +25,9 @@ Item {
     property bool closingDown: false
     property var notifData: null
 
+    property Item sourcePillItem: null
+    property Item sourceIconItem: null
+
     property real startX: 0
     property real startY: 0
     property real startW: 48
@@ -110,17 +113,43 @@ Item {
         Notifs.unregisterNotifMorph(root.screen.name, root);
     }
 
-    function start(x, y, w, h,
-                   iconX, iconY, iconW, iconH,
-                   itemData) {
-        startX = x;
-        startY = y;
+    function syncSourceGeometry() {
+        if (!sourcePillItem || sourcePillItem.width <= 0 || sourcePillItem.height <= 0)
+            return false;
+        const anchor = root.parent ?? root;
+        const p1 = sourcePillItem.mapToItem(anchor, 0, 0);
+        const p2 = sourcePillItem.mapToItem(anchor, sourcePillItem.width, sourcePillItem.height);
+        const w = sourcePillItem.width;
+        const h = sourcePillItem.height;
         startW = w;
         startH = h;
-        realIconX = iconX;
-        realIconY = iconY;
-        realIconW = iconW;
-        realIconH = iconH;
+        startX = (p1.x + p2.x) * 0.5 - w * 0.5;
+        startY = (p1.y + p2.y) * 0.5 - h * 0.5;
+        if (sourceIconItem && sourceIconItem.width > 0 && sourceIconItem.height > 0) {
+            const ip = sourceIconItem.mapToItem(sourcePillItem, 0, 0);
+            realIconX = ip.x;
+            realIconY = ip.y;
+            realIconW = sourceIconItem.width;
+            realIconH = sourceIconItem.height;
+        }
+        return true;
+    }
+
+    function start(x, y, w, h,
+                   iconX, iconY, iconW, iconH,
+                   itemData, pillItem, iconItem) {
+        sourcePillItem = pillItem ?? null;
+        sourceIconItem = iconItem ?? null;
+        if (!syncSourceGeometry()) {
+            startX = x;
+            startY = y;
+            startW = w;
+            startH = h;
+            realIconX = iconX;
+            realIconY = iconY;
+            realIconW = iconW;
+            realIconH = iconH;
+        }
         notifData = itemData;
 
         dismissAnimation.stop();
@@ -149,6 +178,7 @@ Item {
     function collapse() {
         if (dismissAnimation.running || hideTimer.running || root.isDismissing)
             return;
+        syncSourceGeometry();
         closingDown = true;
         Notifs.notifMorphAnimating = true;
         notifCard.state = "docked";
@@ -184,7 +214,7 @@ Item {
 
     Timer {
         id: hideTimer
-        interval: root.collapseDur
+        interval: root.collapseDur + 120
         repeat: false
         onTriggered: {
             root.active = false;
@@ -265,31 +295,10 @@ Item {
             anchors.fill: parent
             radius: notifCard.radius
             color: Colours.tileSurface
+            border.width: 0
+            border.color: "transparent"
             antialiasing: true
             smooth: true
-
-            // Outer subtle glass border
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                border.color: Colours.tileShine
-                border.width: 1
-                antialiasing: true
-                smooth: true
-            }
-
-            // Inner soft glass shine
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: Math.max(0, parent.radius - 1)
-                color: "transparent"
-                border.color: Colours.tileShineSoft
-                border.width: 1
-                antialiasing: true
-                smooth: true
-            }
         }
 
         states: [
@@ -517,23 +526,24 @@ Item {
             Item {
                 id: overlayTextFrame
                 anchors.top: parent.top
-                anchors.topMargin: 48
+                anchors.topMargin: root.isHorizontalBar ? 4 : 48
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 4
                 anchors.left: parent.left
+                anchors.leftMargin: root.isHorizontalBar ? Math.max(4, root.realIconX + root.realIconW + 6) : 4
                 anchors.right: parent.right
-                anchors.margins: 4
+                anchors.rightMargin: 4
                 clip: true
 
                 Item {
                     id: rotatedOverlayWrapper
                     anchors.centerIn: parent
-                    width: Math.max(1, overlayTextFrame.height)
-                    height: parent.width
+                    width: Math.max(1, root.isHorizontalBar ? overlayTextFrame.width : overlayTextFrame.height)
+                    height: root.isHorizontalBar ? overlayTextFrame.height : overlayTextFrame.width
 
                     transform: [
                         Rotation {
-                            angle: 90
+                            angle: root.isHorizontalBar ? 0 : 90
                             origin.x: rotatedOverlayWrapper.width / 2
                             origin.y: rotatedOverlayWrapper.height / 2
                         }
