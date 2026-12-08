@@ -87,6 +87,13 @@ Item {
     property real targetH: 200
     property real targetR: endRadius
 
+    property real closeFromX: 0
+    property real closeFromY: 0
+    property real closeFromW: 312
+    property real closeFromH: 200
+    property real closeFromR: endRadius
+    property real closeT: 0.0
+
     readonly property real speedScale: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations)
         ? Math.max(0.05, GlobalConfig.appearance.anim.durations.scale)
         : 1.0
@@ -149,8 +156,9 @@ Item {
         const anchor = root.parent ?? root;
         const p1 = sourcePillItem.mapToItem(anchor, 0, 0);
         const p2 = sourcePillItem.mapToItem(anchor, sourcePillItem.width, sourcePillItem.height);
-        const w = sourcePillItem.width;
-        const h = sourcePillItem.height;
+        const s = (typeof sourcePillItem.scale === "number" && sourcePillItem.scale > 0.01) ? sourcePillItem.scale : 1.0;
+        const w = Math.max(1, (p2.x - p1.x) / s);
+        const h = Math.max(1, (p2.y - p1.y) / s);
         startW = w;
         startH = h;
         startX = (p1.x + p2.x) * 0.5 - w * 0.5;
@@ -174,7 +182,13 @@ Item {
         closeAnim.stop();
         _runningGen = animGeneration;
 
-        if (!fromMidClose) {
+        if (fromMidClose) {
+            morphX = morphCard.x;
+            morphY = morphCard.y;
+            morphW = morphCard.width;
+            morphH = morphCard.height;
+            morphRadius = morphCard.radius;
+        } else {
             viewMorphAnim.stop();
             viewMorphProgress = 0.0;
             viewMode = "grid";
@@ -220,6 +234,13 @@ Item {
         openAnim.stop();
         closeAnim.stop();
         _runningGen = animGeneration;
+
+        closeFromX = fromMidOpen ? morphX : morphCard.x;
+        closeFromY = fromMidOpen ? morphY : morphCard.y;
+        closeFromW = fromMidOpen ? morphW : morphCard.width;
+        closeFromH = fromMidOpen ? morphH : morphCard.height;
+        closeFromR = fromMidOpen ? morphRadius : morphCard.radius;
+        closeT = 0.0;
 
         if (!fromMidOpen) {
             morphX = morphCard.x;
@@ -399,45 +420,19 @@ Item {
         }
     }
 
+    FrameAnimation {
+        running: root.closingDown
+        onTriggered: root.syncSourceGeometry()
+    }
+
     ParallelAnimation {
         id: closeAnim
 
         NumberAnimation {
             target: root
-            property: "morphX"
-            to: root.targetX
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root
-            property: "morphY"
-            to: root.targetY
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root
-            property: "morphW"
-            to: root.targetW
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root
-            property: "morphH"
-            to: root.targetH
-            duration: root.closeDur
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.closeCurve
-        }
-        NumberAnimation {
-            target: root
-            property: "morphRadius"
-            to: root.targetR
+            property: "closeT"
+            from: 0.0
+            to: 1.0
             duration: root.closeDur
             easing.type: Easing.BezierSpline
             easing.bezierCurve: root.closeCurve
@@ -500,11 +495,11 @@ Item {
     StyledRect {
         id: morphCard
 
-        x: root.morphAnimating ? root.morphX : root.endX
-        y: root.morphAnimating ? root.morphY : root.endY
-        width: root.morphAnimating ? root.morphW : root.animatedCardW
-        height: root.morphAnimating ? root.morphH : root.animatedCardH
-        radius: root.morphAnimating ? root.morphRadius : root.endRadius
+        x: root.closingDown ? root.lerp(root.closeFromX, root.startX, root.closeT) : (root.morphAnimating ? root.morphX : root.endX)
+        y: root.closingDown ? root.lerp(root.closeFromY, root.startY, root.closeT) : (root.morphAnimating ? root.morphY : root.endY)
+        width: root.closingDown ? root.lerp(root.closeFromW, root.startW, root.closeT) : (root.morphAnimating ? root.morphW : root.animatedCardW)
+        height: root.closingDown ? root.lerp(root.closeFromH, root.startH, root.closeT) : (root.morphAnimating ? root.morphH : root.animatedCardH)
+        radius: root.closingDown ? root.lerp(root.closeFromR, root.startRadius, root.closeT) : (root.morphAnimating ? root.morphRadius : root.endRadius)
         color: Qt.alpha(Colours.tileSurface, Colours.tileSurface.a * (root.trayBackground ? 1.0 : Math.max(0.0, 1.0 - root.morphPillOpacity)))
         border.width: 0
         border.color: "transparent"

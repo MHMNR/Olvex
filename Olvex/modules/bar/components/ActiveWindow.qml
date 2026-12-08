@@ -522,7 +522,7 @@ Item {
     Binding {
         target: root.bar
         property: "audioPushForce"
-        value: audioCircle.animatedRevealProgress * 8
+        value: 0
         when: root.bar !== undefined && root.bar !== null
     }
 
@@ -593,9 +593,13 @@ Item {
         readonly property real p: root.animatedMorphProgress
         readonly property real n: root.animatedNotifProgress
         readonly property real mainSpan: root.isHorizontal ? root.width : root.height
+        readonly property real availSpan: Math.max(root.musicPillWidth, mainSpan - trailingReserved)
+        readonly property real clampedMusicH: Math.min(root.musicPillHeight, availSpan)
 
-        readonly property real baseH: Math.max(root.musicPillWidth, (mainSpan - trailingReserved) * (1.0 - p) + root.musicPillHeight * p) + (animatedKineticShift * (1.0 - n) * (1.0 - p))
-        readonly property real baseY: (p * Math.max(0, (mainSpan - trailingReserved - root.musicPillHeight) / 2)) + (animatedKineticShift * (p * 0.65))
+        readonly property real rawBaseH: Math.max(root.musicPillWidth, availSpan * (1.0 - p) + clampedMusicH * p) + (animatedKineticShift * (1.0 - n) * (1.0 - p))
+        readonly property real baseH: Math.max(root.musicPillWidth, Math.min(availSpan, rawBaseH))
+        readonly property real maxBaseY: Math.max(0, availSpan - baseH)
+        readonly property real baseY: Math.max(0, Math.min(maxBaseY, (p * Math.max(0, (availSpan - clampedMusicH) / 2)) + (animatedKineticShift * (p * 0.65))))
         readonly property real finalMainSize: baseH * (1.0 - n) + root.musicPillWidth * n
         readonly property real finalMainPos: baseY * (1.0 - n)
         readonly property real crossSize: parent
@@ -738,6 +742,10 @@ Item {
                     anchors.centerIn: parent
                     width: root.isHorizontal ? (root.isNotificationPushed ? root.musicPillWidth : root.musicPillHeight) : parent.width
                     height: root.isHorizontal ? parent.height : (root.isNotificationPushed ? root.musicPillWidth : root.musicPillHeight)
+                    transformOrigin: Item.Center
+                    scale: root.isNotificationPushed
+                        ? 1.0
+                        : Math.max(0.72, Math.min(1.0, (root.isHorizontal ? musicPill.width : musicPill.height) / Math.max(1, root.musicPillHeight)))
 
                     Item {
                         id: artFrame

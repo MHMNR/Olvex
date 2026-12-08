@@ -154,7 +154,7 @@ RowLayout {
     readonly property bool isLowPower: PowerProfiles.profile === PowerProfile.PowerSaver
 
     // ----- Reusable GlassCard component definition (cards used above) -----
-    component GlassCard: Item { // Base card with glassmorphic styling and entrance animation
+    component GlassCard: Item { // Base card with glassmorphic styling
         id: cardRoot
         default property alias content: innerContent.data
         property real radius: 24
@@ -165,86 +165,7 @@ RowLayout {
         property bool borderless: false
 
         implicitHeight: Layout.preferredHeight
-
-        // Android 16 Fluid Spring Animation (Opening Only - Bouncy)
-        // Delay the animation slightly to allow Qt Quick to compile shaders and layout the scene graph on the first open
-        property bool _ready: false
-        Timer {
-            interval: 50
-            running: root.dashboardActive && !cardRoot._ready
-            onTriggered: cardRoot._ready = true
-        }
-        Connections {
-            target: root
-            function onDashboardActiveChanged() {
-                if (!root.dashboardActive) cardRoot._ready = false;
-            }
-        }
-        Component.onCompleted: {
-            if (root.dashboardActive) cardRoot._ready = true;
-        }
-
-        state: (root.dashboardActive && _ready) ? "visible" : "hidden"
-
-        transform: [
-            Scale {
-                id: scale
-                origin.x: cardRoot.width / 2
-                origin.y: cardRoot.height / 2
-                xScale: root.isLowPower ? 1.0 : 1.2
-                yScale: root.isLowPower ? 1.0 : 1.2
-            }
-        ]
-
-        states: [
-            State {
-                name: "hidden"
-                PropertyChanges {
-                    target: cardRoot
-                    opacity: 0
-                }
-                PropertyChanges {
-                    target: scale
-                    xScale: root.isLowPower ? 1.0 : 1.2
-                    yScale: root.isLowPower ? 1.0 : 1.2
-                }
-            },
-            State {
-                name: "visible"
-                PropertyChanges {
-                    target: cardRoot
-                    opacity: 1
-                }
-                PropertyChanges {
-                    target: scale
-                    xScale: 1.0
-                    yScale: 1.0
-                }
-            }
-        ]
-
-        transitions: Transition {
-            from: "hidden"
-            to: "visible"
-            SequentialAnimation {
-                PauseAnimation {
-                    duration: root.isLowPower ? 0 : cardRoot.staggerIndex * 40
-                }
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: cardRoot
-                        property: "opacity"
-                        duration: root.isLowPower ? 150 : 300
-                    }
-                    NumberAnimation {
-                        target: scale
-                        properties: "xScale,yScale"
-                        duration: root.isLowPower ? 200 : 400
-                        easing.type: Easing.OutExpo
-                    }
-                }
-            }
-        }
+        opacity: 1
 
         StyledRect {
             id: bg

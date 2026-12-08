@@ -705,10 +705,13 @@ Item {
         if (pillItem && pillItem.width > 0 && pillItem.height > 0) {
             const pt = pillItem.mapToItem(root, 0, 0);
             const pt2 = pillItem.mapToItem(root, pillItem.width, pillItem.height);
-            sx = pt.x;
-            sy = pt.y;
-            sw = Math.max(1, pt2.x - pt.x);
-            sh = Math.max(1, pt2.y - pt.y);
+            const s = (typeof pillItem.scale === "number" && pillItem.scale > 0.01) ? pillItem.scale : 1.0;
+            const cx = (pt.x + pt2.x) * 0.5;
+            const cy = (pt.y + pt2.y) * 0.5;
+            sw = Math.max(1, (pt2.x - pt.x) / s);
+            sh = Math.max(1, (pt2.y - pt.y) / s);
+            sx = cx - sw * 0.5;
+            sy = cy - sh * 0.5;
             sr = Math.min(pillRadius ?? Tokens.rounding.full, Math.min(sw, sh) / 2);
             d.morphPillColor = pillColor ?? Colours.tileSurface;
             d.morphSourceItem = pillItem;

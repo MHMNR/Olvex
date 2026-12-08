@@ -63,11 +63,16 @@ GridLayout {
         if (pill && pill.width > 0 && pill.height > 0) {
             const p = pill.mapToItem(anchor, 0, 0);
             const p2 = pill.mapToItem(anchor, pill.width, pill.height);
+            const s = (typeof pill.scale === "number" && pill.scale > 0.01) ? pill.scale : 1.0;
+            const cx = (p.x + p2.x) * 0.5;
+            const cy = (p.y + p2.y) * 0.5;
+            const w = Math.max(1, (p2.x - p.x) / s);
+            const h = Math.max(1, (p2.y - p.y) / s);
             return {
-                x: p.x,
-                y: p.y,
-                w: Math.max(1, p2.x - p.x),
-                h: Math.max(1, p2.y - p.y),
+                x: cx - w * 0.5,
+                y: cy - h * 0.5,
+                w: w,
+                h: h,
                 radius: Tokens.rounding.full,
                 color: (pill.color !== undefined) ? pill.color : Colours.tileSurface,
                 item: pill
@@ -387,6 +392,9 @@ GridLayout {
                                 }
                             }
                             onClicked: {
+                                clockPressDownAnim.stop();
+                                clockPressReleaseAnim.stop();
+                                clockPillContainer.pressScale = 1.0;
                                 if (root.drawerPillMorph) {
                                     root.drawerPillMorph.toggle("dashboard", clockPillContainer, clockPillContainer.radius, Colours.tileSurface);
                                     return;
@@ -490,7 +498,7 @@ GridLayout {
                             anchors.fill: parent
                             radius: parent.radius
                             color: Colours.palette.m3onSurface
-                            opacity: qsPillMouse.pressed ? 0.14 : (qsPillHover.hovered ? 0.08 : 0)
+                            opacity: statusIcons.hiddenByNotifMorph ? 0 : (qsPillMouse.pressed ? 0.14 : (qsPillHover.hovered ? 0.08 : 0))
                             visible: opacity > 0.001
                             border.width: 0
                             border.color: "transparent"
@@ -517,6 +525,9 @@ GridLayout {
                                 }
                             }
                             onClicked: {
+                                qsPressDownAnim.stop();
+                                qsPressReleaseAnim.stop();
+                                statusIcons.pressScale = 1.0;
                                 if (root.drawerPillMorph) {
                                     root.drawerPillMorph.toggle("qspanel", statusIcons, statusIcons.radius, Colours.tileSurface);
                                     return;

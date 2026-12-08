@@ -15,59 +15,84 @@ layout(std140, binding = 0) uniform buf {
     float iHeight;
 };
 
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float sdCircle(vec2 p, vec2 c, float r) {
+    return length(p - c) - r;
+}
+
 void main() {
     vec2 uv = qt_TexCoord0;
+    float fill = clamp(iFillProgress, 0.0, 1.0);
+    float baseY = 1.0 - fill;
 
-    // Base fluid height
-    float baseWaterY = 1.0 - clamp(iFillProgress, 0.0, 1.0);
+    // Early-out well above the metaball domes, rising orb, and aurora halo
+    if (uv.y < baseY - 0.22) {
+        fragColor = vec4(0.0);
+        return;
+    }
 
-    // Time scaling for viscosity
-    float t = iTime * 1.5;
+    float heightPx = max(iHeight, 1.0);
+    float widthPx = max(iWidth, 1.0);
+    float aspect = widthPx / heightPx;
+    float px = 1.0 / heightPx;
 
-    // Complex domain warping to create viscous fluid displacement
-    // We add sine waves to x and y to distort the space before calculating the wave height
-    float warpX1 = sin(uv.y * 3.14 + t * 0.8) * 0.05;
-    float warpX2 = cos(uv.y * 6.28 - t * 0.5) * 0.03;
-    vec2 warpedUv = uv + vec2(warpX1 + warpX2, 0.0);
+    float t = iTime * 0.65;
+    float env = sin(fill * 3.14159265);
+    float rScale = 0.25 + 0.75 * env;
 
-    // 3-harmonic wave equation for a richer, less repetitive fluid surface
-    float wave1 = sin(warpedUv.x * 5.0 + t * 1.2) * 0.04
-                + sin(warpedUv.x * 11.0 - t * 0.9 + 1.2) * 0.02
-                + cos(warpedUv.x * 19.0 + t * 1.5) * 0.01;
+    vec2 p = vec2(uv.x * aspect, uv.y);
 
-    float wave2 = sin(warpedUv.x * 4.0 + t * 0.9 + 2.0) * 0.03
-                + cos(warpedUv.x * 9.0 - t * 1.1 + 0.5) * 0.02
-                + sin(warpedUv.x * 15.0 + t * 1.3) * 0.01;
+    // Base fluid plane: negative inside bottom fill (uv.y >= baseY)
+    float d = baseY - uv.y;
 
-    // Fluid layers with different displacements
-    float surfaceY1 = baseWaterY + wave1;
-    float surfaceY2 = baseWaterY + wave2 + 0.015;
-    float surfaceY3 = baseWaterY + wave1 * 0.5 - wave2 * 0.5 + 0.03;
+    // 4 slow-morphing organic metaball domes along the surface
+    vec2 c1 = vec2((0.16 + 0.07 * sin(t * 1.10 + 0.4)) * aspect, baseY + 0.012 + 0.014 * cos(t * 0.90));
+    vec2 c2 = vec2((0.40 + 0.08 * cos(t * 0.85 + 1.7)) * aspect, baseY + 0.008 - 0.016 * sin(t * 1.15));
+    vec2 c3 = vec2((0.66 + 0.07 * sin(t * 0.95 + 3.1)) * aspect, baseY + 0.014 + 0.015 * cos(t * 0.80 + 1.0));
+    vec2 c4 = vec2((0.87 + 0.06 * cos(t * 1.05 + 4.5)) * aspect, baseY + 0.010 - 0.013 * sin(t * 1.00));
 
-    // Smoothstep masks for crisp, anti-aliased liquid boundaries
-    float maskLayer3 = smoothstep(surfaceY3 + 0.005, surfaceY3 - 0.005, uv.y);
-    float maskLayer2 = smoothstep(surfaceY2 + 0.005, surfaceY2 - 0.005, uv.y);
-    float maskLayer1 = smoothstep(surfaceY1 + 0.005, surfaceY1 - 0.005, uv.y);
+    float kDome = 0.085 * rScale + 0.001;
+    d = smin(d, sdCircle(p, c1, 0.068 * rScale), kDome);
+    d = smin(d, sdCircle(p, c2, 0.082 * rScale), kDome);
+    d = smin(d, sdCircle(p, c3, 0.074 * rScale), kDome);
+    d = smin(d, sdCircle(p, c4, 0.064 * rScale), kDome);
 
-    // Composition
-    vec4 col = vec4(0.0); // Transparent background
+    // 1 rising / detaching surface-tension droplet orb
+    float dropCycle = fract(t * 0.28);
+    float dropArc = sin(dropCycle * 3.14159265);
+    vec2 cDrop = vec2((0.50 + 0.26 * sin(t * 0.43 + 0.9)) * aspect, baseY + 0.018 - 0.095 * dropArc * env);
+    float rDrop = 0.036 * env * smoothstep(0.0, 0.15, dropCycle) * (1.0 - smoothstep(0.85, 1.0, dropCycle));
+    d = smin(d, sdCircle(p, cDrop, rDrop), 0.055 * rScale + 0.001);
 
-    // Deepest layer (lowest opacity)
-    col = mix(col, vec4(iPrimaryContainer.rgb, 0.35), maskLayer3);
+    // Strict monotonic SDF edge anti-aliasing (edge0 < edge1)
+    float aa = max(fwidth(d), px);
+    float inside = 1.0 - smoothstep(-aa, aa, d);
 
-    // Middle layer
-    col = mix(col, vec4(iPrimaryContainer.rgb, 0.65), maskLayer2);
+    // Subtle frosted-aurora plasma shimmer inside the M3 tonal body
+    float plasma = 0.5 + 0.5 * sin(uv.x * 5.2 + uv.y * 8.5 - t * 1.4) * cos(uv.x * 3.8 - uv.y * 6.4 + t * 1.1);
+    float edgeEnergy = exp(min(d, 0.0) * 7.5);
+    float depthT = clamp((uv.y - baseY) / max(fill, 0.12), 0.0, 1.0);
 
-    // Front layer (highest opacity)
-    col = mix(col, vec4(iPrimaryContainer.rgb, 0.95), maskLayer1);
+    vec3 deepTint = mix(iPrimaryContainer.rgb * 0.72, iPrimary.rgb * 0.45, 0.28 + 0.16 * plasma);
+    vec3 rimTint  = mix(iPrimaryContainer.rgb, iPrimary.rgb, 0.78);
+    vec3 bodyColor = mix(deepTint, rimTint, edgeEnergy * 0.75 + (1.0 - depthT) * 0.18);
 
-    // Add a specular highlight on the front crest to give it a wet, glossy look
-    float strokeMask = smoothstep(0.01, 0.0, abs(uv.y - surfaceY1));
-    col = mix(col, vec4(iOnPrimaryContainer.rgb, 0.8), strokeMask * maskLayer1);
-    
-    // Add some subtle rim lighting on the second layer
-    float strokeMask2 = smoothstep(0.01, 0.0, abs(uv.y - surfaceY2));
-    col = mix(col, vec4(iOnPrimaryContainer.rgb, 0.4), strokeMask2 * maskLayer2 * (1.0 - maskLayer1));
+    // Crisp luminous contour rim along the metaball silhouette
+    float rimLine = exp(-abs(d) / (2.2 * px)) * env;
+    bodyColor = mix(bodyColor, iOnPrimaryContainer.rgb, rimLine * 0.65);
 
-    fragColor = col * qt_Opacity;
+    // Keep body translucent frosted-aurora so white quote text stays high-contrast
+    float bodyAlpha = mix(0.62, 0.82, edgeEnergy * 0.5 + depthT * 0.35) * inside;
+
+    // Soft outer aurora mist halo outside the metaball boundary
+    float halo = exp(-max(d, 0.0) * 18.0) * (1.0 - inside) * 0.32 * env;
+
+    vec3 outRgb = bodyColor * bodyAlpha + iPrimary.rgb * halo;
+    float outAlpha = clamp(bodyAlpha + halo, 0.0, 1.0);
+
+    fragColor = vec4(outRgb, outAlpha) * qt_Opacity;
 }

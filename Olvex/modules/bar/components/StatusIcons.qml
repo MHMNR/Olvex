@@ -67,6 +67,13 @@ StyledRect {
     readonly property bool notifDrawerOpen: Boolean(root.bar && root.bar.visibilities && root.bar.visibilities.qspanel)
     readonly property bool notifExpanded: root.showNotifIcon && Notifs.hasBarNotif && Boolean(Notifs.currentBarNotif) && !notifDrawerOpen
     property var displayNotif: null
+    readonly property bool hiddenByNotifMorph: Boolean(
+        root.notifExpanded
+        && Notifs.notifMorphRendering
+        && Notifs.activeMorphNotif
+        && root.displayNotif
+        && Notifs.activeMorphNotif.id === root.displayNotif.id
+    )
     readonly property int wingQueueCount: Notifs.barQueue ? Notifs.barQueue.filter(n => n && !n.closed && n !== Notifs.currentBarNotif).length : 0
 
     onNotifExpandedChanged: {
@@ -101,17 +108,48 @@ StyledRect {
         return msg || notif.summary || notif.appName || qsTr("Notification");
     }
 
-    property real notifWingSpan: notifExpanded ? (root.isHorizontal ? 196 : 148) : 0
+    readonly property real activeNotifPillSpan: 160 + 2 * (Tokens.sizes.bar.innerWidth + Tokens.spacing.small)
+    property real notifWingSpan: notifExpanded ? activeNotifPillSpan : 0
     Behavior on notifWingSpan {
-        Anim { type: Anim.DefaultSpatial }
+        NumberAnimation {
+            duration: (Tokens && Tokens.anim && Tokens.anim.durations)
+                ? Math.max(1, Math.round(420 * (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0)))
+                : 420
+            easing: Tokens.anim.expressiveSubtleSpatial
+        }
     }
 
-    color: Colours.tileSurface
+    color: "transparent"
     radius: Tokens.rounding.full
 
     clip: true
-    implicitWidth: isHorizontal ? (pillLayout.implicitWidth + Tokens.padding.normal * 2) : Tokens.sizes.bar.innerWidth
-    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (pillLayout.implicitHeight + Tokens.spacing.small * 2)
+    implicitWidth: isHorizontal ? (pillLayout.implicitWidth + Tokens.padding.normal + (notifWing.visible ? 0 : Tokens.padding.normal)) : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (pillLayout.implicitHeight + Tokens.spacing.small + (notifWing.visible ? 0 : Tokens.spacing.small))
+
+    // Pill background: covers full pill normally, smoothly retracts to system icons while notif wing is detached into card
+    StyledRect {
+        id: pillBg
+        z: 0
+        readonly property real wingInset: (root.hiddenByNotifMorph && notifWing.visible) ? (root.isHorizontal ? notifWing.width : notifWing.height) : 0
+        property real animatedWingInset: wingInset
+        Behavior on animatedWingInset {
+            enabled: pillBg.wingInset > 0
+            NumberAnimation {
+                duration: (Tokens && Tokens.anim && Tokens.anim.durations)
+                    ? Math.max(1, Math.round(240 * (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0)))
+                    : 240
+                easing: Tokens.anim.expressiveSubtleSpatial
+            }
+        }
+        x: root.isHorizontal ? animatedWingInset : 0
+        y: root.isHorizontal ? 0 : animatedWingInset
+        width: Math.max(Tokens.sizes.bar.innerWidth, parent.width - (root.isHorizontal ? animatedWingInset : 0))
+        height: Math.max(Tokens.sizes.bar.innerWidth, parent.height - (root.isHorizontal ? 0 : animatedWingInset))
+        radius: Tokens.rounding.full
+        color: Colours.tileSurface
+        border.width: 0
+        border.color: "transparent"
+    }
 
     Ref {
         service: NetworkUsage
@@ -122,7 +160,12 @@ StyledRect {
         id: pillLayout
         z: 2
 
-        anchors.centerIn: parent
+        anchors.horizontalCenter: root.isHorizontal ? undefined : parent.horizontalCenter
+        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
+        anchors.bottom: root.isHorizontal ? undefined : parent.bottom
+        anchors.bottomMargin: root.isHorizontal ? 0 : Tokens.spacing.small
+        anchors.right: root.isHorizontal ? parent.right : undefined
+        anchors.rightMargin: root.isHorizontal ? Tokens.padding.normal : 0
         width: root.isHorizontal ? implicitWidth : parent.width
         height: root.isHorizontal ? parent.height : implicitHeight
         columns: root.isHorizontal ? -1 : 1
@@ -134,15 +177,30 @@ StyledRect {
         // Dynamic Island Notification Wing (Combined Mode; expands ahead of stationary system icons)
         Item {
             id: notifWing
+            readonly property Item systemPillBg: pillBg
             visible: root.showNotifIcon && root.notifWingSpan > 1
             clip: true
             Layout.alignment: Qt.AlignCenter
             Layout.preferredWidth: root.isHorizontal ? root.notifWingSpan : Tokens.sizes.bar.innerWidth
             Layout.preferredHeight: root.isHorizontal ? Tokens.sizes.bar.innerWidth : root.notifWingSpan
-            opacity: root.notifExpanded ? 1.0 : 0.0
+            opacity: (root.notifExpanded && !root.hiddenByNotifMorph) ? 1.0 : 0.0
+            transformOrigin: Item.Center
+            scale: wingMouse.pressed ? 0.97 : 1.0
+
+            Behavior on scale {
+                Anim { type: Anim.FastSpatial }
+            }
 
             Behavior on opacity {
+                enabled: root.hiddenByNotifMorph || !root.notifExpanded
                 Anim { type: Anim.FastEffects }
+            }
+
+            StateLayer {
+                anchors.fill: parent
+                radius: Tokens.rounding.full
+                color: Colours.palette.m3onSurface
+                enabled: wingMouse.enabled
             }
 
             Item {
@@ -150,8 +208,8 @@ StyledRect {
                 readonly property int iconSize: 26
                 width: iconSize
                 height: iconSize
-                x: root.isHorizontal ? 0 : Math.round((parent.width - width) / 2)
-                y: root.isHorizontal ? Math.round((parent.height - height) / 2) : 0
+                x: root.isHorizontal ? Tokens.padding.normal : Math.round((parent.width - width) / 2)
+                y: root.isHorizontal ? Math.round((parent.height - height) / 2) : Tokens.spacing.small
                 layer.enabled: true
                 layer.smooth: true
                 layer.effect: CircleMask {}
@@ -261,6 +319,7 @@ StyledRect {
             MouseArea {
                 id: wingMouse
                 anchors.fill: parent
+                enabled: root.notifExpanded && !root.hiddenByNotifMorph
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -279,7 +338,7 @@ StyledRect {
                     }
                     const targetNotif = root.displayNotif || Notifs.currentBarNotif;
                     if (root.bar && typeof root.bar.expandNotificationMorphFromPill === "function" && targetNotif)
-                        root.bar.expandNotificationMorphFromPill(root, wingIcon, null, targetNotif);
+                        root.bar.expandNotificationMorphFromPill(notifWing, wingIcon, null, targetNotif);
                 }
             }
         }

@@ -78,6 +78,37 @@ StyledRect {
     clip: true
     visible: TrayService.hasItems || animatedContentSize > 0.5
     opacity: (root.bar && root.bar.trayMorph && (root.bar.trayMorph.active || root.bar.trayMorph.morphAnimating)) ? 0 : 1
+    transformOrigin: Item.Center
+    property real pressScale: 1.0
+    scale: pressScale
+
+    SequentialAnimation {
+        id: trayPressDownAnim
+        NumberAnimation {
+            target: root
+            property: "pressScale"
+            to: 0.945
+            duration: 85
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "pressScale"
+            to: 0.895
+            duration: 580
+            easing.type: Easing.OutExpo
+        }
+    }
+
+    NumberAnimation {
+        id: trayPressReleaseAnim
+        target: root
+        property: "pressScale"
+        to: 1.0
+        duration: 280
+        easing.type: Easing.OutBack
+        easing.overshoot: 1.45
+    }
 
     implicitWidth: isHorizontal ? animatedContentSize : collapsedSize
     implicitHeight: isHorizontal ? collapsedSize : animatedContentSize
@@ -210,31 +241,36 @@ StyledRect {
             id: expandBtn
             Layout.alignment: Qt.AlignCenter
             visible: root.compactMode && TrayService.hasItems
-            implicitWidth: visible ? 28 : 0
-            implicitHeight: visible ? 28 : 0
+            readonly property real targetBtnSize: root.isPillMorphMode ? root.collapsedSize : 28
+            implicitWidth: visible ? targetBtnSize : 0
+            implicitHeight: visible ? targetBtnSize : 0
             width: implicitWidth
             height: implicitHeight
 
-            property real btnScale: 1.0
-            scale: btnScale
-
-            SequentialAnimation {
-                id: expandSpring
-                NumberAnimation { target: expandBtn; property: "btnScale"; to: 0.90; duration: 60; easing.type: Easing.OutQuad }
-                SpringAnimation { target: expandBtn; property: "btnScale"; to: 1.0; spring: 5.0; damping: 0.65 }
-            }
-
             StateLayer {
+                id: expandStateLayer
                 anchors.fill: parent
                 radius: Tokens.rounding.full
                 color: Colours.palette.m3onSurfaceVariant
                 cursorShape: Qt.PointingHandCursor
 
+                onPressedChanged: {
+                    if (pressed) {
+                        trayPressReleaseAnim.stop();
+                        trayPressDownAnim.restart();
+                    } else {
+                        trayPressDownAnim.stop();
+                        trayPressReleaseAnim.restart();
+                    }
+                }
+
                 onClicked: {
                     expandTimer.stop();
                     collapseTimer.stop();
-                    expandSpring.start();
                     if (root.isPillMorphMode && root.bar && typeof root.bar.toggleTrayMorph === "function") {
+                        trayPressDownAnim.stop();
+                        trayPressReleaseAnim.stop();
+                        root.pressScale = 1.0;
                         root.bar.toggleTrayMorph(root);
                         return;
                     }

@@ -167,8 +167,8 @@ Item {
         id: circleBox
         width: root.circleSize
         height: root.circleSize
-        x: root.isHorizontal ? (parent.width - width - 4) : (parent.width - width) / 2
-        y: root.isHorizontal ? (parent.height - height) / 2 : (parent.height - height - 4)
+        x: root.isHorizontal ? (parent.width - width) : (parent.width - width) / 2
+        y: root.isHorizontal ? (parent.height - height) / 2 : (parent.height - height)
         transformOrigin: Item.Center
         opacity: root.isOverlayRendering ? 0 : Math.min(1.0, root.animatedRevealProgress * 2.0)
         visible: !root.isOverlayRendering && root.animatedRevealProgress > 0.005

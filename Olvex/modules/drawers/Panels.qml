@@ -546,13 +546,17 @@ Item {
     function checkOverlap() {
         const mon = Hypr.monitorFor(root.screen);
         const ws = mon?.activeWorkspace;
+        const specialName = mon?.lastIpcObject?.specialWorkspace?.name ?? "";
+        const specialWs = specialName.length > 0
+            ? (Hyprland.workspaces?.values ?? []).find(w => w && w.name === specialName)
+            : null;
         const monX = mon?.lastIpcObject?.x ?? 0;
         const monY = mon?.lastIpcObject?.y ?? 0;
         const screenW = root.screen.width;
         const screenH = root.screen.height;
         const thickness = Math.round(80 * UiScale.forScreen(root.screen));
         const edge = root.edgeLayout.secondaryEdge;
-        const windows = ws?.toplevels?.values ?? [];
+        const windows = (ws?.toplevels?.values ?? []).concat(specialWs?.toplevels?.values ?? []);
         for (let i = 0; i < windows.length; i++) {
             const ipc = windows[i].lastIpcObject;
             if (!ipc)
@@ -634,6 +638,14 @@ Item {
     Connections {
         target: Hyprland.toplevels
         function onValuesChanged(): void {
+            if (root.secondaryPanelMode === "smarthide")
+                geometrySyncLoop.kick(3);
+        }
+    }
+
+    Connections {
+        target: Hypr.monitorFor(root.screen)
+        function onLastIpcObjectChanged(): void {
             if (root.secondaryPanelMode === "smarthide")
                 geometrySyncLoop.kick(3);
         }

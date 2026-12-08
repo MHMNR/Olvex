@@ -86,7 +86,7 @@ Item {
         id: gpuWave
         anchors.fill: parent
         z: 0
-        visible: gpuWave.status === ShaderEffect.Ready
+        visible: gpuWave.status !== ShaderEffect.Error
 
         property real iTime: waveTimer.elapsed
         property real iFillProgress: waveTimer.fillProgress
@@ -98,7 +98,7 @@ Item {
         property real iWidth: Math.max(width, 1)
         property real iHeight: Math.max(height, 1)
 
-        fragmentShader: Qt.resolvedUrl("../../../assets/shaders/clock_wave.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("../../../assets/shaders/clock_wave_v3.frag.qsb")
     }
 
     // Canvas fallback if ShaderEffect isn't ready
@@ -107,7 +107,7 @@ Item {
         anchors.fill: parent
         opacity: 0.82
         z: 0
-        visible: gpuWave.status !== ShaderEffect.Ready && root.waveActive
+        visible: gpuWave.status === ShaderEffect.Error && root.waveActive
 
         onPaint: {
             var ctx = getContext("2d");

@@ -50,8 +50,9 @@ Item {
     }
 
     readonly property int expandDur: 420
-    readonly property int collapseDur: 260
-    readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
+    readonly property int collapseDur: 380
+    readonly property var spatialEasing: Tokens.anim.expressiveDefaultSpatial
+    readonly property var collapseEasing: Tokens.anim.emphasizedDecel
     readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
     readonly property int contentRevealDelay: 130
 
@@ -270,6 +271,65 @@ Item {
         onClicked: root.collapse()
     }
 
+    // ── Dynamic Island Liquid Surface-Tension Bridge (GPU SDF smooth-min) ──
+    ShaderEffect {
+        id: liquidBridge
+        z: 0
+
+        readonly property Item sysPillBg: (root.sourcePillItem && root.sourcePillItem.systemPillBg) ? root.sourcePillItem.systemPillBg : null
+        readonly property bool hasSysPill: Boolean(sysPillBg && sysPillBg.width > 0 && sysPillBg.height > 0)
+        readonly property point sysOrigin: {
+            // Re-evaluate as notifCard animates so mapped coordinates stay fresh
+            const _tick = notifCard.x + notifCard.y + notifCard.width + notifCard.height;
+            if (!hasSysPill)
+                return Qt.point(0, 0);
+            return sysPillBg.mapToItem(root, 0, 0);
+        }
+        readonly property real sysX: sysOrigin.x
+        readonly property real sysY: sysOrigin.y
+        readonly property real sysW: hasSysPill ? sysPillBg.width : 0
+        readonly property real sysH: hasSysPill ? sysPillBg.height : 0
+
+        readonly property real dx: Math.max(0, Math.max(sysX - (notifCard.x + notifCard.width), notifCard.x - (sysX + sysW)))
+        readonly property real dy: Math.max(0, Math.max(sysY - (notifCard.y + notifCard.height), notifCard.y - (sysY + sysH)))
+        readonly property real edgeDist: Math.hypot(dx, dy)
+        readonly property real pillProximity: root.isHorizontalBar
+            ? Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0, notifCard.height - sysH) / 180.0))
+            : Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0, notifCard.width - sysW) / 180.0))
+        readonly property real rawT: Math.max(0.0, Math.min(1.0, 1.0 - edgeDist / 72.0)) * pillProximity
+        readonly property real smoothT: rawT * rawT * (3.0 - 2.0 * rawT)
+        readonly property real flushK: 4.0 * (Math.min(notifCard.radius, Math.min(sysW, sysH) * 0.5) * 0.41421356)
+
+        x: Math.min(notifCard.x, sysX) - 32
+        y: Math.min(notifCard.y, sysY) - 32
+        width: Math.max(1, Math.max(notifCard.x + notifCard.width, sysX + sysW) - x + 32)
+        height: Math.max(1, Math.max(notifCard.y + notifCard.height, sysY + sysH) - y + 32)
+
+        property vector4d rectA: Qt.vector4d(
+            (notifCard.x - x) + notifCard.width * 0.5,
+            (notifCard.y - y) + notifCard.height * 0.5,
+            notifCard.width * 0.5,
+            notifCard.height * 0.5
+        )
+        property vector4d rectB: Qt.vector4d(
+            (sysX - x) + sysW * 0.5,
+            (sysY - y) + sysH * 0.5,
+            sysW * 0.5,
+            sysH * 0.5
+        )
+        property vector4d params: Qt.vector4d(
+            notifCard.radius,
+            Math.min(sysW, sysH) * 0.5,
+            flushK * smoothT,
+            smoothT
+        )
+        property color fillColor: Colours.tileSurface
+        property vector2d itemSize: Qt.vector2d(width, height)
+
+        fragmentShader: Quickshell.shellPath("assets/shaders/liquid_pill_merge.frag.qsb")
+        visible: root.active && !root.isDismissing && hasSysPill && smoothT > 0.01 && status !== ShaderEffect.Error
+    }
+
     // ── Morphing Card Container (Material 3 Container Transform) ──
     Rectangle {
         id: notifCard
@@ -458,19 +518,19 @@ Item {
                         target: notifCard
                         properties: "x,y,width,height,radius"
                         duration: root.collapseDur
-                        easing: root.spatialEasing
+                        easing: root.collapseEasing
                     }
                     ColorAnimation {
                         target: cardBg
                         property: "color"
-                        duration: root.collapseDur
-                        easing: root.spatialEasing
+                        duration: Math.round(root.collapseDur * 0.55)
+                        easing: root.collapseEasing
                     }
                     NumberAnimation {
                         target: heroIcon
                         properties: "x,y,width,height"
                         duration: root.collapseDur
-                        easing: root.spatialEasing
+                        easing: root.collapseEasing
                     }
                     // Card content glides down and fades out smoothly as container begins to collapse
                     ParallelAnimation {
@@ -526,9 +586,9 @@ Item {
             Item {
                 id: overlayTextFrame
                 anchors.top: parent.top
-                anchors.topMargin: root.isHorizontalBar ? 4 : 48
+                anchors.topMargin: root.isHorizontalBar ? 4 : Math.max(4, root.realIconY + root.realIconH + 6)
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 4
+                anchors.bottomMargin: root.isHorizontalBar ? 4 : 15
                 anchors.left: parent.left
                 anchors.leftMargin: root.isHorizontalBar ? Math.max(4, root.realIconX + root.realIconW + 6) : 4
                 anchors.right: parent.right
@@ -557,6 +617,16 @@ Item {
                         running: notifCard.state === "docked" && collapsedPillContent.opacity > 0.95
                     }
                 }
+            }
+
+            Rectangle {
+                visible: Boolean(root.sourcePillItem && root.sourcePillItem.systemPillBg)
+                width: root.isHorizontalBar ? 1 : 18
+                height: root.isHorizontalBar ? 18 : 1
+                radius: 1
+                color: Qt.alpha(Colours.palette.m3outlineVariant, 0.40)
+                x: root.isHorizontalBar ? (parent.width - width - Tokens.spacing.small) : Math.round((parent.width - width) / 2)
+                y: root.isHorizontalBar ? Math.round((parent.height - height) / 2) : (parent.height - height - Tokens.spacing.small)
             }
         }
 

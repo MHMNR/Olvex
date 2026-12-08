@@ -63,6 +63,7 @@ Item {
     property real morphRadius: 24
     property real morphPillOpacity: 0.0
     property real morphContentOpacity: 1.0
+    property real morphProgress: 0.0
 
     property real targetX: 0
     property real targetY: 0
@@ -75,9 +76,9 @@ Item {
         ? Math.max(0.05, GlobalConfig.appearance.anim.durations.scale)
         : 1.0
     readonly property int openDur: Math.max(1, Math.round(420 * speedScale))
-    readonly property int closeDur: Math.max(1, Math.round(320 * speedScale))
+    readonly property int closeDur: Math.max(1, Math.round(350 * speedScale))
     readonly property var openCurve: [0.32, 1.07, 0.36, 1.015, 1.0, 1.0]
-    readonly property var closeCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+    readonly property var closeCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
 
     readonly property real endW: 380
     readonly property real contentInnerW: endW - 36
@@ -158,6 +159,7 @@ Item {
             morphRadius = Math.min(lw, lh) / 2;
             morphPillOpacity = 1.0;
             morphContentOpacity = 0.0;
+            morphProgress = 0.0;
         }
 
         isInterrupt = fromMidClose;
@@ -191,6 +193,7 @@ Item {
             morphRadius = morphCard.radius;
             morphContentOpacity = 1.0;
             morphPillOpacity = 0.0;
+            morphProgress = 1.0;
         }
 
         isInterrupt = fromMidOpen;
@@ -253,18 +256,26 @@ Item {
         }
         NumberAnimation {
             target: root
+            property: "morphProgress"
+            to: 1.0
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
             property: "morphPillOpacity"
             to: 0.0
-            duration: Math.max(1, Math.round(110 * root.speedScale))
+            duration: Math.max(1, Math.round(130 * root.speedScale))
             easing.type: Easing.OutQuad
         }
         SequentialAnimation {
-            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(50 * root.speedScale)) }
+            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(115 * root.speedScale)) }
             NumberAnimation {
                 target: root
                 property: "morphContentOpacity"
                 to: 1.0
-                duration: Math.max(1, Math.round(190 * root.speedScale))
+                duration: Math.max(1, Math.round(240 * root.speedScale))
                 easing.type: Easing.OutCubic
             }
         }
@@ -274,6 +285,7 @@ Item {
                 return;
             root.morphPillOpacity = 0.0;
             root.morphContentOpacity = 1.0;
+            root.morphProgress = 1.0;
             root.morphRadius = root.endRadius;
             root.isInterrupt = false;
             root.phase = "idle";
@@ -319,7 +331,15 @@ Item {
             target: root
             property: "morphRadius"
             to: root.targetR
-            duration: Math.max(1, Math.round(root.closeDur * 0.85))
+            duration: Math.max(1, Math.round(root.closeDur * 0.92))
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
+            property: "morphProgress"
+            to: 0.0
+            duration: root.closeDur
             easing.type: Easing.BezierSpline
             easing.bezierCurve: root.closeCurve
         }
@@ -327,16 +347,16 @@ Item {
             target: root
             property: "morphContentOpacity"
             to: 0.0
-            duration: Math.max(1, Math.round(root.closeDur * 0.36))
-            easing.type: Easing.OutCubic
+            duration: Math.max(1, Math.round(root.closeDur * 0.34))
+            easing.type: Easing.InCubic
         }
         SequentialAnimation {
-            PauseAnimation { duration: root.isInterrupt ? Math.max(0, Math.round(root.closeDur * 0.12)) : Math.max(0, Math.round(root.closeDur * 0.25)) }
+            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(root.closeDur * 0.14)) }
             NumberAnimation {
                 target: root
                 property: "morphPillOpacity"
                 to: 1.0
-                duration: Math.max(1, Math.round(root.closeDur * 0.62))
+                duration: Math.max(1, Math.round(root.closeDur * 0.56))
                 easing.type: Easing.OutCubic
             }
         }
@@ -347,6 +367,7 @@ Item {
             root.active = false;
             root.isInterrupt = false;
             root.phase = "idle";
+            root.morphProgress = 0.0;
         }
     }
 
@@ -416,7 +437,11 @@ Item {
                 width: root.startW
                 height: root.startH
                 transformOrigin: Item.Center
-                scale: 0.94 + 0.06 * root.morphPillOpacity
+                scale: (0.90 + 0.10 * root.morphPillOpacity) * (1.0 - 0.14 * root.morphProgress)
+                transform: Translate {
+                    x: -(morphCard.width * 0.5 - 38) * root.morphProgress
+                    y: -(morphCard.height * 0.5 - 34) * root.morphProgress
+                }
 
             // Circular Gauge Progress Ring
             Shape {
@@ -527,8 +552,11 @@ Item {
             contentHeight: cardLayout.implicitHeight
             clip: true
             opacity: root.morphContentOpacity
-            scale: root.morphAnimating ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
+            scale: root.morphAnimating ? (0.93 + 0.07 * root.morphContentOpacity) : 1.0
             transformOrigin: Item.Center
+            transform: Translate {
+                y: root.morphAnimating ? (1.0 - root.morphContentOpacity) * 8 : 0
+            }
 
             ColumnLayout {
                 id: cardLayout
@@ -601,7 +629,7 @@ Item {
                     id: audioHubCard
                     Layout.fillWidth: true
                     radius: Tokens.rounding.normal
-                    color: Colours.tileFill
+                    color: Colours.tileSurface
                     implicitHeight: audioHubCol.implicitHeight + 24
                     visible: Config.bar.quickOrb.showMediaVolume || Config.bar.quickOrb.showUiSounds || Config.bar.quickOrb.showMicrophone
 
@@ -951,7 +979,7 @@ Item {
                     id: devicesCard
                     Layout.fillWidth: true
                     radius: Tokens.rounding.normal
-                    color: Colours.tileFill
+                    color: Colours.tileSurface
                     implicitHeight: devicesCol.implicitHeight + 24
                     visible: Config.bar.quickOrb.showDeviceSwitchers && ((Audio.sinks && Audio.sinks.length > 1) || (Audio.sources && Audio.sources.length > 1))
 
@@ -1002,7 +1030,7 @@ Item {
                                         radius: isSelected ? Tokens.rounding.small : height / 2
                                         color: isSelected
                                             ? Colours.palette.m3primary
-                                            : (sinkChipHover.hovered ? Colours.tileFillHover : Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.75))
+                                            : (sinkChipHover.hovered ? Colours.tileFillHover : Colours.tileFill)
 
                                         Behavior on radius {
                                             Anim { type: Anim.FastSpatial }
@@ -1097,7 +1125,7 @@ Item {
                                         radius: isSelected ? Tokens.rounding.small : height / 2
                                         color: isSelected
                                             ? Colours.palette.m3primary
-                                            : (sourceChipHover.hovered ? Colours.tileFillHover : Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.75))
+                                            : (sourceChipHover.hovered ? Colours.tileFillHover : Colours.tileFill)
 
                                         Behavior on radius {
                                             Anim { type: Anim.FastSpatial }
@@ -1149,7 +1177,7 @@ Item {
                     id: appVolumesAccordion
                     Layout.fillWidth: true
                     radius: Tokens.rounding.normal
-                    color: Colours.tileFill
+                    color: Colours.tileSurface
                     visible: Audio.streams && Audio.streams.length > 0
                     implicitHeight: accordionCol.implicitHeight + 24
 
@@ -1362,7 +1390,7 @@ Item {
                     id: displayHubCard
                     Layout.fillWidth: true
                     radius: Tokens.rounding.normal
-                    color: Colours.tileFill
+                    color: Colours.tileSurface
                     implicitHeight: displayHubCol.implicitHeight + 24
                     visible: (root.hasBrightnessSupport && Config.bar.quickOrb.showBrightness) || ((typeof NightLight !== "undefined" && NightLight) && Config.bar.quickOrb.showNightLight)
 
