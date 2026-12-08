@@ -79,6 +79,7 @@ Item {
     property real morphRadius: 20
     property real morphPillOpacity: 0.0
     property real morphContentOpacity: 1.0
+    property real morphProgress: 0.0
 
     property real targetX: 0
     property real targetY: 0
@@ -92,8 +93,9 @@ Item {
     readonly property int openDur: Math.max(1, Math.round(420 * speedScale))
     readonly property int closeDur: Math.max(1, Math.round(320 * speedScale))
     readonly property var openCurve: [0.32, 1.07, 0.36, 1.015, 1.0, 1.0]
-    readonly property var closeCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+    readonly property var closeCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
 
+    readonly property bool trayBackground: Config.bar ? Config.bar.tray.background : (GlobalConfig.bar.tray.background ?? false)
     readonly property bool recolour: Config.bar ? Config.bar.tray.recolour : (GlobalConfig.bar.tray.recolour ?? true)
     readonly property int gridColumns: Math.max(2, Math.min(3, Math.max(2, TrayService.count)))
     readonly property real gridCardW: 312
@@ -185,6 +187,7 @@ Item {
             morphRadius = startRadius;
             morphPillOpacity = 1.0;
             morphContentOpacity = 0.0;
+            morphProgress = 0.0;
         }
 
         isInterrupt = fromMidClose;
@@ -226,6 +229,7 @@ Item {
             morphRadius = morphCard.radius;
             morphContentOpacity = 1.0;
             morphPillOpacity = 0.0;
+            morphProgress = 1.0;
         }
 
         isInterrupt = fromMidOpen;
@@ -358,6 +362,14 @@ Item {
         }
         NumberAnimation {
             target: root
+            property: "morphProgress"
+            to: 1.0
+            duration: root.openDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.openCurve
+        }
+        NumberAnimation {
+            target: root
             property: "morphPillOpacity"
             to: 0.0
             duration: Math.max(1, Math.round(110 * root.speedScale))
@@ -379,6 +391,7 @@ Item {
                 return;
             root.morphPillOpacity = 0.0;
             root.morphContentOpacity = 1.0;
+            root.morphProgress = 1.0;
             root.morphRadius = root.endRadius;
             root.isInterrupt = false;
             root.phase = "idle";
@@ -430,18 +443,26 @@ Item {
         }
         NumberAnimation {
             target: root
+            property: "morphProgress"
+            to: 0.0
+            duration: root.closeDur
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.closeCurve
+        }
+        NumberAnimation {
+            target: root
             property: "morphContentOpacity"
             to: 0.0
-            duration: Math.max(1, Math.round(130 * root.speedScale))
+            duration: Math.max(1, Math.round(120 * root.speedScale))
             easing.type: Easing.InCubic
         }
         SequentialAnimation {
-            PauseAnimation { duration: Math.max(0, Math.round(115 * root.speedScale)) }
+            PauseAnimation { duration: root.isInterrupt ? 0 : Math.max(0, Math.round(50 * root.speedScale)) }
             NumberAnimation {
                 target: root
                 property: "morphPillOpacity"
                 to: 1.0
-                duration: Math.max(1, Math.round(205 * root.speedScale))
+                duration: Math.max(1, Math.round(190 * root.speedScale))
                 easing.type: Easing.OutCubic
             }
         }
@@ -452,6 +473,7 @@ Item {
             root.isInterrupt = false;
             root.phase = "idle";
             root.active = false;
+            root.morphProgress = 0.0;
             viewMorphAnim.stop();
             root.viewMorphProgress = 0.0;
             root.viewMode = "grid";
@@ -482,7 +504,7 @@ Item {
         width: root.morphAnimating ? root.morphW : root.animatedCardW
         height: root.morphAnimating ? root.morphH : root.animatedCardH
         radius: root.morphAnimating ? root.morphRadius : root.endRadius
-        color: Colours.tileSurface
+        color: Qt.alpha(Colours.tileSurface, Colours.tileSurface.a * (root.trayBackground ? 1.0 : Math.max(0.0, 1.0 - root.morphPillOpacity)))
         border.width: 0
         border.color: "transparent"
         clip: true
@@ -494,10 +516,10 @@ Item {
             z: 0
         }
 
-        // Source tray circle glyph (visible near start/end of morph)
+        // Source tray circle glyph (used when closing from menu view)
         Item {
             anchors.fill: parent
-            visible: root.morphPillOpacity > 0.01
+            visible: root.morphPillOpacity > 0.01 && (!root.morphAnimating || root.viewMorphProgress >= 0.05)
             opacity: root.morphPillOpacity
             z: 1
 
@@ -505,14 +527,41 @@ Item {
                 anchors.centerIn: parent
                 width: 20
                 height: 20
-                rotation: root.isHorizontalBar ? -90 : 0
+                scale: 0.85 + 0.15 * root.morphPillOpacity
 
                 MaterialIcon {
                     anchors.centerIn: parent
-                    text: "expand_less"
-                    iconPointSize: 18
+                    anchors.verticalCenterOffset: 1
+                    text: "grid_view"
+                    iconPointSize: 17
                     color: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
                 }
+            }
+        }
+
+        // Shared-element flying tray icon (physically moves between taskbar circle and grid header)
+        Item {
+            id: flyingHeaderIcon
+            readonly property real k: Math.max(0.0, Math.min(1.0, root.morphProgress))
+            readonly property real centerX: (morphCard.width - width) * 0.5
+            readonly property real centerY: (morphCard.height - height) * 0.5
+            visible: root.morphAnimating && root.viewMorphProgress < 0.05
+            x: root.lerp(centerX, 14, k)
+            y: root.lerp(centerY, 14, k)
+            width: 22
+            height: 22
+            z: 3
+
+            MaterialIcon {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: 1
+                text: "grid_view"
+                iconPointSize: 17
+                color: root.lerpColor(
+                    Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant,
+                    Colours.palette.m3primary,
+                    flyingHeaderIcon.k
+                )
             }
         }
 
@@ -543,19 +592,18 @@ Item {
                     anchors.right: parent.right
                     spacing: Tokens.spacing.small
 
-                    StyledRect {
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 28
-                        radius: Tokens.rounding.full
-                        color: Colours.palette.m3primaryContainer
-                        border.width: 0
-                        border.color: "transparent"
+                    Item {
+                        id: gridHeaderIconBadge
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        opacity: (root.morphAnimating && root.viewMorphProgress < 0.05) ? 0.0 : 1.0
 
                         MaterialIcon {
                             anchors.centerIn: parent
-                            text: "widgets"
-                            iconPointSize: 16
-                            color: Colours.palette.m3onPrimaryContainer
+                            anchors.verticalCenterOffset: 1
+                            text: "grid_view"
+                            iconPointSize: 17
+                            color: Colours.palette.m3primary
                         }
                     }
 

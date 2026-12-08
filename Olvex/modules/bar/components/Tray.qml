@@ -205,7 +205,7 @@ StyledRect {
             }
         }
 
-        // ── Expand/collapse chevron button ──
+        // ── System tray toggle button ──
         Item {
             id: expandBtn
             Layout.alignment: Qt.AlignCenter
@@ -243,24 +243,22 @@ StyledRect {
             }
 
             Item {
-                id: arrowWrapper
+                id: trayIconWrapper
                 anchors.centerIn: parent
                 width: 20
                 height: 20
-                rotation: root.isHorizontal ? (root.expanded ? 90 : -90) : (root.expanded ? 180 : 0)
-
-                Behavior on rotation {
-                    NumberAnimation {
-                        duration: (Tokens && Tokens.anim && Tokens.anim.durations) ? Tokens.anim.durations.expressiveDefaultSpatial : 350
-                        easing: (Tokens && Tokens.anim) ? Tokens.anim.expressiveDefaultSpatial : Easing.OutCubic
-                    }
-                }
 
                 MaterialIcon {
                     anchors.centerIn: parent
-                    text: "expand_less"
-                    iconPointSize: 18
+                    anchors.verticalCenterOffset: 1
+                    text: "grid_view"
+                    iconPointSize: 17
+                    fill: (root.expanded && !root.isPillMorphMode) ? 1 : 0
                     color: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
+
+                    Behavior on fill {
+                        Anim { type: Anim.FastEffects }
+                    }
                 }
             }
         }
