@@ -126,14 +126,16 @@ Item {
     property real animatedDockedY: targetDockedY >= 0 ? targetDockedY : (parent ? Math.max(0, (parent.height - height) / 2) : 0)
     Behavior on animatedDockedX {
         enabled: root.visible && !root.isHorizontalSlide && !root.morphActive
-        Anim {
-            type: Anim.DefaultSpatial
+        NumberAnimation {
+            duration: Tokens.anim.durations.expressiveDefaultSpatial
+            easing: Tokens.anim.emphasizedDecel
         }
     }
     Behavior on animatedDockedY {
         enabled: root.visible && root.isHorizontalSlide && !root.morphActive
-        Anim {
-            type: Anim.DefaultSpatial
+        NumberAnimation {
+            duration: Tokens.anim.durations.expressiveDefaultSpatial
+            easing: Tokens.anim.emphasizedDecel
         }
     }
     property real settledMorphX: {
@@ -142,45 +144,37 @@ Item {
         const sw = (parent && parent.targetSafeW !== undefined) ? parent.targetSafeW : (parent ? parent.width : 1920);
         return Math.max(sx + pad, Math.min(sx + sw - width - pad, morphX));
     }
-    Behavior on settledMorphX {
-        enabled: root.morphActive && !root.morphAnimating
-        Anim { type: Anim.DefaultSpatial }
-    }
     property real settledMorphY: {
         const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
         const sy = (parent && parent.targetSafeY !== undefined) ? parent.targetSafeY : (parent ? parent.y : 0);
         const sh = (parent && parent.targetSafeH !== undefined) ? parent.targetSafeH : (parent ? parent.height : 1080);
         return Math.max(sy + pad, Math.min(sy + sh - height - pad, morphY));
     }
-    Behavior on settledMorphY {
-        enabled: root.morphActive && !root.morphAnimating
-        Anim { type: Anim.DefaultSpatial }
-    }
     x: {
         if (morphActive) {
             const px = parent ? parent.x : 0;
             if (morphAnimating)
                 return morphX - px;
-            return settledMorphX - px;
+            return Math.round(settledMorphX - px);
         }
         return slideEdge === "left"
             ? ((-implicitWidth - 10) * offsetScale + peekOffset * offsetScale)
             : (slideEdge === "right"
                 ? ((parent ? parent.width : 0) - implicitWidth + (implicitWidth + 10) * offsetScale - peekOffset * offsetScale)
-                : animatedDockedX);
+                : Math.round(animatedDockedX));
     }
     y: {
         if (morphActive) {
             const py = parent ? parent.y : 0;
             if (morphAnimating)
                 return morphY - py;
-            return settledMorphY - py;
+            return Math.round(settledMorphY - py);
         }
         return slideEdge === "top"
             ? ((-implicitHeight - 10) * offsetScale + peekOffset * offsetScale)
             : (slideEdge === "bottom"
                 ? ((parent ? parent.height : 0) - implicitHeight + (implicitHeight + 10) * offsetScale - peekOffset * offsetScale)
-                : animatedDockedY);
+                : Math.round(animatedDockedY));
     }
     // Match QS panel: quadratic 1 - (offsetScale * offsetScale)
     property bool collisionSuppressed: false

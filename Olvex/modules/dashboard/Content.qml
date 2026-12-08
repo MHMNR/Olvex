@@ -80,13 +80,12 @@ Item {
             clip: true
 
             flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
 
             implicitWidth: (currentItem?.implicitWidth ?? (currentItem?.item?.implicitWidth ?? 0)) > 0
                 ? (currentItem?.implicitWidth ?? currentItem?.item?.implicitWidth)
                 : (root.dashState.currentTab === 1 ? 980 : 860)
-            implicitHeight: (currentItem?.implicitHeight ?? (currentItem?.item?.implicitHeight ?? 0)) > 0
-                ? (currentItem?.implicitHeight ?? currentItem?.item?.implicitHeight)
-                : (root.dashState.currentTab === 1 ? 460 : 540)
+            implicitHeight: row.implicitHeight > 0 ? row.implicitHeight : 540
 
             contentX: currentItem?.x ?? 0
             contentWidth: row.implicitWidth
@@ -148,7 +147,7 @@ Item {
 
                         Layout.alignment: Qt.AlignTop
                         Layout.preferredWidth: (item?.implicitWidth ?? 0) > 0 ? item.implicitWidth : (modelData.component === dashComponent ? 860 : 980)
-                        Layout.preferredHeight: (item?.implicitHeight ?? 0) > 0 ? item.implicitHeight : (modelData.component === dashComponent ? 540 : 460)
+                        Layout.preferredHeight: Math.max(item?.implicitHeight ?? 0, 540)
                         width: Layout.preferredWidth
                         height: Layout.preferredHeight
 
@@ -187,20 +186,25 @@ Item {
             }
 
             Behavior on contentX {
-                Anim {}
+                NumberAnimation {
+                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    easing: Tokens.anim.emphasizedDecel
+                }
             }
         }
     }
 
     Behavior on implicitWidth {
-        Anim {
-            type: Anim.EmphasizedLarge
+        NumberAnimation {
+            duration: Tokens.anim.durations.expressiveDefaultSpatial
+            easing: Tokens.anim.emphasizedDecel
         }
     }
 
     Behavior on implicitHeight {
-        Anim {
-            type: Anim.EmphasizedLarge
+        NumberAnimation {
+            duration: Tokens.anim.durations.expressiveDefaultSpatial
+            easing: Tokens.anim.emphasizedDecel
         }
     }
 }

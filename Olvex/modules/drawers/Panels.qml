@@ -896,20 +896,13 @@ Item {
         readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
         readonly property real morphFullH: Math.max(240, root.targetSafeH - root.morphPad * 2)
         property real settledMorphY: {
-            const targetY = ((root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
-                ? qspanel.morphY
-                : ((qspanel.morphY + qspanel.morphTargetH) - height);
-            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
-        }
-        Behavior on settledMorphY {
-            enabled: qspanel.morphActive && !qspanel.morphAnimating
-            Anim { type: Anim.DefaultSpatial }
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, qspanel.morphY));
         }
         y: {
             if (qspanel.morphActive) {
                 if (qspanel.morphAnimating)
                     return qspanel.morphY - root.y;
-                return qspanel.settledMorphY - root.y;
+                return Math.round(qspanel.settledMorphY - root.y);
             }
             return qspanel.isSeparateMode
                 ? (root.qsOnTop ? (safeBorder.floating ? 1 : 0) : (parent.height - height - (safeBorder.floating ? 1 : 0)))
@@ -942,20 +935,13 @@ Item {
             ? Math.max(180, fullH - qspanel.height - sideGap)
             : fullH
         property real settledMorphY: {
-            const targetY = ((root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
-                ? notificationcenter.morphY
-                : ((notificationcenter.morphY + notificationcenter.morphTargetH) - height);
-            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
-        }
-        Behavior on settledMorphY {
-            enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
-            Anim { type: Anim.DefaultSpatial }
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, notificationcenter.morphY));
         }
         y: {
             if (notificationcenter.morphActive) {
                 if (notificationcenter.morphAnimating)
                     return notificationcenter.morphY - root.y;
-                return notificationcenter.settledMorphY - root.y;
+                return Math.round(notificationcenter.settledMorphY - root.y);
             }
             return root.qsOnTop ? (parent.height - height - (safeBorder.floating ? 1 : 0)) : (safeBorder.floating ? 1 : 0);
         }
