@@ -174,7 +174,7 @@ Window {
         font.family: "Material Symbols Rounded"
         font.pixelSize: size
         font.features: ({ "liga": 1 })
-        font.hintingPreference: Font.PreferFullHinting
+        font.hintingPreference: Font.PreferDefaultHinting
         font.variableAxes: ({
             FILL: mi.fill,
             GRAD: 0,
@@ -186,7 +186,7 @@ Window {
         verticalAlignment: Text.AlignVCenter
         color: iconColor
         antialiasing: true
-        renderType: win.uiScale < 0.999 ? Text.QtRendering : Text.NativeRendering
+        renderType: Text.QtRendering
     }
 
     // Keycap badge for shortcuts
@@ -235,8 +235,8 @@ Window {
             font.pixelSize: 11
             font.weight: Font.Bold
             font.family: tok.type.monoFamily
-            font.hintingPreference: Font.PreferFullHinting
-            renderType: win.uiScale < 0.999 ? Text.QtRendering : Text.NativeRendering
+            font.hintingPreference: Font.PreferDefaultHinting
+            renderType: Text.QtRendering
             color: kk.textColor
         }
     }
@@ -793,8 +793,8 @@ Window {
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
                         font.family: tok.type.monoFamily
-                        font.hintingPreference: Font.PreferFullHinting
-                        renderType: win.uiScale < 0.999 ? Text.QtRendering : Text.NativeRendering
+                        font.hintingPreference: Font.PreferDefaultHinting
+                        renderType: Text.QtRendering
                         color: tok.palette.fgSurface
                     }
                 }

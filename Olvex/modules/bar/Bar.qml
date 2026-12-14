@@ -392,10 +392,10 @@ GridLayout {
                                 }
                             }
                             onClicked: {
-                                clockPressDownAnim.stop();
-                                clockPressReleaseAnim.stop();
-                                clockPillContainer.pressScale = 1.0;
-                                if (root.drawerPillMorph) {
+                                if (root.drawerPillMorph && root.drawerPillMorph.morphEnabled) {
+                                    clockPressDownAnim.stop();
+                                    clockPressReleaseAnim.stop();
+                                    clockPillContainer.pressScale = 1.0;
                                     root.drawerPillMorph.toggle("dashboard", clockPillContainer, clockPillContainer.radius, Colours.tileSurface);
                                     return;
                                 }
@@ -525,10 +525,10 @@ GridLayout {
                                 }
                             }
                             onClicked: {
-                                qsPressDownAnim.stop();
-                                qsPressReleaseAnim.stop();
-                                statusIcons.pressScale = 1.0;
-                                if (root.drawerPillMorph) {
+                                if (root.drawerPillMorph && root.drawerPillMorph.morphEnabled) {
+                                    qsPressDownAnim.stop();
+                                    qsPressReleaseAnim.stop();
+                                    statusIcons.pressScale = 1.0;
                                     root.drawerPillMorph.toggle("qspanel", statusIcons, statusIcons.radius, Colours.tileSurface);
                                     return;
                                 }

@@ -684,7 +684,7 @@ Item {
                                 font.pixelSize: root.isFinalized ? 28 : 44
                                 font.weight: root.isFinalized ? Font.DemiBold : Font.Bold
                                 font.family: Tokens.font.family.mono
-                                renderType: Text.NativeRendering
+                                renderType: Text.QtRendering
 
                                 Behavior on color {
                                     CAnim {}
