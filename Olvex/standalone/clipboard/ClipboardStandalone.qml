@@ -186,7 +186,10 @@ Window {
         verticalAlignment: Text.AlignVCenter
         color: iconColor
         antialiasing: true
-        renderType: Text.QtRendering
+        renderType: Text.NativeRendering
+        smooth: true
+        layer.enabled: visible && width > 0 && height > 0
+        layer.smooth: true
     }
 
     // Keycap badge for shortcuts
