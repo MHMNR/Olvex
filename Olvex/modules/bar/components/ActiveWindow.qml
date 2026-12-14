@@ -413,7 +413,7 @@ Item {
     // the title spans whatever the pill actually rendered, not a calc against
     // the full bar extent. 64px floor keeps the title legible if the bar is
     // crushed by a fully-expanded workspace pill.
-    readonly property int titleSlotHeight: Math.max(64, (root.isHorizontal ? (root.width - icon.width) : (root.height - icon.height)) - Tokens.spacing.small * 4 - root.notifReserve - Math.round((root.musicPillWidth + Tokens.spacing.small) * audioCircle.animatedRevealProgress))
+    readonly property int titleSlotHeight: Math.max(64, (root.isHorizontal ? (root.width - icon.width) : (root.height - icon.height)) - Tokens.spacing.small * 4 - (musicPill ? musicPill.effectiveTrailing : root.notifReserve))
 
     readonly property bool isNotificationPushed: isSeparateNotifPanel && Notifs.hasBarNotif && !(root.bar && root.bar.visibilities && root.bar.visibilities.notificationcenter)
 
@@ -421,10 +421,10 @@ Item {
     anchors.fill: parent
     implicitWidth: root.isHorizontal
         ? (root.playerActive ? (root.musicPillHeight + root.notifReserve) : (icon.implicitWidth + root.preferredTitleHeight + Tokens.spacing.small + root.notifReserve))
-        : ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
+        : (root.playerActive ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
 
     implicitHeight: root.isHorizontal
-        ? ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
+        ? (root.playerActive ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
         : (root.playerActive ? (root.musicPillHeight + root.notifReserve) : (icon.implicitHeight + root.preferredTitleHeight + Tokens.spacing.small + root.notifReserve))
     
     readonly property real morphProgress: root.playerActive ? 1.0 : 0.0
@@ -486,7 +486,9 @@ Item {
         id: notifPill
         bar: root.bar
         readonly property real anchorSpan: root.notifAnchorSize * root.animatedNotifAnchorProgress
-        readonly property real leadingEnd: (root.isHorizontal ? (musicPill.x + musicPill.width) : (musicPill.y + musicPill.height)) + Tokens.spacing.normal
+        readonly property real pillLeadingEnd: (root.isHorizontal ? (musicPill.x + musicPill.width) : (musicPill.y + musicPill.height)) + Tokens.spacing.normal
+        readonly property real circleLeadingEnd: musicPill.availSpan + Tokens.spacing.normal
+        readonly property real leadingEnd: pillLeadingEnd * (1.0 - musicPill.c) + circleLeadingEnd * musicPill.c
         readonly property real availableSpan: Math.max(anchorSpan, (root.isHorizontal ? root.width : root.height) - musicPill.audioReservedSpace - leadingEnd)
         readonly property real activeSpan: root.animatedNotifAnchorProgress > 0.001
             ? Math.max(anchorSpan, anchorSpan + (availableSpan - anchorSpan) * root.animatedNotifProgress)
@@ -593,8 +595,23 @@ Item {
         readonly property real p: root.animatedMorphProgress
         readonly property real n: root.animatedNotifProgress
         readonly property real mainSpan: root.isHorizontal ? root.width : root.height
-        readonly property real availSpan: Math.max(root.musicPillWidth, mainSpan - trailingReserved)
-        readonly property bool isSpaceConstrained: root.playerActive && (availSpan < root.musicPillHeight - 4)
+        readonly property real activeNotifMinNeeded: Math.max(root.notifReserve, Math.min(256, notifPill.targetMainSpan) + Tokens.spacing.normal)
+        property real latchedNotifMinNeeded: root.isNotificationPushed ? activeNotifMinNeeded : root.notifReserve
+        onActiveNotifMinNeededChanged: {
+            if (root.isNotificationPushed)
+                latchedNotifMinNeeded = activeNotifMinNeeded;
+        }
+        Connections {
+            target: root
+            function onIsNotificationPushedChanged() {
+                if (root.isNotificationPushed)
+                    musicPill.latchedNotifMinNeeded = musicPill.activeNotifMinNeeded;
+            }
+        }
+        readonly property real notifMinNeeded: root.isNotificationPushed ? activeNotifMinNeeded : latchedNotifMinNeeded
+        readonly property real effectiveTrailing: trailingReserved + Math.max(0, notifMinNeeded - root.notifReserve) * n
+        readonly property real availSpan: Math.max(root.musicPillWidth, mainSpan - effectiveTrailing)
+        readonly property bool isSpaceConstrained: root.playerActive ? (availSpan < root.musicPillHeight - 4) : (availSpan < 96)
         property real animatedCompactProgress: isSpaceConstrained ? 1.0 : 0.0
         Behavior on animatedCompactProgress {
             NumberAnimation {
@@ -602,19 +619,20 @@ Item {
                 easing: Tokens.anim.expressiveDefaultSpatial
             }
         }
-        readonly property bool isCompactCircle: root.isNotificationPushed || isSpaceConstrained
-        readonly property real c: Math.max(n, animatedCompactProgress)
+        readonly property bool isCompactCircle: isSpaceConstrained
+        readonly property real c: animatedCompactProgress
         readonly property real clampedMusicH: Math.min(root.musicPillHeight, availSpan)
 
-        readonly property real rawBaseH: Math.max(root.musicPillWidth, availSpan * (1.0 - p) + clampedMusicH * p) + (animatedKineticShift * (1.0 - n) * (1.0 - p))
+        readonly property real rawBaseH: Math.max(root.musicPillWidth, availSpan * (1.0 - p) + clampedMusicH * p) + (animatedKineticShift * (1.0 - c) * (1.0 - p))
         readonly property real baseH: Math.max(root.musicPillWidth, Math.min(availSpan, rawBaseH))
         readonly property real maxBaseY: Math.max(0, availSpan - baseH)
         readonly property real baseY: Math.max(0, Math.min(maxBaseY, (p * Math.max(0, (availSpan - clampedMusicH) / 2)) + (animatedKineticShift * (p * 0.65))))
         readonly property real finalMainSize: baseH * (1.0 - c) + root.musicPillWidth * c
-        readonly property real finalMainPos: baseY * (1.0 - c) + Math.max(0, (availSpan - root.musicPillWidth) / 2) * c
+        readonly property real circleCenterPos: Math.max(0, Math.min(Math.max(0, availSpan - root.musicPillWidth), (availSpan - root.musicPillWidth) / 2 + (root.isNotificationPushed ? 0 : animatedKineticShift * 0.385)))
+        readonly property real finalMainPos: baseY * (1.0 - c) + circleCenterPos * c
         readonly property real crossSize: parent
             ? (root.isHorizontal ? parent.height : parent.width)
-            : ((root.playerActive || root.isNotificationPushed) ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
+            : (root.playerActive ? root.musicPillWidth : Tokens.sizes.bar.innerWidth)
 
         x: root.isHorizontal ? finalMainPos : (parent ? (parent.width - width) / 2 : 0)
         y: root.isHorizontal ? (parent ? (parent.height - height) / 2 : 0) : finalMainPos
@@ -844,7 +862,7 @@ Item {
                         columnSpacing: 6
                         x: root.isHorizontal ? 50 : (parent.width - width) / 2
                         y: root.isHorizontal ? (parent.height - height) / 2 : 50
-                        opacity: root.isNotificationPushed ? 0 : 1
+                        opacity: musicPill.isCompactCircle ? 0 : 1
                         visible: opacity > 0.01
 
                         Behavior on opacity {
@@ -852,8 +870,8 @@ Item {
                         }
 
                         transform: Translate {
-                            x: root.isHorizontal ? (root.isNotificationPushed ? 18 : 0) : 0
-                            y: root.isHorizontal ? 0 : (root.isNotificationPushed ? 18 : 0)
+                            x: root.isHorizontal ? (musicPill.isCompactCircle ? 18 : 0) : 0
+                            y: root.isHorizontal ? 0 : (musicPill.isCompactCircle ? 18 : 0)
                             Behavior on x {
                                 enabled: root.isHorizontal
                                 Anim {
@@ -912,13 +930,13 @@ Item {
                 Item {
                     id: windowInfoContent
                     anchors.centerIn: parent
-                    width: root.isHorizontal ? (root.isNotificationPushed ? root.musicPillWidth : (icon.width + Tokens.spacing.small + windowTitleText.width)) : parent.width
-                    height: root.isHorizontal ? parent.height : (root.isNotificationPushed ? root.musicPillWidth : (icon.height + Tokens.spacing.small + windowTitleText.height))
+                    width: root.isHorizontal ? (musicPill.isCompactCircle ? root.musicPillWidth : (icon.width + Tokens.spacing.small + windowTitleText.width)) : parent.width
+                    height: root.isHorizontal ? parent.height : (musicPill.isCompactCircle ? root.musicPillWidth : (icon.height + Tokens.spacing.small + windowTitleText.height))
 
                     MaterialIcon {
                         id: icon
-                        x: root.isHorizontal ? (root.isNotificationPushed ? ((parent.width - width) / 2) : 0) : ((parent.width - width) / 2)
-                        y: root.isHorizontal ? ((parent.height - height) / 2) : (root.isNotificationPushed ? ((parent.height - height) / 2) : 0)
+                        x: root.isHorizontal ? (musicPill.isCompactCircle ? ((parent.width - width) / 2) : 0) : ((parent.width - width) / 2)
+                        y: root.isHorizontal ? ((parent.height - height) / 2) : (musicPill.isCompactCircle ? ((parent.height - height) / 2) : 0)
                         animate: false
                         text: root.isMusicPlaying ? "music_note" : Icons.getAppCategoryIcon((Hypr.activeToplevel && Hypr.activeToplevel.lastIpcObject) ? Hypr.activeToplevel.lastIpcObject.class : "", "desktop_windows")
                         color: root.colour
@@ -948,7 +966,7 @@ Item {
                         width: root.isHorizontal ? implicitWidth : implicitHeight
                         height: root.isHorizontal ? implicitHeight : implicitWidth
                         visible: opacity > 0.01
-                        opacity: (root.playerActive || root.isNotificationPushed) ? 0 : 1
+                        opacity: (root.playerActive || musicPill.isCompactCircle) ? 0 : 1
 
                         Behavior on opacity {
                             Anim { type: windowTitleText.opacity === 0 ? Anim.FastEffects : Anim.DefaultEffects }

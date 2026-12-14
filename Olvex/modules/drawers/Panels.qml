@@ -887,13 +887,13 @@ Item {
         drawerPillMorph: root.drawerPillMorph
         popouts: popoutsWrapper.content
         slideFromLeft: root.edgeLayout.qsEdge === "left"
-        panelSpaceAbove: Math.max(0, y - (safeBorder.floating ? 1 : 0))
+        panelSpaceAbove: Math.max(0, y)
         panelSpaceBelow: Math.max(0, fullH - (y + height))
         panelSpaceInward: Math.max(0, parent.width - width - (bar.isHorizontal ? 0 : bar.implicitWidth) - 48)
         z: root.activeDrawerName === "qspanel" ? 20 : 10
         collisionSuppressed: root.isSuppressedByCollision("qspanel")
 
-        readonly property real fullH: Math.max(100, parent.height - (safeBorder.floating ? 2 : 0))
+        readonly property real fullH: Math.max(100, parent.height)
         readonly property real morphFullH: Math.max(240, root.targetSafeH - root.morphPad * 2)
         property real settledMorphY: {
             return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, qspanel.morphY));
@@ -905,8 +905,8 @@ Item {
                 return Math.round(qspanel.settledMorphY - root.y);
             }
             return qspanel.isSeparateMode
-                ? (root.qsOnTop ? (safeBorder.floating ? 1 : 0) : (parent.height - height - (safeBorder.floating ? 1 : 0)))
-                : (safeBorder.floating ? 1 : 0);
+                ? (root.qsOnTop ? 0 : (parent.height - height))
+                : 0;
         }
         height: (qspanel.morphActive && qspanel.morphAnimating)
             ? qspanel.morphH

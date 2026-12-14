@@ -935,7 +935,7 @@ Item {
             }
 
             readonly property real barCascadeForce: (root.bar && typeof root.bar.cascadeForce === "number" && !isNaN(root.bar.cascadeForce)) ? root.bar.cascadeForce : 0
-            readonly property real targetBadgeShift: barCascadeForce * 0.58 + root.olderCascadeOffset * 0.5
+            readonly property real targetBadgeShift: overflowBadge.islandExpanded ? 0 : (barCascadeForce * 0.58 + root.olderCascadeOffset * 0.5)
             property real animatedBadgeShift: targetBadgeShift
             Behavior on animatedBadgeShift {
                 NumberAnimation {
