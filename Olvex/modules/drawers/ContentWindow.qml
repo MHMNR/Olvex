@@ -378,8 +378,8 @@ StyledWindow {
             }
 
             BlobGroup {
-                id: blobGroup
-                color: Colours.shellTint
+                id: drawerGroup
+                color: Colours.shellTintDrawer
                 smoothing: safeBorder.smoothing
                 shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
@@ -388,8 +388,8 @@ StyledWindow {
             }
 
             BlobGroup {
-                id: drawerGroup
-                color: Colours.shellTintDrawer
+                id: blobGroup
+                color: Colours.shellTint
                 smoothing: safeBorder.smoothing
                 shadowOpacity: Math.max(0, root.shadowOpacity)
                 Behavior on color {
@@ -531,10 +531,10 @@ StyledWindow {
             BlobRect {
                 id: trayMorphBg
 
-                group: drawerGroup
+                group: trayMorph.isHuggingMode ? blobGroup : drawerGroup
                 visible: implicitWidth > 0 && implicitHeight > 0
-                x: trayMorph.morphCard ? trayMorph.morphCard.x : 0
-                y: trayMorph.morphCard ? trayMorph.morphCard.y : 0
+                x: trayMorph.cardScreenX
+                y: trayMorph.cardScreenY
                 width: implicitWidth
                 height: implicitHeight
                 implicitWidth: (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.width : 0
@@ -676,6 +676,7 @@ StyledWindow {
 
             BarWrapper {
                 id: bar
+                z: 40
 
                 x: bar.isRight ? (parent.width - width) : 0
                 y: bar.isBottom ? (parent.height - height) : 0
@@ -835,6 +836,7 @@ StyledWindow {
             id: trayMorph
 
             screen: root.screen
+            bar: bar
         }
 
         DrawerPillMorph {

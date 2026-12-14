@@ -318,8 +318,9 @@ Item {
         const clampedW = Math.round(Math.min(endW, maxAvailW));
         const clampedH = Math.round(Math.min(endH, maxAvailH));
 
-        const minX = exclLeft + pad;
-        const maxX = Math.max(minX, scrW - exclRight - pad - clampedW);
+        const hPad = (name === "dashboard" && (barPos === "top" || barPos === "bottom")) ? Math.max(pad, 24) : pad;
+        const minX = exclLeft + hPad;
+        const maxX = Math.max(minX, scrW - exclRight - hPad - clampedW);
         const minY = exclTop + pad;
         const maxY = Math.max(minY, scrH - exclBottom - pad - clampedH);
 

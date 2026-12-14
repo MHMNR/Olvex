@@ -1382,8 +1382,8 @@ Item {
         width: root.secondaryIsVertical ? 80 : (safeParentWidth + padLeft + padRight)
         height: root.secondaryIsVertical ? (safeParentHeight + padTop + padBottom) : 80
         visible: root.secondaryPanelEnabled
-        // Float above content in overlay modes; behind nothing in always mode
-        z: root.secondaryPanelMode === "always" ? 0 : 10
+        // Always sit above sliding drawer items (z: 10..20)
+        z: 35
 
         // Slide relative to docked edge via unified 4-edge slideProgress so all edges get identical overshoot bounce
         opacity: root.secondaryPanelVisible ? 1 : 0

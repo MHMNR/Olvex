@@ -33,8 +33,6 @@ StyledRect {
     onIsPillMorphModeChanged: {
         if (root.isPillMorphMode && root.compactMode)
             root.expanded = false;
-        else if (!root.isPillMorphMode && root.bar && root.bar.trayMorph && root.bar.trayMorph.active)
-            root.bar.trayMorph.collapse();
     }
 
     readonly property bool isAnyMenuOpen: {
@@ -70,14 +68,14 @@ StyledRect {
         if (!compactMode) {
             return itemsSize + padding * 2;
         }
-        return (!root.isPillMorphMode && root.expanded) ? (itemsSize + btnSize + spacing + padding * 2) : collapsedSize;
+        return collapsedSize;
     }
 
     property real animatedContentSize: 0
 
     clip: true
     visible: TrayService.hasItems || animatedContentSize > 0.5
-    opacity: (root.bar && root.bar.trayMorph && (root.bar.trayMorph.active || root.bar.trayMorph.morphAnimating)) ? 0 : 1
+    opacity: (root.isPillMorphMode && root.bar && root.bar.trayMorph && (root.bar.trayMorph.active || root.bar.trayMorph.morphAnimating)) ? 0 : 1
     transformOrigin: Item.Center
     property real pressScale: 1.0
     scale: pressScale
@@ -143,7 +141,7 @@ StyledRect {
         margin: 6
 
         onHoveredChanged: {
-            if (root.isPillMorphMode)
+            if (root.compactMode)
                 return;
             if (hovered) {
                 collapseTimer.stop();
@@ -216,7 +214,7 @@ StyledRect {
             columnSpacing: root.spacing
             Layout.alignment: Qt.AlignCenter
 
-            visible: !root.compactMode || (!root.isPillMorphMode && root.expanded)
+            visible: !root.compactMode
             opacity: visible ? 1.0 : 0.0
 
             Behavior on opacity {
@@ -241,7 +239,7 @@ StyledRect {
             id: expandBtn
             Layout.alignment: Qt.AlignCenter
             visible: root.compactMode && TrayService.hasItems
-            readonly property real targetBtnSize: root.isPillMorphMode ? root.collapsedSize : 28
+            readonly property real targetBtnSize: root.collapsedSize
             implicitWidth: visible ? targetBtnSize : 0
             implicitHeight: visible ? targetBtnSize : 0
             width: implicitWidth
@@ -267,10 +265,12 @@ StyledRect {
                 onClicked: {
                     expandTimer.stop();
                     collapseTimer.stop();
-                    if (root.isPillMorphMode && root.bar && typeof root.bar.toggleTrayMorph === "function") {
-                        trayPressDownAnim.stop();
-                        trayPressReleaseAnim.stop();
-                        root.pressScale = 1.0;
+                    if (root.bar && typeof root.bar.toggleTrayMorph === "function") {
+                        if (root.isPillMorphMode) {
+                            trayPressDownAnim.stop();
+                            trayPressReleaseAnim.stop();
+                            root.pressScale = 1.0;
+                        }
                         root.bar.toggleTrayMorph(root);
                         return;
                     }

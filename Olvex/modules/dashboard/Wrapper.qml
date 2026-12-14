@@ -140,9 +140,10 @@ Item {
     }
     property real settledMorphX: {
         const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
+        const hPad = (parent && parent.bar && parent.bar.isHorizontal) ? Math.max(pad, 24) : pad;
         const sx = (parent && parent.targetSafeX !== undefined) ? parent.targetSafeX : (parent ? parent.x : 0);
         const sw = (parent && parent.targetSafeW !== undefined) ? parent.targetSafeW : (parent ? parent.width : 1920);
-        return Math.max(sx + pad, Math.min(sx + sw - width - pad, morphX));
+        return Math.max(sx + hPad, Math.min(sx + sw - width - hPad, morphX));
     }
     property real settledMorphY: {
         const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;

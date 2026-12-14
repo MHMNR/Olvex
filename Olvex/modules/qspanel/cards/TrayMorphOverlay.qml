@@ -20,8 +20,11 @@ Item {
     anchors.fill: parent
 
     required property ShellScreen screen
+    property var bar: null
 
     readonly property alias morphCard: morphCard
+    readonly property real cardScreenX: classicClip.x + morphCard.x
+    readonly property real cardScreenY: classicClip.y + morphCard.y
 
     property Item sourcePillItem: null
     property bool active: false
@@ -125,27 +128,45 @@ Item {
     readonly property real animatedCardH: targetEndH
 
     readonly property string barPosition: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
+    readonly property bool isClassicMode: Boolean(GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic")
+    readonly property bool isHuggingMode: isClassicMode && !(Config.border ? Config.border.floating : true)
     readonly property bool isHorizontalBar: barPosition === "top" || barPosition === "bottom"
     readonly property bool opensRight: startX < root.width / 2
 
-    readonly property real endX: Math.max(
-        16,
-        Math.min(
-            root.width - animatedCardW - 16,
-            isHorizontalBar
-                ? (startX + (startW - animatedCardW) / 2)
-                : (opensRight ? startX + startW + 14 : startX - animatedCardW - 14)
-        )
-    )
-    readonly property real endY: Math.max(
-        16,
-        Math.min(
-            root.height - animatedCardH - 16,
-            isHorizontalBar
-                ? (barPosition === "top" ? (startY + startH + 14) : (startY - animatedCardH - 14))
-                : (startY + (startH - animatedCardH) / 2)
-        )
-    )
+    readonly property real endX: {
+        if (isHuggingMode && !isHorizontalBar) {
+            return opensRight
+                ? (bar ? bar.implicitWidth : (startX + startW))
+                : ((bar ? (root.width - bar.implicitWidth) : startX) - animatedCardW);
+        }
+        return Math.max(
+            16,
+            Math.min(
+                root.width - animatedCardW - 16,
+                isHorizontalBar
+                    ? (startX + (startW - animatedCardW) / 2)
+                    : (opensRight ? startX + startW + 14 : startX - animatedCardW - 14)
+            )
+        );
+    }
+    readonly property real endY: {
+        if (isHuggingMode && isHorizontalBar) {
+            return barPosition === "top"
+                ? (bar ? bar.implicitHeight : (startY + startH))
+                : ((bar ? (root.height - bar.implicitHeight) : startY) - animatedCardH);
+        }
+        return Math.max(
+            16,
+            Math.min(
+                root.height - animatedCardH - 16,
+                isHorizontalBar
+                    ? (barPosition === "top" ? (startY + startH + 14) : (startY - animatedCardH - 14))
+                    : (startY + (startH - animatedCardH) / 2)
+            )
+        );
+    }
+    readonly property real slideHiddenX: isHorizontalBar ? endX : (opensRight ? (endX - animatedCardW - 6) : (endX + animatedCardW + 6))
+    readonly property real slideHiddenY: isHorizontalBar ? (barPosition === "top" ? (endY - animatedCardH - 6) : (endY + animatedCardH + 6)) : endY
 
     visible: active || morphAnimating
     z: 2000
@@ -183,8 +204,8 @@ Item {
         _runningGen = animGeneration;
 
         if (fromMidClose) {
-            morphX = morphCard.x;
-            morphY = morphCard.y;
+            morphX = classicClip.x + morphCard.x;
+            morphY = classicClip.y + morphCard.y;
             morphW = morphCard.width;
             morphH = morphCard.height;
             morphRadius = morphCard.radius;
@@ -194,13 +215,23 @@ Item {
             viewMode = "grid";
             activeTrayItem = null;
             menuStack = [];
-            morphX = startX;
-            morphY = startY;
-            morphW = startW;
-            morphH = startH;
-            morphRadius = startRadius;
-            morphPillOpacity = 1.0;
-            morphContentOpacity = 0.0;
+            if (isClassicMode) {
+                morphX = slideHiddenX;
+                morphY = slideHiddenY;
+                morphW = animatedCardW;
+                morphH = animatedCardH;
+                morphRadius = endRadius;
+                morphPillOpacity = 0.0;
+                morphContentOpacity = 1.0;
+            } else {
+                morphX = startX;
+                morphY = startY;
+                morphW = startW;
+                morphH = startH;
+                morphRadius = startRadius;
+                morphPillOpacity = 1.0;
+                morphContentOpacity = 0.0;
+            }
             morphProgress = 0.0;
         }
 
@@ -235,16 +266,16 @@ Item {
         closeAnim.stop();
         _runningGen = animGeneration;
 
-        closeFromX = fromMidOpen ? morphX : morphCard.x;
-        closeFromY = fromMidOpen ? morphY : morphCard.y;
+        closeFromX = fromMidOpen ? morphX : (classicClip.x + morphCard.x);
+        closeFromY = fromMidOpen ? morphY : (classicClip.y + morphCard.y);
         closeFromW = fromMidOpen ? morphW : morphCard.width;
         closeFromH = fromMidOpen ? morphH : morphCard.height;
         closeFromR = fromMidOpen ? morphRadius : morphCard.radius;
         closeT = 0.0;
 
         if (!fromMidOpen) {
-            morphX = morphCard.x;
-            morphY = morphCard.y;
+            morphX = classicClip.x + morphCard.x;
+            morphY = classicClip.y + morphCard.y;
             morphW = morphCard.width;
             morphH = morphCard.height;
             morphRadius = morphCard.radius;
@@ -448,7 +479,7 @@ Item {
         NumberAnimation {
             target: root
             property: "morphContentOpacity"
-            to: 0.0
+            to: root.isClassicMode ? 1.0 : 0.0
             duration: Math.max(1, Math.round(120 * root.speedScale))
             easing.type: Easing.InCubic
         }
@@ -457,7 +488,7 @@ Item {
             NumberAnimation {
                 target: root
                 property: "morphPillOpacity"
-                to: 1.0
+                to: root.isClassicMode ? 0.0 : 1.0
                 duration: Math.max(1, Math.round(190 * root.speedScale))
                 easing.type: Easing.OutCubic
             }
@@ -484,23 +515,43 @@ Item {
         enabled: root.active && !root.closingDown
         z: 0
         onClicked: mouse => {
-            const insideCard = mouse.x >= morphCard.x && mouse.x <= morphCard.x + morphCard.width
-                && mouse.y >= morphCard.y && mouse.y <= morphCard.y + morphCard.height;
+            const cardX = classicClip.x + morphCard.x;
+            const cardY = classicClip.y + morphCard.y;
+            const insideCard = mouse.x >= cardX && mouse.x <= cardX + morphCard.width
+                && mouse.y >= cardY && mouse.y <= cardY + morphCard.height;
             if (!insideCard)
                 root.collapse();
         }
     }
 
+    // Clip slide origin to exclusive-zone + gap boundary in classic mode
+    Item {
+        id: classicClip
+
+        x: (root.isClassicMode && !root.isHorizontalBar && root.opensRight) ? root.endX : 0
+        y: (root.isClassicMode && root.isHorizontalBar && root.barPosition === "top") ? root.endY : 0
+        width: (root.isClassicMode && !root.isHorizontalBar)
+            ? (root.opensRight ? Math.max(0, root.width - x) : Math.max(0, root.endX + root.animatedCardW))
+            : root.width
+        height: (root.isClassicMode && root.isHorizontalBar)
+            ? (root.barPosition === "top" ? Math.max(0, root.height - y) : Math.max(0, root.endY + root.animatedCardH))
+            : root.height
+        clip: root.isClassicMode
+        z: 1
+
     // Morphing Tray Container
     StyledRect {
         id: morphCard
 
-        x: root.closingDown ? root.lerp(root.closeFromX, root.startX, root.closeT) : (root.morphAnimating ? root.morphX : root.endX)
-        y: root.closingDown ? root.lerp(root.closeFromY, root.startY, root.closeT) : (root.morphAnimating ? root.morphY : root.endY)
-        width: root.closingDown ? root.lerp(root.closeFromW, root.startW, root.closeT) : (root.morphAnimating ? root.morphW : root.animatedCardW)
-        height: root.closingDown ? root.lerp(root.closeFromH, root.startH, root.closeT) : (root.morphAnimating ? root.morphH : root.animatedCardH)
-        radius: root.closingDown ? root.lerp(root.closeFromR, root.startRadius, root.closeT) : (root.morphAnimating ? root.morphRadius : root.endRadius)
-        color: Qt.alpha(Colours.tileSurface, Colours.tileSurface.a * (root.trayBackground ? 1.0 : Math.max(0.0, 1.0 - root.morphPillOpacity)))
+        x: (root.closingDown ? root.lerp(root.closeFromX, root.isClassicMode ? root.slideHiddenX : root.startX, root.closeT) : (root.morphAnimating ? root.morphX : root.endX)) - classicClip.x
+        y: (root.closingDown ? root.lerp(root.closeFromY, root.isClassicMode ? root.slideHiddenY : root.startY, root.closeT) : (root.morphAnimating ? root.morphY : root.endY)) - classicClip.y
+        width: root.closingDown ? root.lerp(root.closeFromW, root.isClassicMode ? root.closeFromW : root.startW, root.closeT) : (root.morphAnimating ? root.morphW : root.animatedCardW)
+        height: root.closingDown ? root.lerp(root.closeFromH, root.isClassicMode ? root.closeFromH : root.startH, root.closeT) : (root.morphAnimating ? root.morphH : root.animatedCardH)
+        radius: root.closingDown ? root.lerp(root.closeFromR, root.isClassicMode ? root.endRadius : root.startRadius, root.closeT) : (root.morphAnimating ? root.morphRadius : root.endRadius)
+        opacity: root.isClassicMode ? Math.max(0.0, Math.min(1.0, root.morphProgress * 1.35)) : 1.0
+        color: root.isHuggingMode
+            ? "transparent"
+            : Qt.alpha(Colours.tileSurface, Colours.tileSurface.a * (root.trayBackground ? 1.0 : Math.max(0.0, 1.0 - root.morphPillOpacity)))
         border.width: 0
         border.color: "transparent"
         clip: true
@@ -953,6 +1004,7 @@ Item {
                 }
             }
         }
+    }
     }
 
     component TrayMarqueeText: Item {
