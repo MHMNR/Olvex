@@ -91,7 +91,7 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 2
-                anchors.leftMargin: 20
+                anchors.leftMargin: 16
                 implicitWidth: homeHeaderTitle.implicitWidth
                 implicitHeight: homeHeaderTitle.implicitHeight
                 opacity: !topbar.inSubpage ? 1.0 : 0.0
@@ -118,7 +118,7 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 2
-                anchors.leftMargin: 20
+                anchors.leftMargin: 16
                 implicitWidth: pageHeaderRow.implicitWidth
                 implicitHeight: pageHeaderRow.implicitHeight
                 opacity: topbar.inSubpage ? 1.0 : 0.0
@@ -178,7 +178,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 2
-                anchors.rightMargin: 20
+                anchors.rightMargin: 16
                 spacing: Tokens.spacing.normal
 
                 // ── Expandable Search Pill (Circle 42px → 320px input field) ──

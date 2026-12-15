@@ -116,7 +116,7 @@ Item {
         Column {
             id: col
             width: parent.width
-            spacing: 3 // Signature Android 17 connected stack gap
+            spacing: 2 // Signature Android 17 connected stack gap on 2/4/8px grid
 
             onChildrenChanged: root.scheduleUpdate()
         }

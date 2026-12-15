@@ -49,9 +49,9 @@ StyledRect {
     implicitHeight: Math.max(58, Math.max(textCol.implicitHeight, controlHolder.implicitHeight) + 20)
     width: parent ? parent.width : implicitWidth
 
-    // Variable corner radiuses matching Android 17 Connected Stack
-    readonly property real topR: (isSingleInGroup || isFirstInGroup) ? 22 : 6
-    readonly property real bottomR: (isSingleInGroup || isLastInGroup) ? 22 : 6
+    // Variable corner radiuses matching Android 17 Connected Stack & concentric pane geometry
+    readonly property real topR: (isSingleInGroup || isFirstInGroup) ? 16 : 4
+    readonly property real bottomR: (isSingleInGroup || isLastInGroup) ? 16 : 4
     topLeftRadius: topR
     topRightRadius: topR
     bottomLeftRadius: bottomR
@@ -89,7 +89,7 @@ StyledRect {
         id: iconHolder
         visible: !!root.customIcon || (root.icon !== "")
         anchors.left: parent.left
-        anchors.leftMargin: 14
+        anchors.leftMargin: 16
         anchors.verticalCenter: parent.verticalCenter
         width: visible ? 40 : 0
         height: 40
@@ -123,7 +123,7 @@ StyledRect {
     Column {
         id: textCol
         anchors.left: iconHolder.visible ? iconHolder.right : parent.left
-        anchors.leftMargin: iconHolder.visible ? 14 : 18
+        anchors.leftMargin: iconHolder.visible ? 12 : 16
         anchors.right: controlHolder.left
         anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter

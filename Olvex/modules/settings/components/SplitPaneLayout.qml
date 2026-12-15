@@ -270,10 +270,10 @@ Item {
         Rectangle {
             id: leftCard
             anchors.fill: parent
-            anchors.margins: Tokens.padding.normal
-            anchors.leftMargin: Tokens.padding.normal
-            anchors.rightMargin: 9
-            radius: Tokens.rounding.large
+            anchors.margins: 16
+            anchors.leftMargin: 16
+            anchors.rightMargin: 8
+            radius: 28
             color: "transparent"
             border.color: "transparent"
             border.width: 0
@@ -395,7 +395,7 @@ Item {
                     Loader {
                         id: leftLoader
                         anchors.fill: parent
-                        anchors.margins: root.collapsed ? 4 : Tokens.padding.normal
+                        anchors.margins: root.collapsed ? 4 : 8
                         anchors.topMargin: 4
                         asynchronous: true
                         sourceComponent: root.leftContent
@@ -430,10 +430,10 @@ Item {
         StyledClippingRect {
             id: rightCard
             anchors.fill: parent
-            anchors.margins: Tokens.padding.normal
-            anchors.leftMargin: 9
-            anchors.rightMargin: Tokens.padding.normal
-            radius: Tokens.rounding.large
+            anchors.margins: 16
+            anchors.leftMargin: 8
+            anchors.rightMargin: 16
+            radius: 28
             color: "transparent"
             border.color: "transparent"
             border.width: 0
@@ -441,8 +441,8 @@ Item {
             Loader {
                 id: rightLoader
                 anchors.fill: parent
-                anchors.leftMargin: Tokens.padding.normal
-                anchors.rightMargin: Tokens.padding.normal
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
                 anchors.topMargin: 0
                 anchors.bottomMargin: 0
                 asynchronous: true

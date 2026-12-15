@@ -166,7 +166,7 @@ Item {
         id: card
 
         anchors.fill: parent
-        radius: 26
+        radius: 24
         color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
         // Clip card chrome only — inner content uses its own safe insets
         clip: true
@@ -236,7 +236,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 44
                 height: 44
-                radius: Tokens.rounding.normal
+                radius: Math.max(Math.round(card.radius / 2), card.radius - Tokens.padding.large)
                 color: Colours.palette.m3primaryContainer
 
                 MaterialIcon {

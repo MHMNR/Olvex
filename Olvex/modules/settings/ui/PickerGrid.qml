@@ -606,7 +606,7 @@ Item {
                         visible: opacity > 0.001
                         opacity: (target !== null && !target.isSelected && root.expanded && root.morphState === "open") ? 0.08 : 0
                         color: Colours.palette.m3onSurface
-                        radius: Tokens.rounding.normal
+                        radius: Math.max(Math.round(Tokens.rounding.large / 2), Tokens.rounding.large - 10)
 
                         x: {
                             const _ = _scroll;
@@ -704,7 +704,7 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 3
-                                radius: Tokens.rounding.normal
+                                radius: Math.max(Math.round(Tokens.rounding.large / 2), Tokens.rounding.large - 10)
                                 color: cell.isSelected 
                                     ? Colours.layer(Colours.palette.m3primaryContainer, 0.85) 
                                     : "transparent"

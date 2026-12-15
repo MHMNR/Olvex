@@ -242,7 +242,7 @@ ColumnLayout {
                                     Layout.maximumWidth: clockGrid.cardWidth
                                     Layout.minimumWidth: clockGrid.cardWidth
                                     Layout.preferredHeight: 192
-                                    radius: Tokens.rounding.large
+                                    radius: Math.max(Math.round(clockStyleCard.bottomR / 2), clockStyleCard.bottomR - 10)
                                     border.width: 0
                                     border.color: "transparent"
                                     color: isSelected

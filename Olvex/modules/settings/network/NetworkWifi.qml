@@ -419,7 +419,9 @@ Item {
                             implicitWidth: 32
                             implicitHeight: 32
                             radius: Tokens.rounding.full
-                            color: Colours.palette.m3secondaryContainer
+                            color: network.modelData.active
+                                ? Colours.palette.m3primaryContainer
+                                : Colours.palette.m3surfaceContainerHighest
 
                             visible: !network.isEditing && (network.modelData.active || Nmcli.hasSavedProfile(network.modelData.ssid))
 
@@ -430,11 +432,12 @@ Item {
                             }
 
                             Behavior on color { CAnim {} }
-                            Behavior on opacity { NumberAnimation { duration: 80 } }
 
                             StateLayer {
                                 radius: parent.radius
-                                color: Colours.palette.m3onSecondaryContainer
+                                color: network.modelData.active
+                                    ? Colours.palette.m3onPrimaryContainer
+                                    : Colours.palette.m3onSurface
                                 onClicked: {
                                     if (root.session && root.session.wifiConfigMenu)
                                         root.session.wifiConfigMenu.openFor(network.modelData, settingsBtn);
@@ -443,9 +446,12 @@ Item {
 
                             MaterialIcon {
                                 anchors.centerIn: parent
+                                anchors.verticalCenterOffset: 0.5
                                 text: "settings"
-                                iconPointSize: Tokens.font.size.small
-                                color: Colours.palette.m3onSecondaryContainer
+                                iconPointSize: 12
+                                color: network.modelData.active
+                                    ? Colours.palette.m3onPrimaryContainer
+                                    : Colours.palette.m3onSurface
                             }
                         }
 
@@ -774,7 +780,7 @@ Item {
                                 implicitWidth: 36
                                 implicitHeight: 36
                                 radius: Tokens.rounding.full
-                                color: Colours.palette.m3secondaryContainer
+                                color: Colours.palette.m3surfaceContainerHighest
 
                                 opacity: {
                                     const menu = root.session ? root.session.wifiConfigMenu : null;
@@ -783,11 +789,10 @@ Item {
                                 }
 
                                 Behavior on color { CAnim {} }
-                                Behavior on opacity { NumberAnimation { duration: 80 } }
 
                                 StateLayer {
                                     radius: parent.radius
-                                    color: Colours.palette.m3onSecondaryContainer
+                                    color: Colours.palette.m3onSurface
                                     onClicked: {
                                         if (root.session && root.session.wifiConfigMenu) {
                                             const ap = savedDev.liveNet || {
@@ -804,9 +809,10 @@ Item {
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
+                                    anchors.verticalCenterOffset: 0.5
                                     text: "settings"
                                     iconPointSize: Tokens.font.size.normal
-                                    color: Colours.palette.m3onSecondaryContainer
+                                    color: Colours.palette.m3onSurface
                                 }
                             }
                         }

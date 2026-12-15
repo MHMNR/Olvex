@@ -28,7 +28,9 @@ Item {
 
     readonly property bool isActive: network && network.active
     readonly property bool isSaved: network && Nmcli.hasSavedProfile(network.ssid)
-    readonly property bool isOpen: active && container.state === "expanded"
+    readonly property bool isOpen: active || expandTransition.running || collapseTransition.running
+    readonly property color dockedBg: isActive ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHighest
+    readonly property color dockedFg: isActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
 
     readonly property int expandDur: Tokens.anim.durations.expressiveDefaultSpatial || 400
     readonly property int collapseDur: Tokens.anim.durations.normal || 250
@@ -126,7 +128,7 @@ Item {
 
     Timer {
         id: hideTimer
-        interval: menu.collapseDur + 30
+        interval: menu.collapseDur
         repeat: false
         onTriggered: {
             menu.active = false;
@@ -172,7 +174,7 @@ Item {
         width: menu.startW
         height: menu.startH
         radius: menu.startW / 2
-        color: Colours.palette.m3secondaryContainer
+        color: menu.dockedBg
         clip: true
         antialiasing: true
 
@@ -188,7 +190,7 @@ Item {
                     width: menu.startW
                     height: menu.startH
                     radius: menu.startW / 2
-                    color: Colours.palette.m3secondaryContainer
+                    color: menu.dockedBg
                 }
                 PropertyChanges {
                     target: buttonContent
@@ -248,16 +250,16 @@ Item {
                     NumberAnimation {
                         target: buttonContent
                         property: "opacity"
-                        duration: 100
-                        easing: Tokens.anim.expressiveFastSpatial
+                        duration: 90
+                        easing.type: Easing.OutCubic
                     }
                     SequentialAnimation {
-                        PauseAnimation { duration: 100 }
+                        PauseAnimation { duration: 90 }
                         NumberAnimation {
                             target: menuContent
                             property: "opacity"
-                            duration: menu.expandDur - 100
-                            easing: Tokens.anim.expressiveDefaultSpatial
+                            duration: Math.max(80, menu.expandDur - 90)
+                            easing.type: Easing.OutCubic
                         }
                     }
                 }
@@ -283,15 +285,15 @@ Item {
                         target: menuContent
                         property: "opacity"
                         duration: 80
-                        easing: Tokens.anim.expressiveFastSpatial
+                        easing.type: Easing.OutCubic
                     }
                     SequentialAnimation {
-                        PauseAnimation { duration: menu.collapseDur - 100 }
+                        PauseAnimation { duration: Math.max(0, menu.collapseDur - 90) }
                         NumberAnimation {
                             target: buttonContent
                             property: "opacity"
-                            duration: 100
-                            easing: Tokens.anim.expressiveFastSpatial
+                            duration: 90
+                            easing.type: Easing.OutCubic
                         }
                     }
                 }
@@ -315,13 +317,16 @@ Item {
         // ── Layer 1: Button Content (visible at docked state) ───────────────
         Item {
             id: buttonContent
-            anchors.fill: parent
+            anchors.centerIn: parent
+            width: menu.startW
+            height: menu.startH
 
             MaterialIcon {
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: 0.5
                 text: "settings"
-                iconPointSize: Tokens.font.size.small
-                color: Colours.palette.m3onSecondaryContainer
+                iconPointSize: 12
+                color: menu.dockedFg
             }
         }
 
