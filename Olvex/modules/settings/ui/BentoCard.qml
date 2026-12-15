@@ -322,7 +322,10 @@ Item {
                 }
 
                 MaterialIcon {
+                    readonly property int plateShape: root.iconShapeFor(root.kind)
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: (plateShape === MaterialShape.Fan) ? -1 : 0
+                    anchors.verticalCenterOffset: (plateShape === MaterialShape.Arch || plateShape === MaterialShape.Pentagon || plateShape === MaterialShape.Ghostish || plateShape === MaterialShape.Fan) ? 1 : 0
                     text: root.icon
                     fill: 1
                     color: Colours.palette.m3onPrimary

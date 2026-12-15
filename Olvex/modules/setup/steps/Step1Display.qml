@@ -63,6 +63,7 @@ Item {
                     spacing: 16
 
                     MaterialIcon {
+                        Layout.alignment: Qt.AlignVCenter
                         text: "monitor"
                         iconPointSize: 30
                         color: Colours.palette.m3primary

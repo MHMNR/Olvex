@@ -118,6 +118,7 @@ Item {
     MaterialIcon {
         id: controlIcon
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: (control.iconName === "play_arrow") ? Math.max(1, Math.round(control.iconSize * 0.08)) : 0
         visible: !control.isSkipIcon
         text: control.iconName
         color: Players.active ? control.activeIconColor : control.disabledIconColor

@@ -191,7 +191,6 @@ FocusScope {
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
-                                    anchors.verticalCenterOffset: -1
                                     text: card.modelData.icon
                                     iconPointSize: 19
                                     color: Colours.palette.m3primary

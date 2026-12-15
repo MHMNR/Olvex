@@ -44,6 +44,7 @@ StyledRect {
         id: row
 
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: root.icon ? (root.iconTrailing ? 2 : -2) : 0
         spacing: 8
 
         MaterialIcon {

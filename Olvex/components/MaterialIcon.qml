@@ -17,7 +17,7 @@ Text {
     property int grade: Colours.light ? 0 : -25
     property real iconPointSize: (Tokens && Tokens.font && Tokens.font.size) ? Tokens.font.size.larger : 18
 
-    readonly property int iconPixelSize: Math.max(12, Math.round((iconPointSize > 0 ? iconPointSize : ((Tokens && Tokens.font && Tokens.font.size) ? Tokens.font.size.larger : 18)) * 96 / 72))
+    readonly property int iconPixelSize: Math.max(12, Math.round(((iconPointSize > 0 ? iconPointSize : ((Tokens && Tokens.font && Tokens.font.size) ? Tokens.font.size.larger : 18)) * 96 / 72) / 2) * 2)
 
     renderType: Text.NativeRendering
     smooth: true

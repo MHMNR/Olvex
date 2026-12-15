@@ -199,62 +199,6 @@ Singleton {
                         height: UiScale.virtualHeight(win.height, win.uiScale)
                         visible: win.isPrimaryScreen
 
-                        // Inverted-masked shadow: shadow is strictly OUTSIDE the 28px card area.
-                        // Zero shadow pixels inside the card bounds -> zero bleed, zero edge gradient through glass.
-                        Item {
-                            id: shadowCutoutMask
-                            anchors.fill: shadowLayer
-                            visible: false
-                            layer.enabled: true
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: cardContainer.width
-                                height: cardContainer.height
-                                radius: 28
-                                color: "black"
-                            }
-                        }
-
-                        Item {
-                            id: shadowLayer
-                            anchors.fill: cardContainer
-                            anchors.margins: -80
-                            visible: false
-                            layer.enabled: true
-
-                            RectangularShadow {
-                                anchors.centerIn: parent
-                                width: cardContainer.width
-                                height: cardContainer.height
-                                radius: 28
-                                blur: 64
-                                offset.y: 16
-                                color: Qt.alpha(Colours.palette.m3shadow, Colours.light ? 0.16 : 0.32)
-                            }
-
-                            RectangularShadow {
-                                anchors.centerIn: parent
-                                width: cardContainer.width
-                                height: cardContainer.height
-                                radius: 28
-                                blur: 24
-                                spread: -4
-                                offset.y: 8
-                                color: Qt.alpha(Colours.palette.m3shadow, Colours.light ? 0.10 : 0.20)
-                            }
-                        }
-
-                        MultiEffect {
-                            anchors.fill: shadowLayer
-                            source: shadowLayer
-                            maskEnabled: true
-                            maskInverted: true
-                            maskSource: shadowCutoutMask
-                            opacity: setupWin.windowRevealProgress
-                            scale: 0.94 + (0.06 * setupWin.windowRevealProgress)
-                        }
-
                         Item {
                             id: cardContainer
                             anchors.centerIn: parent

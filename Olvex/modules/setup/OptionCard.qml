@@ -57,6 +57,7 @@ StyledRect {
             spacing: 8
 
             MaterialIcon {
+                Layout.alignment: Qt.AlignVCenter
                 visible: !!root.icon
                 text: root.icon
                 iconPointSize: 20

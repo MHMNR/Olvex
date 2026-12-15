@@ -158,7 +158,7 @@ ColumnLayout {
                 color: Colours.palette.m3primary
 
                 MaterialIcon {
-                    anchors.fill: parent
+                    anchors.centerIn: parent
                     text: tile.icon
                     color: Colours.palette.m3onPrimary
                     iconPointSize: 12

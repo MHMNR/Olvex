@@ -36,14 +36,12 @@ Item {
             Layout.fillWidth: true
             spacing: 8
 
-            StyledRect {
+            CookieCheckBadge {
                 id: badge
 
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 64
-                implicitHeight: 64
-                radius: 32
-                color: Colours.palette.m3primary
+                badgeSize: 64
+                iconSize: 36
                 scale: 0.4
 
                 Component.onCompleted: pop.start()
@@ -57,13 +55,6 @@ Item {
                     duration: 520
                     easing.type: Easing.OutBack
                     easing.overshoot: 1.6
-                }
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "check"
-                    iconPointSize: 36
-                    color: Colours.palette.m3onPrimary
                 }
             }
 
@@ -138,7 +129,6 @@ Item {
 
                                 MaterialIcon {
                                     anchors.centerIn: parent
-                                    anchors.verticalCenterOffset: -1
                                     text: card.modelData.icon
                                     iconPointSize: 20
                                     color: Colours.palette.m3primary
