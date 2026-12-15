@@ -16,11 +16,12 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
 
     readonly property real boxSize: Math.round(168 * clockScale)
-    readonly property color bgCol: variant === 0 ? root.surfaceColor : root.primaryColor
-    readonly property color fgCol: variant === 0 ? root.primaryColor : Colours.palette.m3onPrimary
-    readonly property color subCol: variant === 0 ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onPrimary
+    readonly property color bgCol: variant === 0 ? root.surfaceColor : root.primaryContainerColor
+    readonly property color fgCol: variant === 0 ? root.primaryColor : Colours.palette.m3onPrimaryContainer
+    readonly property color subCol: variant === 0 ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onPrimaryContainer
 
     implicitWidth: boxSize
     implicitHeight: boxSize
@@ -59,10 +60,10 @@ Item {
                     const dx = Math.cos(ang), dy = Math.sin(ang);
 
                     const pOut = squareRayHit(cx, cy, dx, dy, sz, sz * 0.04);
-                    const innerPad = isHour ? sz * 0.19 : sz * 0.11;
+                    const innerPad = (i % 15 === 0) ? sz * 0.15 : (isHour ? sz * 0.19 : sz * 0.11);
                     const pIn = squareRayHit(cx, cy, dx, dy, sz, innerPad);
 
-                    ctx.strokeStyle = Qt.rgba(tickColor.r, tickColor.g, tickColor.b, isHour ? 0.92 : 0.35);
+                    ctx.strokeStyle = "rgba(" + Math.round(tickColor.r * 255) + "," + Math.round(tickColor.g * 255) + "," + Math.round(tickColor.b * 255) + "," + (isHour ? 0.92 : 0.35) + ")";
                     ctx.lineWidth = Math.max(1.0, (isHour ? 2.0 : 1.1) * root.clockScale);
                     ctx.beginPath();
                     ctx.moveTo(pOut.x, pOut.y);
@@ -74,7 +75,7 @@ Item {
 
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.16
+            y: parent.height * 0.24 - height / 2
             text: "12"
             color: root.fgCol
             textPixelSize: Math.max(8, Math.round(parent.height * 0.12))
@@ -83,7 +84,7 @@ Item {
         }
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.72
+            y: parent.height * 0.76 - height / 2
             text: "6"
             color: root.fgCol
             textPixelSize: Math.max(8, Math.round(parent.height * 0.12))
@@ -91,7 +92,7 @@ Item {
             font.weight: Font.Bold
         }
         StyledText {
-            x: parent.width * 0.19
+            x: parent.width * 0.24 - width / 2
             anchors.verticalCenter: parent.verticalCenter
             text: "9"
             color: root.fgCol
@@ -100,7 +101,7 @@ Item {
             font.weight: Font.Bold
         }
         StyledText {
-            x: parent.width * 0.74
+            x: parent.width * 0.76 - width / 2
             anchors.verticalCenter: parent.verticalCenter
             text: "3"
             color: root.fgCol
@@ -111,7 +112,7 @@ Item {
 
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.34
+            y: parent.height * 0.37 - height / 2
             text: Time.format("ddd").toUpperCase()
             color: root.subCol
             opacity: 0.78
@@ -120,7 +121,7 @@ Item {
         }
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.58
+            y: parent.height * 0.63 - height / 2
             text: Time.format("d MMM").toUpperCase()
             color: root.subCol
             opacity: 0.78
@@ -145,7 +146,7 @@ Item {
         ContinuousSecondHand {
             handLength: sqDial.height * 0.38
             handWidth: Math.max(1.4, 1.6 * root.clockScale)
-            handColor: root.variant === 0 ? root.tertiaryColor : Colours.palette.m3onPrimary
+            handColor: root.variant === 0 ? root.tertiaryColor : Colours.palette.m3tertiary
             active: root.visible
             paused: root.paused
         }

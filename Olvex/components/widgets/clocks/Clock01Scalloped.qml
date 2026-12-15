@@ -13,6 +13,10 @@ Item {
     property color secondaryColor: Colours.palette.m3secondary
     property color tertiaryColor: Colours.palette.m3tertiary
     property color onSurfaceColor: Colours.palette.m3onSurface
+    property color surfaceColor: Colours.palette.m3surfaceContainerHigh
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
+    property color secondaryContainerColor: Colours.palette.m3secondaryContainer
+    property color tertiaryContainerColor: Colours.palette.m3tertiaryContainer
     property bool showDatePill: true
     property string dateDetailFormat: "d MMM"
 
@@ -26,14 +30,23 @@ Item {
         anchors.centerIn: parent
         spacing: Math.round(10 * root.s)
 
-        StyledText {
+        StyledRect {
             visible: root.variant === 1 && root.showDatePill
             anchors.horizontalCenter: parent.horizontalCenter
-            text: (Time.format("dddd") + " • " + Time.format(root.dateDetailFormat)).toUpperCase()
-            color: root.onSurfaceColor
-            textPointSize: Math.max(7, Math.round(9.5 * root.s))
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1.1 * root.s
+            implicitWidth: dateTopTxt.implicitWidth + Math.round(20 * root.s)
+            implicitHeight: dateTopTxt.implicitHeight + Math.round(8 * root.s)
+            radius: height / 2
+            color: root.surfaceColor
+
+            StyledText {
+                id: dateTopTxt
+                anchors.centerIn: parent
+                text: (Time.format("dddd") + " • " + Time.format(root.dateDetailFormat)).toUpperCase()
+                color: Colours.palette.m3onSurface
+                textPointSize: Math.max(7, Math.round(9.5 * root.s))
+                font.weight: Font.DemiBold
+                font.letterSpacing: 1.1 * root.s
+            }
         }
 
         Row {
@@ -49,13 +62,13 @@ Item {
                     anchors.fill: parent
                     visible: root.variant === 0
                     radius: Math.round(26 * root.s)
-                    color: root.primaryColor
+                    color: root.primaryContainerColor
                 }
 
                 Canvas {
                     anchors.fill: parent
                     visible: root.variant === 1
-                    property color fillCol: root.primaryColor
+                    property color fillCol: root.primaryContainerColor
                     onFillColChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
@@ -65,7 +78,7 @@ Item {
                         const w = width, h = height;
                         if (w <= 2 || h <= 2)
                             return;
-                        ctx.fillStyle = fillCol;
+                        ctx.fillStyle = "rgba(" + Math.round(fillCol.r * 255) + "," + Math.round(fillCol.g * 255) + "," + Math.round(fillCol.b * 255) + "," + fillCol.a + ")";
                         ctx.beginPath();
                         ctx.moveTo(w * 0.25, h * 0.04);
                         ctx.quadraticCurveTo(w * 0.50, h * 0.13, w * 0.75, h * 0.04);
@@ -84,7 +97,7 @@ Item {
                 StyledText {
                     anchors.centerIn: parent
                     text: Time.hourStr
-                    color: Colours.palette.m3onPrimary
+                    color: Colours.palette.m3onPrimaryContainer
                     textPointSize: Math.max(12, Math.round(36 * root.s))
                     font.family: Tokens.font.family.clock
                     font.weight: Font.Bold
@@ -99,7 +112,7 @@ Item {
                 Canvas {
                     anchors.fill: parent
                     visible: root.variant === 0
-                    property color fillCol: root.primaryColor
+                    property color fillCol: root.tertiaryContainerColor
                     onFillColChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
@@ -109,7 +122,7 @@ Item {
                         const w = width, h = height;
                         if (w <= 2 || h <= 2)
                             return;
-                        ctx.fillStyle = fillCol;
+                        ctx.fillStyle = "rgba(" + Math.round(fillCol.r * 255) + "," + Math.round(fillCol.g * 255) + "," + Math.round(fillCol.b * 255) + "," + fillCol.a + ")";
                         ctx.beginPath();
                         ctx.moveTo(w * 0.25, h * 0.04);
                         ctx.quadraticCurveTo(w * 0.50, h * 0.13, w * 0.75, h * 0.04);
@@ -125,34 +138,17 @@ Item {
                     }
                 }
 
-                Canvas {
+                StyledRect {
                     anchors.fill: parent
                     visible: root.variant === 1
-                    property color strokeCol: root.primaryColor
-                    onStrokeColChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        const w = width, h = height;
-                        if (w <= 2 || h <= 2)
-                            return;
-                        const lw = Math.max(1.5, 2.8 * root.s);
-                        const pad = lw / 2;
-                        const r = Math.min(Math.round(25 * root.s), (w - lw) / 2);
-                        ctx.strokeStyle = strokeCol;
-                        ctx.lineWidth = lw;
-                        ctx.beginPath();
-                        ctx.roundedRect(pad, pad, w - lw, h - lw, r, r);
-                        ctx.stroke();
-                    }
+                    radius: Math.round(26 * root.s)
+                    color: root.secondaryContainerColor
                 }
 
                 StyledText {
                     anchors.centerIn: parent
                     text: Time.minuteStr
-                    color: root.variant === 0 ? Colours.palette.m3onPrimary : root.primaryColor
+                    color: root.variant === 0 ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSecondaryContainer
                     textPointSize: Math.max(12, Math.round(36 * root.s))
                     font.family: Tokens.font.family.clock
                     font.weight: Font.Bold
@@ -160,14 +156,23 @@ Item {
             }
         }
 
-        StyledText {
+        StyledRect {
             visible: root.variant === 0 && root.showDatePill
             anchors.horizontalCenter: parent.horizontalCenter
-            text: (Time.format("dddd") + " • " + Time.format(root.dateDetailFormat)).toUpperCase()
-            color: root.primaryColor
-            textPointSize: Math.max(7, Math.round(10 * root.s))
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1.2 * root.s
+            implicitWidth: dateBottomTxt.implicitWidth + Math.round(20 * root.s)
+            implicitHeight: dateBottomTxt.implicitHeight + Math.round(8 * root.s)
+            radius: height / 2
+            color: root.surfaceColor
+
+            StyledText {
+                id: dateBottomTxt
+                anchors.centerIn: parent
+                text: (Time.format("dddd") + " • " + Time.format(root.dateDetailFormat)).toUpperCase()
+                color: Colours.palette.m3onSurface
+                textPointSize: Math.max(7, Math.round(10 * root.s))
+                font.weight: Font.DemiBold
+                font.letterSpacing: 1.2 * root.s
+            }
         }
     }
 }

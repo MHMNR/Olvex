@@ -8,6 +8,7 @@ import "../../../components/widgets"
 import "../../../components/widgets/clocks"
 import QtQuick
 import QtQuick.Layouts
+import M3Shapes
 import Olvex.Config
 import qs.services
 
@@ -46,6 +47,7 @@ ColumnLayout {
     readonly property int currentStyleVariant: (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.styleVariant !== undefined)
         ? GlobalConfig.background.desktopClock.styleVariant
         : 0
+    readonly property bool clockBlurEnabled: (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.background && GlobalConfig.background.desktopClock.background.blur !== undefined) ? GlobalConfig.background.desktopClock.background.blur : true
     property bool catalogExpanded: false
 
     Section {
@@ -211,17 +213,22 @@ ColumnLayout {
                         width: parent.width
                         spacing: 12
 
-                        GridLayout {
-                            id: clockGrid
+                        Loader {
+                            id: gridLoader
                             Layout.fillWidth: true
-                            columns: 3
-                            columnSpacing: Tokens.spacing.normal
-                            rowSpacing: Tokens.spacing.normal
+                            active: root.catalogExpanded || catalogReveal.implicitHeight > 1
+                            sourceComponent: Component {
+                                GridLayout {
+                                    id: clockGrid
+                                    width: gridLoader.width
+                                    columns: 3
+                                    columnSpacing: Tokens.spacing.normal
+                                    rowSpacing: Tokens.spacing.normal
 
                             readonly property real cardWidth: Math.max(140, Math.floor((clockStyleCard.width - 40 - columnSpacing * 2) / 3))
 
                             Repeater {
-                                model: ClockCatalog.styles
+                                model: ClockCatalog.styles.slice().sort((a, b) => a.name.localeCompare(b.name))
 
                                 StyledRect {
                                     id: styleCard
@@ -261,27 +268,40 @@ ColumnLayout {
                                         }
                                     }
 
+                                    CookieCheckBadge {
+                                        anchors.top: parent.top
+                                        anchors.right: parent.right
+                                        anchors.topMargin: 12
+                                        anchors.rightMargin: 12
+                                        z: 2
+                                        opacity: styleCard.isSelected ? 1.0 : 0.0
+                                        scale: styleCard.isSelected ? 1.0 : 0.6
+                                        visible: opacity > 0.01
+                                        badgeSize: 20
+                                        iconSize: 12
+                                        Behavior on opacity { Anim { type: Anim.FastEffects } }
+                                        Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+                                    }
+
                                     ColumnLayout {
                                         anchors.fill: parent
                                         anchors.margins: 14
                                         spacing: Tokens.spacing.small
 
-                                        // Inner Preview Well (matching Cursor / Icon Theme cards)
-                                        StyledRect {
+                                        // Clock Preview (fills available space above label)
+                                        Item {
                                             id: previewBox
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 82
-                                            radius: Tokens.rounding.small
-                                            color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 1)
-                                            border.width: 0
-                                            border.color: "transparent"
+                                            Layout.fillHeight: true
                                             clip: true
 
                                             SharedClock {
                                                 anchors.centerIn: parent
                                                 clockStyle: styleCard.modelData.id
                                                 styleVariant: styleCard.isSelected ? root.currentStyleVariant : 0
-                                                clockScale: 0.72
+                                                clockScale: 0.85
+                                                renderBase: 1.0
+                                                paused: !root.catalogExpanded || (!styleCard.isSelected && !cardHover.hovered)
                                                 showDatePill: true
                                                 shadowEnabled: false
                                                 syncFromLockState: false
@@ -293,14 +313,13 @@ ColumnLayout {
                                                 scale: {
                                                     const w = Math.max(1, implicitWidth);
                                                     const h = Math.max(1, implicitHeight);
-                                                    const bw = Math.max(1, previewBox.width - 12);
-                                                    const bh = Math.max(1, previewBox.height - 10);
+                                                    const bw = Math.max(1, previewBox.width - 8);
+                                                    const bh = Math.max(1, previewBox.height - 6);
                                                     return Math.min(1.0, bw / w, bh / h);
                                                 }
+                                                Behavior on scale { Anim { type: Anim.DefaultSpatial } }
                                             }
                                         }
-
-                                        Item { Layout.fillHeight: true }
 
                                         // Clock Name + Checkmark + Variant Subtitle
                                         ColumnLayout {
@@ -319,45 +338,129 @@ ColumnLayout {
                                                     color: styleCard.isSelected ? Colours.palette.m3primary : Colours.palette.m3onSurface
                                                     elide: Text.ElideRight
                                                 }
-
-                                                CookieCheckBadge {
-                                                    visible: styleCard.isSelected
-                                                    badgeSize: 18
-                                                    iconSize: 11
-                                                    Layout.alignment: Qt.AlignVCenter
-                                                }
                                             }
 
-                                            StyledText {
+                                            Item {
+                                                id: variantSlot
                                                 Layout.fillWidth: true
                                                 readonly property var varsList: styleCard.modelData.variants || []
-                                                visible: !(styleCard.isSelected && varsList.length > 1)
-                                                text: varsList.length > 1 ? qsTr("%1 variants").arg(varsList.length) : qsTr("Standard")
-                                                textPointSize: Tokens.font.size.small
-                                                color: Colours.palette.m3onSurfaceVariant
-                                                elide: Text.ElideRight
-                                            }
+                                                readonly property bool canFrost: styleCard.modelData.frostedSupported !== false
+                                                readonly property bool hasPicker: styleCard.isSelected && varsList.length > 1
+                                                readonly property bool hasFrostBtn: styleCard.isSelected && canFrost
+                                                Layout.preferredHeight: (hasPicker || hasFrostBtn) ? 36 : variantSubtitle.implicitHeight
+                                                Behavior on Layout.preferredHeight { Anim { type: Anim.DefaultSpatial } }
 
-                                            // Native Olvex OptionPicker directly on the applied clock card
-                                            OptionPicker {
-                                                readonly property var varsList: styleCard.modelData.variants || []
-                                                visible: styleCard.isSelected && varsList.length > 1
-                                                alignLeft: true
-                                                Layout.alignment: Qt.AlignLeft
-                                                Layout.maximumWidth: parent.width
-                                                Layout.topMargin: 4
-                                                model: varsList.map(v => ({ label: v }))
-                                                currentIndex: root.currentStyleVariant
-                                                onSelected: index => {
-                                                    if (GlobalConfig.background && GlobalConfig.background.desktopClock) {
-                                                        GlobalConfig.background.desktopClock.styleVariant = index;
-                                                        GlobalConfig.save();
+                                                StyledText {
+                                                    id: variantSubtitle
+                                                    anchors.left: parent.left
+                                                    anchors.right: frostBtn.left
+                                                    anchors.rightMargin: 6
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    opacity: variantSlot.hasPicker ? 0.0 : 1.0
+                                                    visible: opacity > 0.01
+                                                    Behavior on opacity { Anim { type: Anim.FastEffects } }
+                                                    text: variantSlot.varsList.length > 1 ? qsTr("%1 variants").arg(variantSlot.varsList.length) : qsTr("Standard")
+                                                    textPointSize: Tokens.font.size.small
+                                                    color: Colours.palette.m3onSurfaceVariant
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                // Native Olvex OptionPicker directly on the applied clock card
+                                                OptionPicker {
+                                                    id: variantPicker
+                                                    anchors.left: parent.left
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    alignLeft: true
+                                                    width: Math.min(implicitWidth, Math.max(40, parent.width - (variantSlot.canFrost ? 38 : 0)))
+                                                    opacity: variantSlot.hasPicker ? 1.0 : 0.0
+                                                    scale: variantSlot.hasPicker ? 1.0 : 0.92
+                                                    transformOrigin: Item.Left
+                                                    visible: opacity > 0.01
+                                                    enabled: variantSlot.hasPicker
+                                                    Behavior on opacity { Anim { type: Anim.FastEffects } }
+                                                    Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+                                                    model: variantSlot.varsList.map(v => ({ label: v }))
+                                                    currentIndex: root.currentStyleVariant
+                                                    onSelected: index => {
+                                                        if (GlobalConfig.background && GlobalConfig.background.desktopClock) {
+                                                            GlobalConfig.background.desktopClock.styleVariant = index;
+                                                            GlobalConfig.save();
+                                                        }
+                                                    }
+                                                }
+
+                                                // Frosted glass background toggle on selected card (M3Shapes Square <-> Sunny morph)
+                                                Item {
+                                                    id: frostBtn
+                                                    anchors.right: parent.right
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 36
+                                                    height: 36
+                                                    opacity: variantSlot.hasFrostBtn ? 1.0 : 0.0
+                                                    scale: variantSlot.hasFrostBtn ? 1.0 : 0.6
+                                                    visible: opacity > 0.01
+                                                    enabled: variantSlot.hasFrostBtn
+                                                    Behavior on opacity { Anim { type: Anim.FastEffects } }
+                                                    Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+
+                                                    MaterialShape {
+                                                        anchors.fill: parent
+                                                        implicitSize: width
+                                                        fromShape: MaterialShape.Square
+                                                        toShape: MaterialShape.Sunny
+                                                        morphProgress: root.clockBlurEnabled ? 1.0 : 0.0
+                                                        scale: frostStateLayer.pressed ? 0.92 : (frostStateLayer.containsMouse ? 1.05 : 1.0)
+                                                        color: {
+                                                            const baseCol = root.clockBlurEnabled
+                                                                ? Colours.palette.m3primary
+                                                                : Colours.palette.m3secondaryContainer;
+                                                            const onCol = root.clockBlurEnabled
+                                                                ? Colours.palette.m3onPrimary
+                                                                : Colours.palette.m3onSecondaryContainer;
+                                                            const stateAlpha = frostStateLayer.pressed ? 0.16 : (frostStateLayer.containsMouse ? 0.10 : 0.0);
+                                                            return stateAlpha > 0 ? Qt.tint(baseCol, Qt.alpha(onCol, stateAlpha)) : baseCol;
+                                                        }
+                                                        Behavior on morphProgress { Anim { type: Anim.DefaultSpatial } }
+                                                        Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+                                                        Behavior on color { CAnim { duration: Tokens.anim.durations.small } }
+                                                    }
+
+                                                    StateLayer {
+                                                        id: frostStateLayer
+                                                        anchors.fill: parent
+                                                        radius: width / 2
+                                                        color: "transparent"
+                                                        onClicked: {
+                                                            if (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.background) {
+                                                                GlobalConfig.background.desktopClock.background.enabled = false;
+                                                                GlobalConfig.background.desktopClock.background.blur = !root.clockBlurEnabled;
+                                                                GlobalConfig.save();
+                                                            }
+                                                        }
+                                                    }
+
+                                                    MaterialIcon {
+                                                        anchors.centerIn: parent
+                                                        text: root.clockBlurEnabled ? "blur_on" : "blur_off"
+                                                        iconPointSize: 13.5
+                                                        color: root.clockBlurEnabled
+                                                            ? Colours.palette.m3onPrimary
+                                                            : Colours.palette.m3onSecondaryContainer
+                                                    }
+
+                                                    Tooltip {
+                                                        target: frostStateLayer
+                                                        side: Tooltip.Top
+                                                        delay: 350
+                                                        text: root.clockBlurEnabled ? qsTr("Frosted background: On") : qsTr("Frosted background: Off")
                                                     }
                                                 }
                                             }
                                         }
                                     }
                                 }
+                            }
+                        }
                             }
                         }
                     }
@@ -437,27 +540,12 @@ ColumnLayout {
         SettingRow {
             title: qsTr("Adaptive text contrast")
             description: qsTr("Automatically pick high contrast color based on wallpaper region")
+            divider: false
             StyledSwitch {
                 checked: (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.adaptiveTextColor !== undefined) ? GlobalConfig.background.desktopClock.adaptiveTextColor : true
                 onToggled: {
                     if (GlobalConfig.background && GlobalConfig.background.desktopClock) {
                         GlobalConfig.background.desktopClock.adaptiveTextColor = checked;
-                        GlobalConfig.save();
-                    }
-                }
-            }
-        }
-
-        SettingRow {
-            title: qsTr("Clock background blur")
-            description: qsTr("Frosted glass blur on clock card and dial backgrounds")
-            divider: false
-            StyledSwitch {
-                checked: Boolean(GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.background && GlobalConfig.background.desktopClock.background.blur)
-                onToggled: {
-                    if (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.background) {
-                        GlobalConfig.background.desktopClock.background.enabled = false;
-                        GlobalConfig.background.desktopClock.background.blur = checked;
                         GlobalConfig.save();
                     }
                 }

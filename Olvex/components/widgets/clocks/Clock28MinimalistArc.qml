@@ -17,6 +17,7 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color secondaryContainerColor: Colours.palette.m3secondaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -42,7 +43,7 @@ Item {
         radius: Math.round(28 * root.s)
         color: root.variant === 0
             ? root.surfaceColor
-            : Colours.palette.m3secondaryContainer
+            : root.secondaryContainerColor
 
         RowLayout {
             anchors.fill: parent
@@ -55,12 +56,18 @@ Item {
                 width: Math.round(78 * root.s)
                 height: Math.round(78 * root.s)
                 property real secVal: root.smoothSeconds
-                property color trackCol: Qt.alpha(root.onSurfaceColor, 0.14)
+                property color trackCol: root.variant === 0 ? root.onSurfaceColor : Colours.palette.m3onSecondaryContainer
                 property color arcCol: root.variant === 0 ? root.primaryColor : Colours.palette.m3onSecondaryContainer
                 property color dotCol: root.tertiaryColor
+
+                function cssRgba(c, a) {
+                    return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + (a !== undefined ? a : c.a) + ")";
+                }
+
                 onSecValChanged: requestPaint()
                 onTrackColChanged: requestPaint()
                 onArcColChanged: requestPaint()
+                onDotColChanged: requestPaint()
                 onWidthChanged: requestPaint()
 
                 onPaint: {
@@ -70,30 +77,43 @@ Item {
                     if (w <= 4 || h <= 4)
                         return;
 
-                    const cx = w / 2, cy = h * 0.65;
-                    const r = w * 0.42;
-                    const lw = Math.max(3, w * 0.09);
+                    const cx = w / 2, cy = h * 0.68;
+                    const r = w * 0.41;
+                    const lw = Math.max(4, w * 0.095);
                     ctx.lineCap = "round";
 
-                    ctx.strokeStyle = trackCol;
-                    ctx.lineWidth = lw;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
-                    ctx.stroke();
+                    const frac = Math.min(1.0, Math.max(0.0, secVal / 60.0));
+                    const activeSpan = frac * Math.PI;
+                    const endA = Math.PI + activeSpan;
+                    const gapAngle = (lw * 1.45) / r;
+                    const effGap = activeSpan < gapAngle * 2 ? Math.min(gapAngle, activeSpan * 0.5) : gapAngle;
 
-                    const endA = Math.PI + (secVal / 60.0) * Math.PI;
-                    ctx.strokeStyle = arcCol;
+                    ctx.strokeStyle = cssRgba(trackCol, 0.18);
                     ctx.lineWidth = lw;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, r, Math.PI, endA);
-                    ctx.stroke();
+                    if (activeSpan <= 0.002) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
+                        ctx.stroke();
+                    } else if (Math.PI - activeSpan > effGap) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r, endA + effGap, Math.PI * 2);
+                        ctx.stroke();
+                    }
 
-                    const dx = cx + Math.cos(endA) * r;
-                    const dy = cy + Math.sin(endA) * r;
-                    ctx.fillStyle = dotCol;
-                    ctx.beginPath();
-                    ctx.arc(dx, dy, lw * 0.65, 0, Math.PI * 2);
-                    ctx.fill();
+                    if (activeSpan > 0.002) {
+                        ctx.strokeStyle = cssRgba(arcCol, 1.0);
+                        ctx.lineWidth = lw;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r, Math.PI, endA);
+                        ctx.stroke();
+                    }
+
+                    if (Math.PI - activeSpan > effGap) {
+                        ctx.fillStyle = cssRgba(dotCol, 1.0);
+                        ctx.beginPath();
+                        ctx.arc(cx + r, cy, lw * 0.36, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                 }
             }
 

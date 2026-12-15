@@ -16,11 +16,12 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
 
     readonly property real dialSize: Math.round(172 * clockScale)
     readonly property color dialBg: variant === 0
         ? root.surfaceColor
-        : Colours.palette.m3primaryContainer
+        : root.primaryContainerColor
     readonly property color fgCol: variant === 0
         ? root.primaryColor
         : Colours.palette.m3onPrimaryContainer

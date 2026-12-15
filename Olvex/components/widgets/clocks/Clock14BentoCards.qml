@@ -15,6 +15,9 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
+    property color secondaryContainerColor: Colours.palette.m3secondaryContainer
+    property color tertiaryContainerColor: Colours.palette.m3tertiaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -36,7 +39,7 @@ Item {
             Layout.preferredWidth: Math.round(112 * root.s)
             radius: Math.round(26 * root.s)
             color: root.variant === 0
-                ? Colours.palette.m3primaryContainer
+                ? root.primaryContainerColor
                 : root.surfaceColor
 
             StyledText {
@@ -62,7 +65,7 @@ Item {
                 Layout.fillHeight: true
                 radius: Math.round(22 * root.s)
                 color: root.variant === 0
-                    ? Colours.palette.m3secondaryContainer
+                    ? root.secondaryContainerColor
                     : root.surfaceHighColor
 
                 StyledText {
@@ -83,8 +86,8 @@ Item {
                 Layout.preferredHeight: Math.round(38 * root.s)
                 radius: height / 2
                 color: root.variant === 0
-                    ? Colours.palette.m3tertiaryContainer
-                    : root.primaryColor
+                    ? root.tertiaryContainerColor
+                    : root.primaryContainerColor
 
                 RowLayout {
                     anchors.centerIn: parent
@@ -96,7 +99,7 @@ Item {
                         radius: width / 2
                         color: root.variant === 0
                             ? Colours.palette.m3onTertiaryContainer
-                            : Colours.palette.m3onPrimary
+                            : Colours.palette.m3onPrimaryContainer
                         opacity: (Time.seconds % 2 === 0) ? 1.0 : 0.35
                         Behavior on opacity {
                             Anim { duration: Tokens.anim.durations.small }
@@ -107,7 +110,7 @@ Item {
                         text: Time.format("ddd d").toUpperCase()
                         color: root.variant === 0
                             ? Colours.palette.m3onTertiaryContainer
-                            : Colours.palette.m3onPrimary
+                            : Colours.palette.m3onPrimaryContainer
                         textPointSize: Math.max(7, Math.round(10 * root.s))
                         font.weight: Font.Bold
                         font.letterSpacing: 0.7 * root.s

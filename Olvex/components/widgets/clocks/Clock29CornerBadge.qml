@@ -17,6 +17,9 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
+    property color secondaryContainerColor: Colours.palette.m3secondaryContainer
+    property color tertiaryContainerColor: Colours.palette.m3tertiaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -57,7 +60,7 @@ Item {
                 Layout.preferredWidth: Math.round(102 * root.s)
                 radius: Math.round(20 * root.s)
                 color: root.variant === 0
-                    ? Colours.palette.m3primaryContainer
+                    ? root.primaryContainerColor
                     : root.surfaceHighColor
 
                 ColumnLayout {
@@ -103,8 +106,8 @@ Item {
                     Layout.fillHeight: true
                     radius: Math.round(20 * root.s)
                     color: root.variant === 0
-                        ? Colours.palette.m3tertiaryContainer
-                        : Colours.palette.m3primaryContainer
+                        ? root.tertiaryContainerColor
+                        : root.primaryContainerColor
 
                     ColumnLayout {
                         anchors.centerIn: parent
@@ -141,7 +144,7 @@ Item {
                     Layout.preferredHeight: Math.round(58 * root.s)
                     radius: Math.round(18 * root.s)
                     color: root.variant === 0
-                        ? Colours.palette.m3secondaryContainer
+                        ? root.secondaryContainerColor
                         : root.surfaceHighColor
 
                     ColumnLayout {

@@ -45,7 +45,11 @@ Item {
                 property int secVal: Time.seconds
                 property color onCol: root.primaryColor
                 property color accentCol: root.tertiaryColor
-                property color offCol: Qt.alpha(root.onSurfaceColor, 0.11)
+                property color offCol: root.onSurfaceColor
+
+                function cssRgba(c, a) {
+                    return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + (a !== undefined ? a : c.a) + ")";
+                }
 
                 onHStrChanged: requestPaint()
                 onMStrChanged: requestPaint()
@@ -87,7 +91,7 @@ Item {
                         for (let row = 0; row < 7; row++) {
                             for (let col = 0; col < 5; col++) {
                                 const lit = g[row][col] === "1";
-                                ctx.fillStyle = lit ? onCol : offCol;
+                                ctx.fillStyle = lit ? cssRgba(onCol, 1.0) : cssRgba(offCol, 0.16);
                                 ctx.beginPath();
                                 ctx.arc((startCol + col + 0.5) * stepX, (row + 0.5) * stepY, r, 0, Math.PI * 2);
                                 ctx.fill();
@@ -100,7 +104,7 @@ Item {
 
                     // Colon at col 12, rows 2 and 4
                     const colonLit = (secVal % 2) === 0;
-                    ctx.fillStyle = colonLit ? accentCol : offCol;
+                    ctx.fillStyle = colonLit ? cssRgba(accentCol, 1.0) : cssRgba(offCol, 0.16);
                     ctx.beginPath();
                     ctx.arc(12.5 * stepX, 2.5 * stepY, r * 1.1, 0, Math.PI * 2);
                     ctx.fill();

@@ -13,6 +13,8 @@ Item {
     property color secondaryColor: Colours.palette.m3secondary
     property color tertiaryColor: Colours.palette.m3tertiary
     property color onSurfaceColor: Colours.palette.m3onSurface
+    property color surfaceColor: Colours.palette.m3surfaceContainerHigh
+    property color tertiaryContainerColor: Colours.palette.m3tertiaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -51,7 +53,7 @@ Item {
             implicitWidth: Math.round(dateLbl.implicitWidth + 18 * root.s)
             implicitHeight: Math.round(dateLbl.implicitHeight + 6 * root.s)
             radius: height / 2
-            color: Colours.palette.m3tertiaryContainer
+            color: root.tertiaryContainerColor
 
             StyledText {
                 id: dateLbl

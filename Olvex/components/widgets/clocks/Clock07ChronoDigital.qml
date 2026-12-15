@@ -54,7 +54,7 @@ Item {
         StyledText {
             visible: root.variant === 0
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.17
+            y: parent.height * 0.22 - height / 2
             text: Time.format("t").toUpperCase()
             color: root.primaryColor
             textPixelSize: Math.max(8, Math.round(parent.height * 0.068))
@@ -80,7 +80,7 @@ Item {
                 if (width <= 4 || height <= 4)
                     return;
                 ctx.save();
-                ctx.translate(width / 2, height / 2);
+                ctx.translate(width / 2, height * 0.54);
                 ctx.scale(0.68, 1.25);
                 const cssFam = /^(serif|sans-serif|monospace)$/i.test(fontFam) ? fontFam.toLowerCase() : ("'" + fontFam + "', sans-serif");
                 ctx.font = "800 " + Math.round(height * 0.72) + "px " + cssFam;
@@ -95,7 +95,7 @@ Item {
         StyledText {
             visible: root.showDatePill
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.75
+            y: parent.height * 0.78 - height / 2
             text: root.variant === 0
                 ? Time.format("ddd, d MMM").toUpperCase()
                 : Time.format("t").toUpperCase()

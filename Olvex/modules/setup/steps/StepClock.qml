@@ -101,21 +101,19 @@ Item {
                             anchors.margins: 12
                             spacing: Tokens.spacing.small
 
-                            StyledRect {
+                            Item {
                                 id: previewBox
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 74
-                                radius: Tokens.rounding.small
-                                color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 1)
-                                border.width: 0
-                                border.color: "transparent"
+                                Layout.fillHeight: true
                                 clip: true
 
                                 SharedClock {
                                     anchors.centerIn: parent
                                     clockStyle: styleCard.modelData.id
                                     styleVariant: styleCard.isSelected ? root.currentStyleVariant : 0
-                                    clockScale: 0.72
+                                    clockScale: 0.82
+                                    renderBase: 1.0
+                                    paused: !styleCard.isSelected && !cardHover.hovered
                                     showDatePill: true
                                     shadowEnabled: false
                                     syncFromLockState: false
@@ -127,8 +125,8 @@ Item {
                                     scale: {
                                         const w = Math.max(1, implicitWidth);
                                         const h = Math.max(1, implicitHeight);
-                                        const bw = Math.max(1, previewBox.width - 10);
-                                        const bh = Math.max(1, previewBox.height - 8);
+                                        const bw = Math.max(1, previewBox.width - 8);
+                                        const bh = Math.max(1, previewBox.height - 6);
                                         return Math.min(1.0, bw / w, bh / h);
                                     }
                                 }

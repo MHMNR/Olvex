@@ -58,12 +58,25 @@ Item {
         ? (Colours.light ? Colours.palette.m3surfaceContainerHighest : Qt.darker(Colours.palette.m3inverseSurface, 1.08))
         : (Colours.light ? Qt.lighter(Colours.palette.m3inverseSurface, 1.12) : Colours.palette.m3surfaceContainerHighest)
 
-    property color surfaceColor: (_lockedColors && _lockedColors.surfaceColor)
+    readonly property color _resolvedSurface: (_lockedColors && _lockedColors.surfaceColor)
         ? _lockedColors.surfaceColor
-        : (blurEnabled ? Qt.alpha(_baseSurfaceColor, 0.36) : _baseSurfaceColor)
-    property color surfaceHighColor: (_lockedColors && _lockedColors.surfaceHighColor)
+        : _baseSurfaceColor
+    readonly property color _resolvedSurfaceHigh: (_lockedColors && _lockedColors.surfaceHighColor)
         ? _lockedColors.surfaceHighColor
-        : (blurEnabled ? Qt.alpha(_baseSurfaceHighColor, 0.42) : _baseSurfaceHighColor)
+        : _baseSurfaceHighColor
+
+    property color surfaceColor: blurEnabled ? Qt.alpha(_resolvedSurface, 0.36) : _resolvedSurface
+    property color surfaceHighColor: blurEnabled ? Qt.alpha(_resolvedSurfaceHigh, 0.42) : _resolvedSurfaceHigh
+
+    readonly property color primaryContainerColor: blurEnabled
+        ? Qt.alpha(Colours.palette.m3primaryContainer, 0.48)
+        : Colours.palette.m3primaryContainer
+    readonly property color secondaryContainerColor: blurEnabled
+        ? Qt.alpha(Colours.palette.m3secondaryContainer, 0.48)
+        : Colours.palette.m3secondaryContainer
+    readonly property color tertiaryContainerColor: blurEnabled
+        ? Qt.alpha(Colours.palette.m3tertiaryContainer, 0.48)
+        : Colours.palette.m3tertiaryContainer
 
     property bool showDatePill: true
     property string dateDetailFormat: "d MMMM yyyy"
@@ -71,7 +84,7 @@ Item {
     property real shadowOpacity: 0.35
     property real shadowBlur: 0.6
 
-    readonly property real renderBase: 3.0
+    property real renderBase: 3.0
 
     function applyVectorText(item) {
         if (!item)
@@ -88,7 +101,16 @@ Item {
     implicitWidth: styleLoader.item ? Math.round(styleLoader.item.implicitWidth * (root.clockScale / root.renderBase)) : 0
     implicitHeight: styleLoader.item ? Math.round(styleLoader.item.implicitHeight * (root.clockScale / root.renderBase)) : 0
 
-    readonly property bool hasCardSurface: Boolean(styleLoader.item && ("surfaceColor" in styleLoader.item))
+    property Item _loadedClock: null
+    property bool _hasPaused: false
+    property bool _hasSurface: false
+    property bool _hasSurfaceHigh: false
+    property bool _hasPrimaryContainer: false
+    property bool _hasSecondaryContainer: false
+    property bool _hasTertiaryContainer: false
+    property bool _hasFrosted: false
+
+    readonly property bool hasCardSurface: root._hasSurface || root._hasPrimaryContainer || root._hasSecondaryContainer || root._hasTertiaryContainer
 
     // Frosted wallpaper blur clipped directly to the active clock's own card/dial shape (disabled for bare-digit clocks)
     Loader {
@@ -128,8 +150,8 @@ Item {
     }
 
     Binding {
-        when: styleLoader.item && ("paused" in styleLoader.item)
-        target: styleLoader.item
+        when: root._hasPaused && root._loadedClock !== null
+        target: root._hasPaused ? root._loadedClock : null
         property: "paused"
         value: root.paused
     }
@@ -144,7 +166,27 @@ Item {
             anchors.centerIn: parent
             transformOrigin: Item.Center
             scale: root.clockScale / root.renderBase
-            onLoaded: root.applyVectorText(item)
+            onSourceComponentChanged: {
+                root._loadedClock = null;
+                root._hasPaused = false;
+                root._hasSurface = false;
+                root._hasSurfaceHigh = false;
+                root._hasPrimaryContainer = false;
+                root._hasSecondaryContainer = false;
+                root._hasTertiaryContainer = false;
+                root._hasFrosted = false;
+            }
+            onLoaded: {
+                root.applyVectorText(item);
+                root._hasPaused = Boolean(item && ("paused" in item));
+                root._hasSurface = Boolean(item && ("surfaceColor" in item));
+                root._hasSurfaceHigh = Boolean(item && ("surfaceHighColor" in item));
+                root._hasPrimaryContainer = Boolean(item && ("primaryContainerColor" in item));
+                root._hasSecondaryContainer = Boolean(item && ("secondaryContainerColor" in item));
+                root._hasTertiaryContainer = Boolean(item && ("tertiaryContainerColor" in item));
+                root._hasFrosted = Boolean(item && ("frosted" in item));
+                root._loadedClock = item;
+            }
             sourceComponent: {
             switch (root.clockStyle) {
             case "scalloped": return scallopedComponent;
@@ -194,18 +236,50 @@ Item {
     }
 
     Binding {
-        target: styleLoader.item
+        target: root._hasSurface ? root._loadedClock : null
         property: "surfaceColor"
         value: root.surfaceColor
-        when: Boolean(styleLoader.item && ("surfaceColor" in styleLoader.item))
+        when: root._hasSurface && root._loadedClock !== null
         restoreMode: Binding.RestoreBindingOrValue
     }
 
     Binding {
-        target: styleLoader.item
+        target: root._hasSurfaceHigh ? root._loadedClock : null
         property: "surfaceHighColor"
         value: root.surfaceHighColor
-        when: Boolean(styleLoader.item && ("surfaceHighColor" in styleLoader.item))
+        when: root._hasSurfaceHigh && root._loadedClock !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
+    Binding {
+        target: root._hasPrimaryContainer ? root._loadedClock : null
+        property: "primaryContainerColor"
+        value: root.primaryContainerColor
+        when: root._hasPrimaryContainer && root._loadedClock !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
+    Binding {
+        target: root._hasSecondaryContainer ? root._loadedClock : null
+        property: "secondaryContainerColor"
+        value: root.secondaryContainerColor
+        when: root._hasSecondaryContainer && root._loadedClock !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
+    Binding {
+        target: root._hasTertiaryContainer ? root._loadedClock : null
+        property: "tertiaryContainerColor"
+        value: root.tertiaryContainerColor
+        when: root._hasTertiaryContainer && root._loadedClock !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
+    Binding {
+        target: root._hasFrosted ? root._loadedClock : null
+        property: "frosted"
+        value: root.blurEnabled
+        when: root._hasFrosted && root._loadedClock !== null
         restoreMode: Binding.RestoreBindingOrValue
     }
 

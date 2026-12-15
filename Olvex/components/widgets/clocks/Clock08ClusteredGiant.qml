@@ -26,9 +26,11 @@ Item {
             anchors.fill: parent
             property int mode: root.variant
             property color col: root.primaryColor
+            property color containerCol: Colours.palette.m3primaryContainer
             property string fontFam: Tokens.font.family.clock
             onModeChanged: requestPaint()
             onColChanged: requestPaint()
+            onContainerColChanged: requestPaint()
             onFontFamChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -53,7 +55,7 @@ Item {
 
                 for (let i = 0; i < nums.length; i++) {
                     if (mode === 0) {
-                        ctx.fillStyle = col;
+                        ctx.fillStyle = containerCol;
                         ctx.fillText(nums[i].n, nums[i].x, nums[i].y);
                     } else {
                         ctx.strokeStyle = col;
@@ -68,24 +70,24 @@ Item {
             angleDeg: Time.minutes * 6 + Time.seconds * 0.1
             handLength: 68 * root.s
             handWidth: 12 * root.s
-            handColor: root.primaryColor
-            slotColor: Colours.palette.m3surfaceContainer
-            hollow: root.variant === 1
+            handColor: Colours.palette.m3primary
+            slotColor: Colours.palette.m3onPrimary
+            hollow: false
         }
 
         SlottedHand {
             angleDeg: (Time.hours % 12) * 30 + Time.minutes * 0.5
             handLength: 48 * root.s
             handWidth: 8.5 * root.s
-            handColor: root.primaryColor
-            slotColor: Colours.palette.m3surfaceContainer
-            hollow: root.variant === 1
+            handColor: Colours.palette.m3tertiary
+            slotColor: Colours.palette.m3onTertiary
+            hollow: false
         }
 
         ContinuousSecondHand {
             handLength: 70 * root.s
             handWidth: Math.max(1.5, 2 * root.s)
-            handColor: root.variant === 0 ? root.tertiaryColor : root.primaryColor
+            handColor: Colours.palette.m3onPrimaryContainer
             active: root.visible
             paused: root.paused
         }
@@ -95,7 +97,7 @@ Item {
             height: width
             radius: width / 2
             anchors.centerIn: parent
-            color: root.variant === 0 ? root.primaryColor : Colours.palette.m3surfaceContainerLowest
+            color: Colours.palette.m3onPrimaryContainer
         }
     }
 }

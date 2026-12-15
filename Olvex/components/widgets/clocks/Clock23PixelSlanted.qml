@@ -15,6 +15,7 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color tertiaryContainerColor: Colours.palette.m3tertiaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -69,7 +70,7 @@ Item {
             implicitWidth: Math.round(minTxt.implicitWidth + (root.variant === 0 ? 28 * root.s : 8 * root.s))
             implicitHeight: Math.round(minTxt.implicitHeight + (root.variant === 0 ? 4 * root.s : 0))
             radius: Math.round(18 * root.s)
-            color: root.variant === 0 ? Colours.palette.m3tertiaryContainer : "transparent"
+            color: root.variant === 0 ? root.tertiaryContainerColor : "transparent"
 
             StyledText {
                 id: minTxt

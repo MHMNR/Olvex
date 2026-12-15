@@ -48,9 +48,13 @@ Item {
             property real secVal: root.smoothSeconds
             property int minVal: Time.minutes
             property int varIdx: root.variant
-            property color colTrack: Qt.alpha(root.onSurfaceColor, 0.10)
+            property color colTrack: root.onSurfaceColor
             property color colSec: root.tertiaryColor
             property color colMin: root.primaryColor
+
+            function cssRgba(c, a) {
+                return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + (a !== undefined ? a : c.a) + ")";
+            }
 
             onSecValChanged: requestPaint()
             onMinValChanged: requestPaint()
@@ -70,48 +74,80 @@ Item {
                 const cx = w / 2;
                 const cy = h / 2;
                 const startA = -Math.PI / 2;
-                const secFrac = secVal / 60.0;
-                const secAngle = startA + secFrac * Math.PI * 2;
+                const secFrac = Math.min(1.0, Math.max(0.0, secVal / 60.0));
+                const secSpan = secFrac * Math.PI * 2;
+                const secAngle = startA + secSpan;
 
                 // Outer second track
                 const rOuter = w * 0.435;
                 const lwOuter = Math.max(2, w * 0.032);
+                const gapOuter = (lwOuter * 1.45) / rOuter;
                 ctx.lineCap = "round";
 
-                ctx.strokeStyle = colTrack;
-                ctx.lineWidth = lwOuter;
-                ctx.beginPath();
-                ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-                ctx.stroke();
-
                 if (varIdx === 0) {
-                    ctx.strokeStyle = colSec;
+                    const effGapOuter = secSpan < gapOuter * 2 ? Math.min(gapOuter, secSpan * 0.5) : gapOuter;
+                    const remOuter = Math.PI * 2 - secSpan;
+                    ctx.strokeStyle = cssRgba(colTrack, 0.16);
+                    ctx.lineWidth = lwOuter;
+                    if (secSpan <= 0.002) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else if (remOuter > effGapOuter * 2) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rOuter, secAngle + effGapOuter, startA + Math.PI * 2 - effGapOuter);
+                        ctx.stroke();
+                    }
+
+                    if (secSpan > 0.002) {
+                        ctx.strokeStyle = cssRgba(colSec, 1.0);
+                        ctx.lineWidth = lwOuter;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rOuter, startA, secAngle);
+                        ctx.stroke();
+                    }
+                } else {
+                    // Variant 1: Outer subtle orbit track + inner M3 segmented minute progress ring
+                    ctx.strokeStyle = cssRgba(colTrack, 0.16);
                     ctx.lineWidth = lwOuter;
                     ctx.beginPath();
-                    ctx.arc(cx, cy, rOuter, startA, secAngle);
-                    ctx.stroke();
-                } else {
-                    // Variant 1: Inner minute progress ring + outer orbit dot
-                    const rInner = w * 0.375;
-                    const lwInner = Math.max(2, w * 0.026);
-                    ctx.strokeStyle = colTrack;
-                    ctx.lineWidth = lwInner;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, rInner, 0, Math.PI * 2);
+                    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
                     ctx.stroke();
 
-                    const minAngle = startA + (minVal / 60.0) * Math.PI * 2;
-                    ctx.strokeStyle = colMin;
+                    const rInner = w * 0.375;
+                    const lwInner = Math.max(2, w * 0.026);
+                    const minFrac = Math.min(1.0, Math.max(0.0, (minVal + secVal / 60.0) / 60.0));
+                    const minSpan = minFrac * Math.PI * 2;
+                    const minAngle = startA + minSpan;
+                    const gapInner = (lwInner * 1.45) / rInner;
+                    const effGapInner = minSpan < gapInner * 2 ? Math.min(gapInner, minSpan * 0.5) : gapInner;
+                    const remInner = Math.PI * 2 - minSpan;
+
+                    ctx.strokeStyle = cssRgba(colTrack, 0.16);
                     ctx.lineWidth = lwInner;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, rInner, startA, minAngle);
-                    ctx.stroke();
+                    if (minSpan <= 0.002) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rInner, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else if (remInner > effGapInner * 2) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rInner, minAngle + effGapInner, startA + Math.PI * 2 - effGapInner);
+                        ctx.stroke();
+                    }
+
+                    if (minSpan > 0.002) {
+                        ctx.strokeStyle = cssRgba(colMin, 1.0);
+                        ctx.lineWidth = lwInner;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rInner, startA, minAngle);
+                        ctx.stroke();
+                    }
                 }
 
                 // Orbiting second dot
                 const dotX = cx + Math.cos(secAngle) * rOuter;
                 const dotY = cy + Math.sin(secAngle) * rOuter;
-                ctx.fillStyle = colSec;
+                ctx.fillStyle = cssRgba(colSec, 1.0);
                 ctx.beginPath();
                 ctx.arc(dotX, dotY, Math.max(3, w * 0.036), 0, Math.PI * 2);
                 ctx.fill();

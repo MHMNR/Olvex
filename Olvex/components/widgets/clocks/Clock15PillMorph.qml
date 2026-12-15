@@ -15,6 +15,9 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
+    property color secondaryContainerColor: Colours.palette.m3secondaryContainer
+    property color tertiaryContainerColor: Colours.palette.m3tertiaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -26,18 +29,17 @@ Item {
     implicitHeight: variant === 0 ? staggeredCol.implicitHeight : stadiumCol.implicitHeight
 
     // Variant 0: Staggered M3 Capsules
-    Column {
+    ColumnLayout {
         id: staggeredCol
         anchors.centerIn: parent
         visible: root.variant === 0
         spacing: Math.round(8 * root.s)
 
         StyledRect {
-            x: 0
-            width: Math.round(166 * root.s)
-            height: Math.round(62 * root.s)
+            Layout.preferredWidth: Math.round(166 * root.s)
+            Layout.preferredHeight: Math.round(62 * root.s)
             radius: height / 2
-            color: Colours.palette.m3primaryContainer
+            color: root.primaryContainerColor
 
             RowLayout {
                 anchors.centerIn: parent
@@ -63,11 +65,11 @@ Item {
         }
 
         StyledRect {
-            x: Math.round(28 * root.s)
-            width: Math.round(166 * root.s)
-            height: Math.round(62 * root.s)
+            Layout.leftMargin: Math.round(28 * root.s)
+            Layout.preferredWidth: Math.round(166 * root.s)
+            Layout.preferredHeight: Math.round(62 * root.s)
             radius: height / 2
-            color: Colours.palette.m3tertiaryContainer
+            color: root.tertiaryContainerColor
 
             RowLayout {
                 anchors.centerIn: parent
@@ -133,7 +135,7 @@ Item {
                 width: Math.round(92 * root.s)
                 height: Math.round(74 * root.s)
                 radius: height / 2
-                color: Colours.palette.m3secondaryContainer
+                color: root.secondaryContainerColor
 
                 StyledText {
                     anchors.centerIn: parent

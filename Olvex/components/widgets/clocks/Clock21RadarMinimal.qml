@@ -60,14 +60,14 @@ Item {
 
                 const cx = w / 2;
                 const cy = h / 2;
-                const r = w * 0.44;
+                const r = w * 0.42;
                 const endA = -Math.PI / 2 + (secVal / 60.0) * Math.PI * 2;
                 const steps = 12;
                 const span = Math.PI * 0.45;
                 for (let i = 0; i < steps; i++) {
                     const a0 = endA - span * (1 - i / steps);
                     const a1 = endA - span * (1 - (i + 1) / steps);
-                    ctx.fillStyle = Qt.alpha(sweepCol, 0.018 * (i + 1));
+                    ctx.fillStyle = "rgba(" + Math.round(sweepCol.r * 255) + "," + Math.round(sweepCol.g * 255) + "," + Math.round(sweepCol.b * 255) + "," + (0.018 * (i + 1)) + ")";
                     ctx.beginPath();
                     ctx.moveTo(cx, cy);
                     ctx.arc(cx, cy, r, a0, a1);
@@ -136,7 +136,7 @@ Item {
         }
 
         ContinuousSecondHand {
-            handLength: dial.height * 0.41
+            handLength: dial.height * 0.42
             handWidth: Math.max(1.5, 2 * root.clockScale)
             handColor: root.tertiaryColor
             active: root.visible

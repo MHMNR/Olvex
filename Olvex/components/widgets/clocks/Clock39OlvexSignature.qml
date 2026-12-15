@@ -19,6 +19,7 @@ Item {
     property color onSurfaceColor: Colours.palette.m3onSurface
     property color surfaceColor: Colours.palette.m3surfaceContainerHigh
     property color surfaceHighColor: Colours.palette.m3surfaceContainerHighest
+    property color primaryContainerColor: Colours.palette.m3primaryContainer
     property bool showDatePill: true
 
     readonly property real s: 0.90 * clockScale
@@ -154,7 +155,7 @@ Item {
                     implicitWidth: Math.round(userTxt.implicitWidth + 16 * root.s)
                     implicitHeight: Math.round(userTxt.implicitHeight + 5 * root.s)
                     radius: height / 2
-                    color: Colours.palette.m3primaryContainer
+                    color: root.primaryContainerColor
 
                     StyledText {
                         id: userTxt
@@ -219,7 +220,7 @@ Item {
         implicitWidth: Math.round(258 * root.s)
         implicitHeight: Math.round(140 * root.s)
         radius: Math.round(30 * root.s)
-        color: Colours.palette.m3primaryContainer
+        color: root.primaryContainerColor
 
         ColumnLayout {
             anchors.centerIn: parent
