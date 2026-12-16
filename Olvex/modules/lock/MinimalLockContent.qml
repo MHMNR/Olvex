@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import QtQuick.Window
 import Quickshell
 import Quickshell.Bluetooth
@@ -17,7 +16,6 @@ import qs.components.images
 import qs.components.widgets
 import qs.services
 import qs.utils
-import "cat"
 
 Item {
     id: root
@@ -29,6 +27,10 @@ Item {
     required property var screen
 
     readonly property string userName: Paths.home.split("/").pop() || "user"
+    readonly property string displayUserName: userName.length > 0
+        ? (userName.charAt(0).toUpperCase() + userName.slice(1))
+        : userName
+
     readonly property real elementOpacity: {
         const v = GlobalConfig.lock.minimalOpacity;
         if (v === undefined || v === null || Number.isNaN(v))
@@ -41,11 +43,11 @@ Item {
 
     readonly property color pillSurfaceColor: Qt.alpha(
         Colours.palette.m3surfaceContainerHigh,
-        root.blurActive ? Math.min(1.0, root.elementOpacity * 0.64) : root.elementOpacity
+        root.blurActive ? Math.min(1.0, root.elementOpacity * 0.68) : root.elementOpacity
     )
 
     readonly property int vOffset: 84
-    readonly property int authOffset: 48
+    readonly property int authOffset: 44
     readonly property bool isTransitioning: entranceAnim.running || exitAnim.running
     property bool morphReady: false
     property bool canMorphClock: false
@@ -93,13 +95,13 @@ Item {
         }
     }
 
-    // ── Reusable Minimal Glass Plate ─────────────────────────────────────────
+    // ── Safe Frosted Glass Backdrop Plate ────────────────────────────────────
     component MinimalBlurPlate: StyledClippingRect {
         id: plate
         required property Item targetItem
         property real plateRadius: targetItem ? targetItem.radius : Tokens.rounding.large
         property real motionOffset: targetItem && targetItem.motionOffset !== undefined ? targetItem.motionOffset : 0
-        readonly property bool blurActive: root.blurActive
+        readonly property bool blurActive: root.blurActive && plate.Window.window !== null
 
         anchors.fill: parent
         radius: plateRadius
@@ -107,6 +109,7 @@ Item {
         color: "transparent"
 
         ShaderEffectSource {
+            id: blurSrc
             anchors.fill: parent
             sourceItem: plate.blurActive ? root.lock.blurredWallpaper : null
             textureSize: Qt.size(128, 64)
@@ -125,8 +128,9 @@ Item {
                     plate.targetItem.height * s
                 );
             }
-            live: true
+            live: plate.blurActive
             smooth: true
+            Component.onDestruction: blurSrc.sourceItem = null
         }
     }
 
@@ -190,10 +194,14 @@ Item {
                 statusPill.expanded = false;
                 mediaPill.expanded = false;
                 entranceAnim.stop();
+                errorShakeAnim.stop();
+                authShakeTrans.x = 0;
                 root.canMorphClock = root.prepareClockMorph();
                 exitAnim.start();
             } else if (root.lock && root.lock.locked) {
                 exitAnim.stop();
+                errorShakeAnim.stop();
+                authShakeTrans.x = 0;
                 root.morphReady = false;
                 root.canMorphClock = false;
                 root.entranceStarted = false;
@@ -203,9 +211,11 @@ Item {
                 minimalClock.scale = 1.0;
                 minimalClock.opacity = 1.0;
                 topBarTrans.y = 0;
+                clockMetaTrans.y = 0;
+                weatherGlance.opacity = 1;
                 authTrans.y = 0;
                 bottomBarTrans.y = 0;
-                authCapsule.opacity = 1;
+                authStack.opacity = 1;
             }
         }
     }
@@ -260,6 +270,29 @@ Item {
             }
         }
 
+        // Weather glance chip settles below clock
+        SequentialAnimation {
+            PauseAnimation { duration: 110 }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: clockMetaTrans
+                    property: "y"
+                    from: -12
+                    to: 0
+                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    easing: Tokens.anim.expressiveDefaultSpatial
+                }
+                NumberAnimation {
+                    target: weatherGlance
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Tokens.anim.durations.normal
+                    easing: Tokens.anim.standardDecel
+                }
+            }
+        }
+
         SequentialAnimation {
             PauseAnimation { duration: 90 }
             ParallelAnimation {
@@ -272,7 +305,7 @@ Item {
                     easing: Tokens.anim.expressiveDefaultSpatial
                 }
                 NumberAnimation {
-                    target: authCapsule
+                    target: authStack
                     property: "opacity"
                     from: 0
                     to: 1
@@ -344,6 +377,23 @@ Item {
 
         ParallelAnimation {
             NumberAnimation {
+                target: clockMetaTrans
+                property: "y"
+                to: -12
+                duration: 220
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: weatherGlance
+                property: "opacity"
+                to: 0
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        ParallelAnimation {
+            NumberAnimation {
                 target: authTrans
                 property: "y"
                 to: root.authOffset
@@ -352,7 +402,7 @@ Item {
                 easing.bezierCurve: [0.32, 0.72, 0.0, 1.0, 1, 1]
             }
             NumberAnimation {
-                target: authCapsule
+                target: authStack
                 property: "opacity"
                 to: 0
                 duration: 210
@@ -381,7 +431,7 @@ Item {
         }
     }
 
-    // ── Top Whisper-Quiet Status Strip ───────────────────────────────────────
+    // ── Top-Right Whisper-Quiet Status & Notification Pill ──────────────────
     Item {
         id: topBar
         z: 20
@@ -395,39 +445,6 @@ Item {
         height: 36
         transform: Translate { id: topBarTrans; y: -root.vOffset }
 
-        // Left OS Pill
-        Item {
-            id: osPill
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: osLabel.implicitWidth + Tokens.padding.large * 2
-            implicitHeight: 34
-            property real radius: height / 2
-            property real motionOffset: topBarTrans.y
-
-            MinimalBlurPlate {
-                targetItem: osPill
-                plateRadius: osPill.radius
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: osPill.radius
-                color: root.pillSurfaceColor
-                Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
-            }
-
-            StyledText {
-                id: osLabel
-                anchors.centerIn: parent
-                text: SysInfo.osName || SysInfo.osPrettyName || "Arch Linux"
-                color: Qt.alpha(Colours.palette.m3onSurface, 0.9)
-                textPointSize: Tokens.font.size.small
-                font.weight: Font.Medium
-            }
-        }
-
-        // Right Status & Notification Pill (MediaMorphOverlay-matched Container Transform)
         Item {
             id: statusPill
             anchors.top: parent.top
@@ -579,11 +596,13 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: statusPill.radius
+                border.width: 0
+                border.color: "transparent"
                 color: root.pillSurfaceColor
                 Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
             }
 
-            // Header strip (always pinned top-right of statusPill)
+            // Header strip (pinned top-right of statusPill)
             Item {
                 id: statusHeader
                 anchors.top: parent.top
@@ -643,6 +662,8 @@ Item {
                             width: 7
                             height: 7
                             radius: 3.5
+                            border.width: 0
+                            border.color: "transparent"
                             color: Colours.palette.m3primary
                             anchors.top: parent.top
                             anchors.right: parent.right
@@ -813,7 +834,7 @@ Item {
         }
     }
 
-    // ── Center Column: SharedClock (Upper) + Frosted Auth Capsule (Lower) ───
+    // ── Center Stage: Unified Editorial Horizon Spine ───────────────────────
     Item {
         id: centerArea
         anchors {
@@ -825,11 +846,11 @@ Item {
             rightMargin: Tokens.padding.large
         }
 
-        // SharedClock (Upper-Center Hero Morph Slot)
+        // Upper-Center SharedClock (Hero Morph Slot)
         Item {
             id: clockSlot
             anchors.top: parent.top
-            anchors.topMargin: 28
+            anchors.topMargin: Math.max(36, Math.round(centerArea.height * 0.09))
             anchors.horizontalCenter: parent.horizontalCenter
             implicitWidth: minimalClock.implicitWidth
             implicitHeight: minimalClock.implicitHeight
@@ -867,296 +888,449 @@ Item {
             }
         }
 
-        // Compact Frosted Auth Capsule
+        // Live Weather Glance Chip directly below clock (M3 Expressive shape icon)
         Item {
-            id: authCapsule
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 24
+            id: weatherGlance
+            anchors.top: clockSlot.bottom
+            anchors.topMargin: 14
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(336, parent.width - Tokens.padding.large * 2)
-            implicitHeight: authCol.implicitHeight + Tokens.padding.large * 2
-            property real radius: Tokens.rounding.large
-            property real motionOffset: authTrans.y
+            visible: Weather.hasData
+            implicitWidth: Math.min(centerArea.width - 48, weatherRow.implicitWidth + 16)
+            implicitHeight: 36
+            width: implicitWidth
+            height: implicitHeight
+            property real radius: 18
+            property real motionOffset: clockMetaTrans.y
             opacity: 0
-            transform: Translate { id: authTrans; y: root.authOffset }
+            transform: Translate { id: clockMetaTrans; y: -12 }
 
             MinimalBlurPlate {
-                targetItem: authCapsule
-                plateRadius: authCapsule.radius
+                targetItem: weatherGlance
+                plateRadius: weatherGlance.radius
             }
 
             Rectangle {
                 anchors.fill: parent
-                radius: authCapsule.radius
-                color: Qt.alpha(
-                    Colours.palette.m3surfaceContainerHigh,
-                    root.blurActive ? Math.min(1.0, root.elementOpacity * 0.70) : root.elementOpacity
-                )
+                radius: weatherGlance.radius
+                border.width: 0
+                border.color: "transparent"
+                color: root.pillSurfaceColor
                 Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
             }
 
-            ColumnLayout {
-                id: authCol
-                anchors {
-                    fill: parent
-                    margins: Tokens.padding.large
-                }
-                spacing: Tokens.spacing.normal
+            Row {
+                id: weatherRow
+                anchors.centerIn: parent
+                spacing: 8
 
-                // User Avatar + Name + Auth Status
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing.normal
+                Item {
+                    width: 24
+                    height: 24
+                    anchors.verticalCenter: parent.verticalCenter
 
-                    // Avatar with spinning M3 Cookie12Sided shape mask
-                    Item {
-                        id: avatarHost
-                        Layout.preferredWidth: 48
-                        Layout.preferredHeight: 48
-                        Layout.alignment: Qt.AlignVCenter
-
-                        property real spin: 0
-
-                        Timer {
-                            id: spinTimer
-                            interval: 33
-                            repeat: true
-                            running: root.visible && (!root.lock || (root.lock.contentReady && !root.lock.unlocking)) && !entranceAnim.running && !exitAnim.running
-                            onTriggered: {
-                                avatarHost.spin = (avatarHost.spin <= 0.6) ? 360 : (avatarHost.spin - 0.6);
-                            }
-                        }
-
-                        // Spinning 12-sided ring
-                        MaterialShape {
-                            anchors.fill: parent
-                            z: 0
-                            implicitSize: 48
-                            shape: MaterialShape.Cookie12Sided
-                            color: Colours.layer(Colours.palette.m3primaryContainer, 1)
-                            rotation: avatarHost.spin
-                        }
-
-                        // Spinning mask for clipping
-                        Item {
-                            id: avatarMaskWrap
-                            anchors.fill: parent
-                            visible: false
-                            z: 0
-                            layer.enabled: true
-
-                            MaterialShape {
-                                implicitSize: 48
-                                shape: MaterialShape.Cookie12Sided
-                                color: "white"
-                                rotation: avatarHost.spin
-                            }
-                        }
-
-                        // Fallback avatar (when no image)
-                        Item {
-                            anchors.fill: parent
-                            visible: faceImage.status !== Image.Ready
-                            z: 1
-                            layer.enabled: true
-                            layer.effect: Mask {
-                                maskSource: avatarMaskWrap
-                            }
-
-                            MaterialShape {
-                                anchors.centerIn: parent
-                                implicitSize: 36
-                                shape: MaterialShape.Circle
-                                color: Qt.alpha(Colours.palette.m3secondaryContainer, 0.55)
-                            }
-
-                            MaterialIcon {
-                                anchors.centerIn: parent
-                                text: "person"
-                                color: Colours.palette.m3onPrimaryContainer
-                                iconPointSize: 18
-                            }
-                        }
-
-                        // Actual user face image
-                        CachingImage {
-                            id: faceImage
-                            anchors.fill: parent
-                            z: 1
-                            path: `${Paths.home}/.face`
-                            layer.enabled: true
-                            layer.effect: Mask {
-                                maskSource: avatarMaskWrap
-                            }
-                        }
+                    MaterialShape {
+                        anchors.fill: parent
+                        shape: Weather.isDay ? MaterialShape.Sunny : MaterialShape.Cookie7Sided
+                        color: Colours.palette.m3primaryContainer
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: Weather.icon
+                        iconPointSize: 14
+                        color: Colours.palette.m3onPrimaryContainer
+                    }
+                }
 
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: root.userName
-                            color: Colours.palette.m3onSurface
-                            textPointSize: Tokens.font.size.normal
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 260)
+                    text: Weather.city
+                        ? `${Weather.temp} · ${Weather.description} · ${Weather.city}`
+                        : `${Weather.temp} · ${Weather.description}`
+                    color: Colours.palette.m3onSurface
+                    textPointSize: Tokens.font.size.small
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        // Lower-Center Signature Sculpted Auth Assembly
+        ColumnLayout {
+            id: authStack
+            readonly property real mediaLift: mediaPill.visible ? Math.max(0, mediaPill.height - 44) : 0
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Math.max(24, Math.round(centerArea.height * 0.05)) + mediaLift
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(368, centerArea.width - 32)
+            spacing: 12
+            opacity: 0
+            transform: Translate { id: authTrans; y: root.authOffset }
+
+            // 72x72 Avatar Crest + Live Status Clover Micro-Badge
+            Item {
+                id: avatarHost
+                Layout.preferredWidth: 72
+                Layout.preferredHeight: 72
+                Layout.alignment: Qt.AlignHCenter
+
+                property real spin: 0
+
+                Timer {
+                    id: spinTimer
+                    interval: 33
+                    repeat: true
+                    running: root.visible && (!root.lock || (root.lock.contentReady && !root.lock.unlocking)) && !entranceAnim.running && !exitAnim.running
+                    onTriggered: {
+                        avatarHost.spin = (avatarHost.spin <= 0.6) ? 360 : (avatarHost.spin - 0.6);
+                    }
+                }
+
+                // Spinning 12-sided M3 Expressive backing ring
+                MaterialShape {
+                    anchors.fill: parent
+                    z: 0
+                    implicitSize: 72
+                    shape: MaterialShape.Cookie12Sided
+                    color: Colours.layer(Colours.palette.m3primaryContainer, 1)
+                    rotation: avatarHost.spin
+                }
+
+                // Spinning mask source for clipping
+                Item {
+                    id: avatarMaskWrap
+                    anchors.fill: parent
+                    visible: false
+                    z: 0
+                    layer.enabled: true
+
+                    MaterialShape {
+                        implicitSize: 72
+                        shape: MaterialShape.Cookie12Sided
+                        color: "white"
+                        rotation: avatarHost.spin
+                    }
+                }
+
+                // Fallback avatar (when no ~/.face image)
+                Item {
+                    anchors.fill: parent
+                    visible: faceImage.status !== Image.Ready
+                    z: 1
+                    layer.enabled: visible && avatarMaskWrap.Window.window !== null
+                    layer.effect: Mask {
+                        maskSource: avatarMaskWrap
+                    }
+
+                    MaterialShape {
+                        anchors.centerIn: parent
+                        implicitSize: 52
+                        shape: MaterialShape.Circle
+                        color: Qt.alpha(Colours.palette.m3secondaryContainer, 0.65)
+                    }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: "person"
+                        color: Colours.palette.m3onPrimaryContainer
+                        iconPointSize: 26
+                    }
+                }
+
+                // Actual user face image
+                CachingImage {
+                    id: faceImage
+                    anchors.fill: parent
+                    z: 1
+                    path: `${Paths.home}/.face`
+                    layer.enabled: visible && avatarMaskWrap.Window.window !== null
+                    layer.effect: Mask {
+                        maskSource: avatarMaskWrap
+                    }
+                }
+
+                // Live Auth Status Clover4Leaf Micro-Badge
+                Item {
+                    id: statusCrestBadge
+                    z: 2
+                    width: 22
+                    height: 22
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: -1
+                    anchors.bottomMargin: -1
+
+                    MaterialShape {
+                        anchors.fill: parent
+                        shape: MaterialShape.Clover4Leaf
+                        color: hintText.isError
+                            ? Colours.palette.m3error
+                            : (root.pam.isVerifying ? Colours.palette.m3tertiary : Colours.palette.m3primary)
+
+                        Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
+                    }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        iconPointSize: 12
+                        text: hintText.isError
+                            ? "priority_high"
+                            : (root.pam.fprint.active ? "fingerprint" : "lock")
+                        color: hintText.isError
+                            ? Colours.palette.m3onError
+                            : (root.pam.isVerifying ? Colours.palette.m3onTertiary : Colours.palette.m3onPrimary)
+                    }
+                }
+            }
+
+            // Editorial Greeting + Dynamic Hint/Error Chip
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: {
+                        const h = Time.hours;
+                        const greet = (h >= 5 && h < 12) ? qsTr("Good morning")
+                            : (h >= 12 && h < 17) ? qsTr("Good afternoon")
+                            : (h >= 17 && h < 21) ? qsTr("Good evening")
+                            : qsTr("Good night");
+                        return `${greet}, ${root.displayUserName}`;
+                    }
+                    color: Colours.palette.m3onSurface
+                    textPointSize: Tokens.font.size.extraLarge
+                    font.weight: Font.Bold
+                    font.letterSpacing: -0.3
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                }
+
+                StyledRect {
+                    id: hintChip
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitHeight: 26
+                    implicitWidth: Math.min(340, hintText.implicitWidth + (hintText.isError ? 24 : 8))
+                    radius: 13
+                    border.width: 0
+                    border.color: "transparent"
+                    color: hintText.isError ? Colours.palette.m3errorContainer : "transparent"
+
+                    Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
+                    Behavior on implicitWidth {
+                        NumberAnimation { duration: Tokens.anim.durations.small; easing.type: Easing.OutCubic }
+                    }
+
+                    StyledText {
+                        id: hintText
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, 316)
+
+                        readonly property string defaultMsg: root.pam.fprint.available
+                            ? qsTr("Enter password or touch sensor")
+                            : qsTr("Enter password to unlock")
+                        readonly property bool isError: {
+                            const p = root.pam;
+                            return p.state === "error" || p.state === "fail"
+                                || p.fprintState === "error" || p.fprintState === "fail";
                         }
 
-                        StyledText {
-                            id: hintText
-                            Layout.fillWidth: true
+                        text: {
+                            const p = root.pam;
+                            if (p.fprintState === "error")
+                                return qsTr("FP Error: %1").arg(p.fprint.message);
+                            if (p.state === "error")
+                                return qsTr("Error: %1").arg(p.passwd.message);
+                            if (p.lockMessage)
+                                return p.lockMessage;
+                            if (p.state === "fail")
+                                return p.fprint.available
+                                    ? qsTr("Incorrect password. Try fingerprint.")
+                                    : qsTr("Incorrect password. Try again.");
+                            if (p.fprintState === "fail")
+                                return qsTr("Fingerprint not recognized.");
+                            return defaultMsg;
+                        }
 
-                            readonly property string defaultMsg: root.pam.fprint.available
-                                ? qsTr("Enter password or touch sensor")
-                                : qsTr("Enter password to unlock")
-                            readonly property bool isError: {
-                                const p = root.pam;
-                                return p.state === "error" || p.state === "fail"
-                                    || p.fprintState === "error" || p.fprintState === "fail";
-                            }
+                        color: isError ? Colours.palette.m3onErrorContainer : Qt.alpha(Colours.palette.m3onSurface, 0.78)
+                        textPointSize: Tokens.font.size.small
+                        font.weight: isError ? Font.Medium : Font.Normal
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
 
-                            text: {
-                                const p = root.pam;
-                                if (p.fprintState === "error")
-                                    return qsTr("FP Error: %1").arg(p.fprint.message);
-                                if (p.state === "error")
-                                    return qsTr("Error: %1").arg(p.passwd.message);
-                                if (p.lockMessage)
-                                    return p.lockMessage;
-                                if (p.state === "fail")
-                                    return p.fprint.available
-                                        ? qsTr("Incorrect password. Try fingerprint.")
-                                        : qsTr("Incorrect password. Try again.");
-                                if (p.fprintState === "fail")
-                                    return qsTr("Fingerprint not recognized.");
-                                return defaultMsg;
-                            }
+                        Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
+                    }
+                }
+            }
 
-                            color: isError ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
-                            textPointSize: Tokens.font.size.small
-                            elide: Text.ElideRight
+            // Signature Sculpted Password Pill (54px tall, r=27 -> 6px pad -> 42px inner controls, r=21)
+            Item {
+                id: authPill
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.min(356, centerArea.width - 48)
+                Layout.preferredHeight: 54
+                property real radius: 27
+                property real motionOffset: authTrans.y + authShakeTrans.x + authStack.y
+                transform: Translate { id: authShakeTrans; x: 0 }
+
+                MinimalBlurPlate {
+                    targetItem: authPill
+                    plateRadius: authPill.radius
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: authPill.radius
+                    border.width: 0
+                    border.color: "transparent"
+                    color: passInputHover.hovered
+                        ? Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.78) : Math.min(1.0, root.elementOpacity + 0.08))
+                        : root.pillSurfaceColor
+
+                    Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
+                }
+
+                HoverHandler {
+                    id: passInputHover
+                    cursorShape: Qt.IBeamCursor
+                }
+
+                TapHandler {
+                    onTapped: root.forceActiveFocus()
+                    cursorShape: Qt.IBeamCursor
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    spacing: 8
+
+                    // Leading 42x42 M3 Expressive Shape Badge (Cookie7Sided / Clover4Leaf / SoftBurst)
+                    Item {
+                        Layout.preferredWidth: 42
+                        Layout.preferredHeight: 42
+
+                        MaterialShape {
+                            anchors.fill: parent
+                            shape: hintText.isError
+                                ? MaterialShape.SoftBurst
+                                : (root.pam.fprint.active ? MaterialShape.Clover4Leaf : MaterialShape.Cookie7Sided)
+                            color: hintText.isError
+                                ? Colours.palette.m3errorContainer
+                                : Colours.palette.m3secondaryContainer
+                            animationDuration: Tokens.anim.durations.expressiveFastSpatial
+                            animationEasing: Tokens.anim.expressiveFastSpatial
 
                             Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
                         }
-                    }
-                }
 
-                // Pill Password Bar
-                StyledRect {
-                    id: inputRow
-                    Layout.fillWidth: true
-                    implicitHeight: 44
-                    radius: Tokens.rounding.full
-                    color: passInputHover.hovered
-                        ? Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.84 : 0.98)
-                        : Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.72 : 0.90)
-
-                    HoverHandler {
-                        id: passInputHover
-                        cursorShape: Qt.IBeamCursor
-                    }
-
-                    TapHandler {
-                        onTapped: root.forceActiveFocus()
-                        cursorShape: Qt.IBeamCursor
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        spacing: Tokens.spacing.small
-
-                        // Fingerprint / Lock Cue
-                        Item {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-
-                            MaterialIcon {
-                                id: fprintIcon
-                                anchors.centerIn: parent
-                                animate: true
-                                iconPointSize: 18
-                                text: {
-                                    if (root.pam.fprint.tries >= GlobalConfig.lock.maxFprintTries)
-                                        return "fingerprint_off";
-                                    if (root.pam.fprint.active)
-                                        return "fingerprint";
-                                    return "lock";
-                                }
-                                color: root.pam.fprint.tries >= GlobalConfig.lock.maxFprintTries
-                                    ? Colours.palette.m3error
-                                    : Colours.palette.m3onSurfaceVariant
-                                opacity: root.pam.isVerifying ? 0 : 1
-                                Behavior on opacity { Anim {} }
+                        MaterialIcon {
+                            id: fprintIcon
+                            anchors.centerIn: parent
+                            animate: true
+                            iconPointSize: 18
+                            text: {
+                                if (hintText.isError)
+                                    return "error";
+                                if (root.pam.fprint.tries >= GlobalConfig.lock.maxFprintTries)
+                                    return "fingerprint_off";
+                                if (root.pam.fprint.active)
+                                    return "fingerprint";
+                                return "lock";
                             }
+                            color: hintText.isError
+                                ? Colours.palette.m3onErrorContainer
+                                : Colours.palette.m3onSecondaryContainer
+                            opacity: root.pam.isVerifying ? 0 : 1
+                            Behavior on opacity { Anim {} }
+                        }
 
-                            LoadingIndicator {
-                                anchors.centerIn: parent
-                                implicitSize: 18
-                                color: Colours.palette.m3primary
-                                animated: root.pam.isVerifying
-                                opacity: root.pam.isVerifying ? 1 : 0
-                                Behavior on opacity { Anim {} }
+                        LoadingIndicator {
+                            anchors.centerIn: parent
+                            implicitSize: 18
+                            color: Colours.palette.m3onSecondaryContainer
+                            animated: root.pam.isVerifying
+                            opacity: root.pam.isVerifying ? 1 : 0
+                            Behavior on opacity { Anim {} }
+                        }
+                    }
+
+                    InputField {
+                        id: inputField
+                        Layout.fillWidth: true
+                        pam: root.pam
+                    }
+
+                    // Trailing 42x42 Expressive Submit Button (r=21 concentric with 27 - 6 = 21)
+                    StyledRect {
+                        Layout.preferredWidth: 42
+                        Layout.preferredHeight: 42
+                        radius: 21
+                        border.width: 0
+                        border.color: "transparent"
+                        color: root.pam.buffer
+                            ? Colours.palette.m3primary
+                            : Colours.palette.m3surfaceContainerHighest
+                        scale: root.pam.buffer ? 1.04 : 1.0
+
+                        Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: Tokens.anim.durations.expressiveFastSpatial
+                                easing: Tokens.anim.expressiveFastSpatial
                             }
                         }
 
-                        InputField {
-                            id: inputField
-                            Layout.fillWidth: true
-                            pam: root.pam
-                        }
-
-                        // Circular Submit Button
-                        StyledRect {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-                            radius: 16
+                        StateLayer {
+                            radius: 21
                             color: root.pam.buffer
-                                ? Colours.palette.m3primary
-                                : Qt.alpha(Colours.palette.m3onSurface, 0.12)
+                                ? Colours.palette.m3onPrimary
+                                : Colours.palette.m3onSurface
+                            onClicked: root.pam.submit()
+                        }
 
-                            StateLayer {
-                                radius: 16
-                                color: root.pam.buffer
-                                    ? Colours.palette.m3onPrimary
-                                    : Colours.palette.m3onSurface
-                                onClicked: root.pam.submit()
-                            }
-
-                            MaterialIcon {
-                                anchors.centerIn: parent
-                                text: "arrow_forward"
-                                iconPointSize: 17
-                                color: root.pam.buffer
-                                    ? Colours.palette.m3onPrimary
-                                    : Colours.palette.m3onSurfaceVariant
-                                font.weight: Font.Medium
-                            }
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            text: "arrow_forward"
+                            iconPointSize: 18
+                            color: root.pam.buffer
+                                ? Colours.palette.m3onPrimary
+                                : Colours.palette.m3onSurfaceVariant
+                            font.weight: Font.Medium
                         }
                     }
                 }
+            }
 
-                Connections {
-                    target: root.pam
-                    function onFlashMsg() {
-                        flashAnim.restart();
-                    }
+            Connections {
+                target: root.pam
+                function onFlashMsg() {
+                    flashAnim.restart();
+                    errorShakeAnim.restart();
                 }
+            }
 
-                SequentialAnimation {
-                    id: flashAnim
-                    loops: 2
-                    NumberAnimation { target: hintText; property: "opacity"; to: 0.2; duration: 80 }
-                    NumberAnimation { target: hintText; property: "opacity"; to: 1.0; duration: 80 }
-                }
+            SequentialAnimation {
+                id: flashAnim
+                loops: 2
+                NumberAnimation { target: hintText; property: "opacity"; to: 0.2; duration: 80 }
+                NumberAnimation { target: hintText; property: "opacity"; to: 1.0; duration: 80 }
+            }
+
+            SequentialAnimation {
+                id: errorShakeAnim
+                NumberAnimation { target: authShakeTrans; property: "x"; to: -10; duration: 45; easing.type: Easing.OutCubic }
+                NumberAnimation { target: authShakeTrans; property: "x"; to: 10; duration: 55; easing.type: Easing.InOutCubic }
+                NumberAnimation { target: authShakeTrans; property: "x"; to: -6; duration: 50; easing.type: Easing.InOutCubic }
+                NumberAnimation { target: authShakeTrans; property: "x"; to: 6; duration: 45; easing.type: Easing.InOutCubic }
+                NumberAnimation { target: authShakeTrans; property: "x"; to: 0; duration: 45; easing.type: Easing.OutCubic }
             }
         }
     }
 
-    // ── Bottom Corner Controls ───────────────────────────────────────────────
+    // ── Bottom-Center Cohesive Utility Rail (Media Pill + Power Pill) ────────
     Item {
         id: bottomBar
         z: 20
@@ -1166,781 +1340,94 @@ Item {
             left: parent.left
             right: parent.right
             margins: Tokens.padding.large
+            bottomMargin: 22
         }
         height: 44
         transform: Translate { id: bottomBarTrans; y: root.vOffset }
 
-        // Bottom-Left: Olvex MediaMorphOverlay-Matched Shared-Element Morph Pill -> Card
-        Item {
-            id: mediaPill
+        Row {
+            id: utilityRail
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            clip: false
+            spacing: 10
 
-            property bool expanded: false
-            property real compactFade: 1.0
-            readonly property bool morphAnimating: mediaExpandTrans.running || mediaCollapseTrans.running
-            readonly property bool hasActiveMedia: !!Players.active && Players.active.playbackStatus !== "Stopped"
-            readonly property bool isPlaying: Players.active !== null && Players.activeIsPlaying
-            readonly property bool ownsVisualizer: VisualizerState.isOwnerActive("lockPill") || VisualizerState.visibleOwner === "lockPill"
-            readonly property int visualizerFrameInterval: 33
-            property bool visualizerLoaded: hasActiveMedia
-
-            // MediaMorphOverlay exact timing & easing tokens
-            readonly property int expandDur: 420
-            readonly property int collapseDur: 380
-            readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
-            readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
-            readonly property int contentRevealDelay: 130
-            readonly property int progressRevealDelay: 150
-
-            readonly property real titleW: Math.min(compactTitleMetric.implicitWidth, 144)
-            readonly property real compactW: hasActiveMedia ? (8 + 28 + 8 + titleW + 8 + 28 + 6 + 28 + 8) : 220
-            readonly property real compactH: 44
-            readonly property real expandedW: 360
-            readonly property real expandedH: 148
-
-            property real seekPreview: -1
-            readonly property real displayProgress: {
-                const p = seekPreview >= 0 ? seekPreview : Players.interpolatedProgress;
-                return p < 0.004 ? 0 : p;
-            }
-            readonly property real displayPosition: seekPreview >= 0 && Players.interpolatedLength > 0
-                ? seekPreview * Players.interpolatedLength
-                : Players.interpolatedPosition
-            readonly property bool canSeek: Players.active !== null && ((Players.active.canSeek ?? false) || (Players.interpolatedLength > 0))
-
-            function lengthStr(length) {
-                if (length < 0) return "-1:-1";
-                let l = length;
-                if (l > 1000000) l /= 1000000;
-                const hours = Math.floor(l / 3600);
-                const mins = Math.floor((l % 3600) / 60);
-                const secs = Math.floor(l % 60).toString().padStart(2, "0");
-                if (hours > 0) return `${hours}:${mins.toString().padStart(2, "0")}:${secs}`;
-                return `${mins}:${secs}`;
-            }
-
-            function syncVisualizerOwner() {
-                VisualizerState.request("lockPill", 40, hasActiveMedia);
-            }
-
-            onHasActiveMediaChanged: {
-                syncVisualizerOwner();
-                if (!hasActiveMedia)
-                    expanded = false;
-                if (hasActiveMedia) {
-                    visualizerUnloadTimer.stop();
-                    visualizerLoaded = true;
-                } else if (visualizerLoaded) {
-                    visualizerUnloadTimer.restart();
-                }
-            }
-
-            Component.onCompleted: syncVisualizerOwner()
-            Component.onDestruction: VisualizerState.release("lockPill")
-
-            Timer {
-                id: visualizerUnloadTimer
-                interval: 900
-                repeat: false
-                onTriggered: mediaPill.visualizerLoaded = false
-            }
-
-            // Hidden metric for compact title width without causing layout loop
-            StyledText {
-                id: compactTitleMetric
-                visible: false
-                text: Players.active ? (Players.active.trackTitle || qsTr("Playing")) : ""
-                textPointSize: Tokens.font.size.small
-                font.weight: Font.Medium
-            }
-
-            visible: opacity > 0.01
-            opacity: 1
-            width: compactW
-            height: compactH
-            property real radius: 22
-            property real motionOffset: bottomBarTrans.y
-
-            Behavior on opacity { Anim {} }
-
-            state: expanded ? "expanded" : "compact"
-
-            states: [
-                State {
-                    name: "compact"
-                    PropertyChanges {
-                        target: mediaPill
-                        width: mediaPill.compactW
-                        height: mediaPill.compactH
-                        radius: 22
-                        compactFade: 1.0
-                    }
-                    PropertyChanges {
-                        target: sharedArt
-                        x: 8
-                        y: 8
-                        width: 28
-                        height: 28
-                        radius: 14
-                    }
-                    PropertyChanges {
-                        target: trackInfoCol
-                        opacity: 0
-                        y: 24
-                    }
-                    PropertyChanges {
-                        target: progressWrap
-                        opacity: 0
-                    }
-                    PropertyChanges {
-                        target: prevBtn
-                        x: mediaPill.compactW - 102
-                        y: 8
-                        width: 28
-                        height: 28
-                        iconSize: 15
-                        opacity: 0
-                    }
-                    PropertyChanges {
-                        target: playBtn
-                        x: mediaPill.compactW - 70
-                        y: 8
-                        width: 28
-                        height: 28
-                        iconSize: 16
-                    }
-                    PropertyChanges {
-                        target: nextBtn
-                        x: mediaPill.compactW - 36
-                        y: 8
-                        width: 28
-                        height: 28
-                        iconSize: 15
-                    }
-                },
-                State {
-                    name: "expanded"
-                    PropertyChanges {
-                        target: mediaPill
-                        width: mediaPill.expandedW
-                        height: mediaPill.expandedH
-                        radius: 25
-                        compactFade: 0.0
-                    }
-                    PropertyChanges {
-                        target: sharedArt
-                        x: 14
-                        y: 12
-                        width: 72
-                        height: 72
-                        radius: 16
-                    }
-                    PropertyChanges {
-                        target: trackInfoCol
-                        opacity: 1
-                        y: 14
-                    }
-                    PropertyChanges {
-                        target: progressWrap
-                        opacity: 1
-                    }
-                    PropertyChanges {
-                        target: prevBtn
-                        x: 158
-                        y: 62
-                        width: 32
-                        height: 32
-                        iconSize: 16
-                        opacity: 1
-                    }
-                    PropertyChanges {
-                        target: playBtn
-                        x: 202
-                        y: 58
-                        width: 40
-                        height: 40
-                        iconSize: 22
-                    }
-                    PropertyChanges {
-                        target: nextBtn
-                        x: 254
-                        y: 62
-                        width: 32
-                        height: 32
-                        iconSize: 16
-                    }
-                }
-            ]
-
-            transitions: [
-                Transition {
-                    id: mediaExpandTrans
-                    from: "compact"
-                    to: "expanded"
-                    ParallelAnimation {
-                        NumberAnimation {
-                            target: mediaPill
-                            properties: "width,height"
-                            duration: mediaPill.expandDur
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            target: mediaPill
-                            property: "radius"
-                            duration: Math.round(mediaPill.expandDur * 0.75)
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            targets: [sharedArt, prevBtn, playBtn, nextBtn]
-                            properties: "x,y,width,height,iconSize"
-                            duration: mediaPill.expandDur
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            target: sharedArt
-                            property: "radius"
-                            duration: Math.round(mediaPill.expandDur * 0.75)
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            target: prevBtn
-                            property: "opacity"
-                            to: 1
-                            duration: mediaPill.expandDur - mediaPill.contentRevealDelay
-                            easing: mediaPill.spatialEasingDecel
-                        }
-                        NumberAnimation {
-                            target: mediaPill
-                            property: "compactFade"
-                            to: 0.0
-                            duration: 110
-                            easing: Tokens.anim.expressiveFastSpatial
-                        }
-                        NumberAnimation {
-                            target: trackInfoCol
-                            properties: "opacity,y"
-                            duration: mediaPill.expandDur - mediaPill.contentRevealDelay
-                            easing: mediaPill.spatialEasingDecel
-                        }
-                        NumberAnimation {
-                            target: progressWrap
-                            property: "opacity"
-                            to: 1
-                            duration: mediaPill.expandDur - mediaPill.progressRevealDelay
-                            easing: mediaPill.spatialEasingDecel
-                        }
-                    }
-                },
-                Transition {
-                    id: mediaCollapseTrans
-                    from: "expanded"
-                    to: "compact"
-                    ParallelAnimation {
-                        NumberAnimation {
-                            targets: [mediaPill, sharedArt, prevBtn, playBtn, nextBtn]
-                            properties: "x,y,width,height"
-                            duration: mediaPill.collapseDur
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 0.55
-                        }
-                        NumberAnimation {
-                            targets: [prevBtn, playBtn, nextBtn]
-                            property: "iconSize"
-                            duration: Math.round(mediaPill.collapseDur * 0.65)
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            targets: [mediaPill, sharedArt]
-                            property: "radius"
-                            duration: Math.round(mediaPill.collapseDur * 0.78)
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            targets: [trackInfoCol, progressWrap, prevBtn]
-                            property: "opacity"
-                            duration: Math.round(mediaPill.collapseDur * 0.32)
-                            easing: mediaPill.spatialEasing
-                        }
-                        NumberAnimation {
-                            target: trackInfoCol
-                            property: "y"
-                            to: 24
-                            duration: Math.round(mediaPill.collapseDur * 0.32)
-                            easing: mediaPill.spatialEasing
-                        }
-                        SequentialAnimation {
-                            PauseAnimation {
-                                duration: Math.round(mediaPill.collapseDur * 0.28)
-                            }
-                            NumberAnimation {
-                                target: mediaPill
-                                property: "compactFade"
-                                to: 1.0
-                                duration: Math.round(mediaPill.collapseDur * 0.55)
-                                easing: Tokens.anim.expressiveDefaultSpatial
-                            }
-                        }
-                    }
-                }
-            ]
-
-            MinimalBlurPlate {
-                targetItem: mediaPill
-                plateRadius: mediaPill.radius
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: mediaPill.radius
-                color: root.pillSurfaceColor
-                Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
-            }
-
-            // Olvex M3 Surface Tonal Overlay
-            Rectangle {
-                anchors.fill: parent
-                radius: mediaPill.radius
-                antialiasing: true
-                color: Qt.alpha(Colours.palette.m3surfaceTint, mediaPill.expanded ? 0.08 : 0.04)
-            }
-
-            // Olvex Thumbnail Ambient Glow (tracks sharedArt center smoothly during morph)
-            ShaderEffect {
-                id: glowShader
-                anchors.fill: parent
-                z: 1
-                visible: opacity > 0.01
-                opacity: mediaPill.hasActiveMedia ? 1 : 0
-                Behavior on opacity { Anim { type: Anim.DefaultEffects } }
-
-                property color uAccentColor: Players.musicVisualizerAccent
-                property vector2d uLightPos: Qt.vector2d(sharedArt.x + sharedArt.width / 2, sharedArt.y + sharedArt.height / 2)
-                property vector2d uSize: Qt.vector2d(mediaPill.width, mediaPill.height)
-                property real uRadius: mediaPill.radius
-
-                fragmentShader: Quickshell.shellPath("assets/shaders/music_pill_glow.frag.qsb")
-            }
-
-            // Olvex Background Neon Wave Visualizer (hardware-clipped via StyledClippingRect, zero FBO mask)
-            StyledClippingRect {
-                anchors.fill: parent
-                z: 2
-                radius: mediaPill.radius
-                color: "transparent"
-                visible: opacity > 0.01
-                opacity: (mediaPill.hasActiveMedia && !mediaPill.morphAnimating) ? (mediaPill.expanded ? 1 : 0.65) : 0
-                Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-
-                Loader {
-                    anchors.fill: parent
-                    active: mediaPill.visualizerLoaded
-                    asynchronous: true
-                    sourceComponent: Component {
-                        NeonWaveVisualizer {
-                            anchors.fill: parent
-                            accentColor: Players.musicVisualizerAccent
-                            numBands: mediaPill.expanded ? 32 : 18
-                            maxHeightRatio: mediaPill.expanded ? 0.44 : 0.65
-                            topFadeRatio: mediaPill.expanded ? 0.28 : 0.15
-                            valueMultiplier: 1.25
-                            active: mediaPill.hasActiveMedia && !mediaPill.morphAnimating && mediaPill.ownsVisualizer && (!root.lock || (root.lock.contentReady && !root.lock.unlocking))
-                            frameInterval: mediaPill.visualizerFrameInterval
-                            externallyDriven: false
-                        }
-                    }
-                }
-            }
-
-            // Inactive Cat Peek Fallback
-            StyledClippingRect {
-                anchors.fill: parent
-                z: 3
-                radius: mediaPill.radius
-                color: "transparent"
-                visible: opacity > 0.01
-                opacity: !mediaPill.hasActiveMedia ? 1 : 0
-                Behavior on opacity { Anim { type: Anim.DefaultEffects } }
-
-                Loader {
-                    anchors.fill: parent
-                    active: !mediaPill.hasActiveMedia
-                    sourceComponent: Component {
-                        CatScene {
-                            lock: root.lock
-                            layout: "peek"
-                            running: !root.lock || (root.lock.contentReady && !root.lock.unlocking)
-                        }
-                    }
-                }
-            }
-
-            // Background tap to toggle expand/collapse
-            TapHandler {
-                enabled: mediaPill.hasActiveMedia
-                onTapped: mediaPill.expanded = !mediaPill.expanded
-            }
-
-            // ── Shared Hero Art (single StyledClippingRect morphing 28x28 -> 72x72, zero FBO mask) ──
-            StyledClippingRect {
-                id: sharedArt
-                visible: mediaPill.hasActiveMedia
-                z: 5
-                x: 8
-                y: 8
-                width: 28
-                height: 28
-                radius: 14
-                color: Qt.alpha(Players.musicOnSurfaceColor, 0.12)
-
-                Image {
-                    id: sharedArtImage
-                    anchors.fill: parent
-                    source: mediaPill.hasActiveMedia ? Players.getArtUrl(Players.active) : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    // Fixed at expanded size so decoder never re-samples mid-morph
-                    sourceSize: Qt.size(80, 80)
-                    opacity: status === Image.Ready && source !== "" ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 240 } }
-                }
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    visible: !mediaPill.hasActiveMedia || sharedArtImage.status !== Image.Ready
-                    text: "music_note"
-                    iconPointSize: sharedArt.width * 0.45
-                    color: Players.musicOnSurfaceColor
-                }
-            }
-
-            // ── Compact Title (fades fast via compactFade) ───────────────────
-            StyledText {
-                id: compactTitleText
-                z: 5
-                x: 44
-                anchors.verticalCenter: sharedArt.verticalCenter
-                width: mediaPill.titleW
-                text: Players.active ? (Players.active.trackTitle || qsTr("Playing")) : ""
-                color: Players.musicOnSurfaceColor
-                textPointSize: Tokens.font.size.small
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-                opacity: mediaPill.compactFade
-                visible: opacity > 0.01
-            }
-
-            // ── Expanded Track Info (title + artist) ─────────────────────────
-            ColumnLayout {
-                id: trackInfoCol
-                z: 5
-                x: 100
-                y: 24
-                width: mediaPill.expandedW - 114
-                spacing: 3
-                opacity: 0
-                visible: opacity > 0.01
-
-                MarqueeText {
-                    Layout.fillWidth: true
-                    text: mediaPill.hasActiveMedia
-                        ? (Players.active && Players.active.trackTitle ? Players.active.trackTitle : qsTr("Unknown Title"))
-                        : qsTr("No Active Media")
-                    color: Players.musicOnSurfaceColor
-                    textPointSize: 14.5
-                    font.family: Tokens.font.family.sans
-                    font.weight: 760
-                    font.letterSpacing: 0.12
-                    running: mediaPill.expanded && mediaPill.hasActiveMedia && (!root.lock || (root.lock.contentReady && !root.lock.unlocking))
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: mediaPill.hasActiveMedia
-                        ? (Players.active && Players.active.trackArtist ? Players.active.trackArtist : qsTr("Unknown Artist"))
-                        : ""
-                    color: Qt.alpha(Players.musicOnSurfaceColor, 0.48)
-                    font.family: Tokens.font.family.sans
-                    textPointSize: 11
-                    font.weight: 500
-                    font.letterSpacing: 0.08
-                    elide: Text.ElideRight
-                }
-            }
-
-            // ── Shared MorphControlButtons (travel smoothly compact <-> expanded) ──
-            MorphControlButton {
-                id: prevBtn
-                z: 6
-                iconName: "skip_previous"
-                balancedSkipIcon: true
-                elevated: false
-                secondaryShape: MaterialShape.Circle
-                secondaryProgress: 1
-                visible: mediaPill.hasActiveMedia && opacity > 0.01
-                onClicked: Players.previous()
-            }
-
-            MorphControlButton {
-                id: playBtn
-                visible: mediaPill.hasActiveMedia
-                z: 6
-                emphasized: true
-                elevated: mediaPill.expanded
-                iconName: mediaPill.isPlaying ? "pause" : "play_arrow"
-                onClicked: Players.togglePlaying()
-            }
-
-            MorphControlButton {
-                id: nextBtn
-                visible: mediaPill.hasActiveMedia
-                z: 6
-                iconName: "skip_next"
-                balancedSkipIcon: true
-                elevated: false
-                secondaryShape: MaterialShape.Circle
-                secondaryProgress: 1
-                onClicked: Players.next()
-            }
-
-            // ── Expanded Wavy Seekbar ────────────────────────────────────────
+            // Native Olvex LockMediaMorphPill (auto-hides cleanly when inactive, grows upward from bottom)
             Item {
-                id: progressWrap
-                z: 5
-                x: 14
-                y: mediaPill.expandedH - 30
-                width: mediaPill.expandedW - 28
-                height: 20
-                opacity: 0
-                visible: opacity > 0.01
+                id: mediaSlot
+                visible: mediaPill.visible
+                width: mediaPill.width
+                height: 44
+                anchors.bottom: parent.bottom
+                clip: false
 
-                    Text {
-                        id: timeElapsed
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: mediaPill.lengthStr(mediaPill.displayPosition)
-                        color: Qt.alpha(Players.musicOnSurfaceColor, 0.58)
-                        font.pixelSize: 11
-                        font.family: Tokens.font.family.mono
-                        font.weight: Font.Medium
-                    }
+                Item {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    width: mediaPill.width
+                    height: mediaPill.height
 
-                    Text {
-                        id: timeTotal
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: mediaPill.lengthStr(Players.interpolatedLength > 0 ? Players.interpolatedLength : -1)
-                        color: Qt.alpha(Players.musicOnSurfaceColor, 0.58)
-                        font.pixelSize: 11
-                        font.family: Tokens.font.family.mono
-                        font.weight: Font.Medium
-                    }
-
-                    Item {
-                        id: progressTrackRow
-                        anchors.left: timeElapsed.right
-                        anchors.right: timeTotal.left
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: 20
-
-                        readonly property real activeThickness: 3.5
-                        readonly property real inactiveThickness: 3.5
-                        readonly property real thumbW: dragging ? 2 : 4
-                        readonly property real thumbH: 20
-                        readonly property real gap: 5
-                        readonly property color activeColor: Players.musicPlayButtonBg
-                        property bool dragging: false
-                        readonly property real fillW: Math.max(0, Math.min(width, width * mediaPill.displayProgress))
-                        readonly property real thumbX: fillW
-                        readonly property bool waveActive: mediaPill.seekPreview < 0 && mediaPill.isPlaying
-
-                        WavyLine {
-                            id: waveIndicator
-                            z: 1
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: progressTrackRow.height
-                            visible: amplitudeMultiplier > 0.001
-
-                            lineWidth: progressTrackRow.activeThickness
-                            color: progressTrackRow.activeColor
-                            frequency: 7
-                            startX: 0
-                            fullLength: progressTrackRow.width
-                            value: progressTrackRow.width > 0 ? Math.max(0, (progressTrackRow.fillW - progressTrackRow.gap) / progressTrackRow.width) : 0
-                            amplitudeMultiplier: progressTrackRow.waveActive ? 1.5 : 0
-
-                            Behavior on amplitudeMultiplier {
-                                NumberAnimation {
-                                    duration: Tokens.anim.durations.expressiveDefaultEffects
-                                    easing: Tokens.anim.emphasizedDecel
-                                }
-                            }
-                            Behavior on value {
-                                NumberAnimation {
-                                    duration: 60
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
-
-                            NumberAnimation on waveProgress {
-                                running: waveIndicator.amplitudeMultiplier > 0.001 && mediaPill.expanded && (!root.lock || (root.lock.contentReady && !root.lock.unlocking))
-                                from: 0
-                                to: 1
-                                duration: 1400
-                                easing.type: Easing.Linear
-                                loops: Animation.Infinite
-                            }
-                        }
-
-                        Rectangle {
-                            z: 2
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, progressTrackRow.fillW - progressTrackRow.gap)
-                            height: progressTrackRow.activeThickness
-                            radius: height / 2
-                            color: progressTrackRow.activeColor
-                            visible: waveIndicator.amplitudeMultiplier <= 0.001
-
-                            Behavior on width {
-                                enabled: !progressTrackRow.dragging
-                                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-                            }
-                        }
-
-                        Rectangle {
-                            z: 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Math.round(progressTrackRow.thumbX + progressTrackRow.gap)
-                            width: Math.max(0, progressTrackRow.width - x)
-                            height: progressTrackRow.inactiveThickness
-                            radius: height / 2
-                            color: Qt.alpha(Players.musicOnSurfaceColor, 0.18)
-                            visible: width > 0
-
-                            Behavior on x {
-                                enabled: !progressTrackRow.dragging
-                                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-                            }
-                        }
-
-                        Rectangle {
-                            id: seekThumb
-                            z: 20
-                            visible: mediaPill.canSeek
-                            x: Math.round(progressTrackRow.thumbX - width / 2)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: progressTrackRow.thumbW
-                            height: progressTrackRow.thumbH
-                            radius: width / 2
-                            color: progressTrackRow.activeColor
-                            antialiasing: true
-
-                            Behavior on x {
-                                enabled: !progressTrackRow.dragging
-                                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-                            }
-                            Behavior on width {
-                                NumberAnimation { duration: 250; easing.type: Easing.OutQuint }
-                            }
-                        }
-
-                        MouseArea {
-                            id: hoverArea
-                            anchors.fill: parent
-                            anchors.topMargin: -8
-                            anchors.bottomMargin: -8
-                            hoverEnabled: true
-                            enabled: mediaPill.canSeek && mediaPill.expanded
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            preventStealing: true
-                            z: 25
-
-                            function fractionAt(mouseX) {
-                                const w = progressTrackRow.width;
-                                if (w <= 0) return 0;
-                                return Math.max(0, Math.min(1, mouseX / w));
-                            }
-
-                            onPressed: mouse => {
-                                progressTrackRow.dragging = true;
-                                mediaPill.seekPreview = fractionAt(mouse.x);
-                                mouse.accepted = true;
-                            }
-                            onReleased: mouse => {
-                                progressTrackRow.dragging = false;
-                                if (mediaPill.seekPreview >= 0) {
-                                    Players.seekTo(mediaPill.seekPreview);
-                                    mediaPill.seekPreview = -1;
-                                }
-                                mouse.accepted = true;
-                            }
-                            onPositionChanged: mouse => {
-                                if (pressed)
-                                    mediaPill.seekPreview = fractionAt(mouse.x);
-                            }
-                            onCanceled: {
-                                progressTrackRow.dragging = false;
-                                mediaPill.seekPreview = -1;
-                            }
-                        }
+                    LockMediaMorphPill {
+                        id: mediaPill
+                        lock: root.lock
+                        elementOpacity: root.elementOpacity
+                        blurActive: root.blurActive
+                        surfaceColor: root.pillSurfaceColor
+                        motionOffsetY: bottomBarTrans.y
+                        compactWidthOverride: 256
+                        showCatWhenInactive: false
                     }
                 }
             }
 
-        // Bottom-Right: Compact Power Pill (with expanding label hover animation)
-        Item {
-            id: powerPill
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: powerRow.implicitWidth + 12
-            implicitHeight: 44
-            property real radius: height / 2
-            property real motionOffset: bottomBarTrans.y
+            // Concentric Power Pill (44px outer r=22 -> 6px pad -> 32px btns r=16)
+            Item {
+                id: powerPill
+                anchors.bottom: parent.bottom
+                implicitWidth: powerRow.implicitWidth + 12
+                implicitHeight: 44
+                property real radius: 22
+                property real motionOffset: bottomBarTrans.y
 
-            MinimalBlurPlate {
-                targetItem: powerPill
-                plateRadius: powerPill.radius
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: powerPill.radius
-                color: root.pillSurfaceColor
-                Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
-            }
-
-            Row {
-                id: powerRow
-                x: 6
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-
-                PowerActionBtn {
-                    icon: Config.powermenu.icons.shutdown || "power_settings_new"
-                    label: qsTr("Power")
-                    command: Config.powermenu.commands.shutdown
+                MinimalBlurPlate {
+                    targetItem: powerPill
+                    plateRadius: powerPill.radius
                 }
-                PowerActionBtn {
-                    icon: Config.powermenu.icons.reboot || "restart_alt"
-                    label: qsTr("Reboot")
-                    command: Config.powermenu.commands.reboot
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: powerPill.radius
+                    border.width: 0
+                    border.color: "transparent"
+                    color: root.pillSurfaceColor
+                    Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
                 }
-                PowerActionBtn {
-                    icon: Config.powermenu.icons.suspend || "bedtime"
-                    label: qsTr("Sleep")
-                    command: Config.powermenu.commands.suspend
-                }
-                PowerActionBtn {
-                    icon: Config.powermenu.icons.logout || "logout"
-                    label: qsTr("Logout")
-                    command: Config.powermenu.commands.logout
+
+                Row {
+                    id: powerRow
+                    x: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    PowerActionBtn {
+                        icon: Config.powermenu.icons.suspend || "bedtime"
+                        label: qsTr("Sleep")
+                        command: Config.powermenu.commands.suspend
+                    }
+                    PowerActionBtn {
+                        icon: Config.powermenu.icons.reboot || "restart_alt"
+                        label: qsTr("Reboot")
+                        command: Config.powermenu.commands.reboot
+                    }
+                    PowerActionBtn {
+                        icon: Config.powermenu.icons.logout || "logout"
+                        label: qsTr("Logout")
+                        command: Config.powermenu.commands.logout
+                    }
+                    PowerActionBtn {
+                        icon: Config.powermenu.icons.shutdown || "power_settings_new"
+                        label: qsTr("Power")
+                        command: Config.powermenu.commands.shutdown
+                    }
                 }
             }
         }
@@ -1952,8 +1439,8 @@ Item {
         required property string label
         required property var command
 
-        implicitWidth: hov.hovered ? btnRow.implicitWidth + 24 : 34
-        implicitHeight: 34
+        implicitWidth: hov.hovered ? btnRow.implicitWidth + 24 : 32
+        implicitHeight: 32
 
         Behavior on implicitWidth {
             NumberAnimation { duration: 400; easing.type: Easing.OutQuint }
@@ -1962,7 +1449,9 @@ Item {
         Rectangle {
             id: btnBg
             anchors.fill: parent
-            radius: height / 2
+            radius: 16
+            border.width: 0
+            border.color: "transparent"
             color: hov.hovered ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.06)
 
             Behavior on color { ColorAnimation { duration: 300 } }
@@ -1989,7 +1478,7 @@ Item {
 
             Item {
                 width: hov.hovered ? btnLabel.implicitWidth : 0
-                height: 34
+                height: 32
                 anchors.verticalCenter: parent.verticalCenter
                 clip: true
 
@@ -2034,90 +1523,5 @@ Item {
         HoverHandler {
             id: hov
         }
-    }
-
-    // ── Marquee Title Helper (from Media.qml) ────────────────────────────────
-    component MarqueeText: Item {
-        id: marqueeRoot
-
-        required property string text
-        property color color: Colours.palette.m3onSurface
-        property real textPointSize: Tokens.font.size.normal
-        property alias font: primaryLabel.font
-        property bool running: true
-
-        height: primaryLabel.implicitHeight
-        clip: true
-
-        readonly property real speed: 26
-        readonly property real overflow: Math.max(0, primaryLabel.implicitWidth - width)
-        readonly property bool needsMarquee: width > 0 && overflow > 1
-        property real scroll: 0
-
-        layer.enabled: needsMarquee
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskSource: ShaderEffectSource {
-                sourceItem: Rectangle {
-                    width: marqueeRoot.width
-                    height: marqueeRoot.height
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.05; color: "black" }
-                        GradientStop { position: 0.95; color: "black" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-            }
-        }
-
-        StyledText {
-            id: primaryLabel
-            text: marqueeRoot.text
-            color: marqueeRoot.color
-            textPointSize: marqueeRoot.textPointSize
-            height: parent.height
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideNone
-            x: marqueeRoot.needsMarquee ? marqueeRoot.scroll : 0
-        }
-
-        SequentialAnimation {
-            id: marqueeAnim
-            loops: Animation.Infinite
-
-            PauseAnimation { duration: 2000 }
-            NumberAnimation {
-                target: marqueeRoot
-                property: "scroll"
-                from: 0
-                to: -marqueeRoot.overflow
-                duration: Math.max(1400, marqueeRoot.overflow * 1000 / marqueeRoot.speed)
-                easing.type: Easing.InOutQuad
-            }
-            PauseAnimation { duration: 2000 }
-            NumberAnimation {
-                target: marqueeRoot
-                property: "scroll"
-                from: -marqueeRoot.overflow
-                to: 0
-                duration: Math.max(1400, marqueeRoot.overflow * 1000 / marqueeRoot.speed)
-                easing.type: Easing.InOutQuad
-            }
-        }
-
-        function restartMarquee() {
-            marqueeAnim.stop();
-            marqueeRoot.scroll = 0;
-            if (needsMarquee && running && visible && width > 0)
-                marqueeAnim.start();
-        }
-
-        onTextChanged: Qt.callLater(restartMarquee)
-        onWidthChanged: Qt.callLater(restartMarquee)
-        onNeedsMarqueeChanged: Qt.callLater(restartMarquee)
-        onRunningChanged: Qt.callLater(restartMarquee)
-        Component.onCompleted: Qt.callLater(restartMarquee)
     }
 }
