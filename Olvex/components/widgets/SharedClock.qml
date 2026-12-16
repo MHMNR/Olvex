@@ -111,12 +111,14 @@ Item {
     property bool _hasFrosted: false
 
     readonly property bool hasCardSurface: root._hasSurface || root._hasPrimaryContainer || root._hasSecondaryContainer || root._hasTertiaryContainer
+    readonly property bool _lockBgAlreadyBlurred: root.syncFromLockState && Boolean(GlobalConfig.lock && GlobalConfig.lock.blurBackground)
+    readonly property bool _needsBlurPass: root.hasWindow && root.blurEnabled && !root._lockBgAlreadyBlurred && root.hasCardSurface && root.wallpaper !== null && root.wallpaper.Window.window !== null && root.width > 0 && root.height > 0
 
     // Frosted wallpaper blur clipped directly to the active clock's own card/dial shape (disabled for bare-digit clocks)
     Loader {
         anchors.fill: parent
         z: -1
-        active: root.hasWindow && root.blurEnabled && root.hasCardSurface && root.wallpaper !== null && root.wallpaper.Window.window !== null && root.width > 0 && root.height > 0
+        active: root._needsBlurPass
 
         sourceComponent: Item {
             anchors.fill: parent
@@ -140,7 +142,7 @@ Item {
                 maskEnabled: true
                 maskSource: clockVisual
                 maskThresholdMin: 0.08
-                maskSpreadAtMin: 0.01
+                maskSpreadAtMin: 0.04
                 blurEnabled: true
                 blur: 1.0
                 blurMax: 64
@@ -159,7 +161,12 @@ Item {
     Item {
         id: clockVisual
         anchors.fill: parent
-        layer.enabled: root.hasWindow && root.blurEnabled && root.hasCardSurface && root.wallpaper !== null
+        layer.enabled: root._needsBlurPass
+        layer.smooth: true
+        layer.textureSize: Qt.size(
+            Math.max(1, Math.round(clockVisual.width * Math.max(2.0, (root.Window.window ? root.Window.window.devicePixelRatio : 1.0) * root.parentUiScale))),
+            Math.max(1, Math.round(clockVisual.height * Math.max(2.0, (root.Window.window ? root.Window.window.devicePixelRatio : 1.0) * root.parentUiScale)))
+        )
 
         Loader {
             id: styleLoader
@@ -806,7 +813,7 @@ Item {
 
                 Loader {
                     anchors.fill: parent
-                    active: root.hasWindow && root.blurEnabled && root.wallpaper !== null && root.wallpaper.Window.window !== null && datePill.width > 0 && datePill.height > 0
+                    active: root.hasWindow && root.blurEnabled && !root._lockBgAlreadyBlurred && root.wallpaper !== null && root.wallpaper.Window.window !== null && datePill.width > 0 && datePill.height > 0
                     z: -1
 
                     sourceComponent: Item {

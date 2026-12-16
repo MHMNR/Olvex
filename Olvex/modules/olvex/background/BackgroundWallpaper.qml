@@ -75,8 +75,8 @@ Item {
     property real stripesAngle: 0
     property vector4d fillColor: Qt.vector4d(0, 0, 0, 1)
     property real screenScale: screen?.devicePixelRatio ?? 1
-    property int textureWidth: Math.min(Math.max(Math.round((screen?.width ?? width) / screenScale), 1), 2048)
-    property int textureHeight: Math.min(Math.max(Math.round((screen?.height ?? height) / screenScale), 1), 2048)
+    property int textureWidth: Math.min(Math.max(Math.round((screen?.width ?? width) * screenScale), 1), 3840)
+    property int textureHeight: Math.min(Math.max(Math.round((screen?.height ?? height) * screenScale), 1), 3840)
     readonly property list<string> randomPool: ["fade", "wipe", "disc", "stripes", "iris bloom", "pixelate", "portal"]
     readonly property var currentImage: showingPrimary ? primaryImage : secondaryImage
     readonly property var nextImage: showingPrimary ? secondaryImage : primaryImage

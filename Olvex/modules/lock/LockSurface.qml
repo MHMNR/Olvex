@@ -44,12 +44,12 @@ WlSessionLockSurface {
     }
 
     // ── Wallpaper with optional blur/dim ─────────────────────────────────────
-    readonly property alias wallpaperItem: wallpaper
+    readonly property alias wallpaperItem: wallStage
 
     property real wallBlurStrength: 0.0
     property real wallDimStrength: 0.0
 
-    readonly property bool wallEffectActive: (GlobalConfig.lock.blurBackground && wallBlurStrength > 0.001) || (GlobalConfig.lock.dimWallpaper && wallDimStrength > 0.001)
+    readonly property bool wallEffectActive: GlobalConfig.lock.blurBackground && wallBlurStrength > 0.001
 
     Item {
         id: wallStage
@@ -88,13 +88,22 @@ WlSessionLockSurface {
             blurEnabled: GlobalConfig.lock.blurBackground && root.wallBlurStrength > 0.001
             blur: root.wallBlurStrength
             blurMax: Math.max(1, Math.min(64, GlobalConfig.lock.blurRadius || 48))
-            saturation: GlobalConfig.lock.blurBackground ? -0.15 * root.wallBlurStrength : 0.0
-            contrast: GlobalConfig.lock.blurBackground ? 0.05 * root.wallBlurStrength : 0.0
+            saturation: 0.0
+            contrast: 0.0
             colorizationColor: "black"
-            colorization: root.wallDimStrength
+            colorization: 0.0
             layer.enabled: root.wallEffectActive
             layer.smooth: true
             layer.textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+        }
+
+        Rectangle {
+            id: wallDimOverlay
+            anchors.fill: parent
+            z: 2
+            color: "black"
+            opacity: root.wallDimStrength
+            visible: opacity > 0.001
         }
     }
 
@@ -107,7 +116,7 @@ WlSessionLockSurface {
     ShaderEffectSource {
         id: cardBlurSource
         anchors.fill: parent
-        sourceItem: root.cardBlurActive ? wallpaper : null
+        sourceItem: root.cardBlurActive ? wallStage : null
         live: root.wallpaperLive
         visible: false
         textureSize: Qt.size(Math.max(1, Math.round(width / 3)), Math.max(1, Math.round(height / 3)))
@@ -203,7 +212,7 @@ WlSessionLockSurface {
             target: wallStage
             property: "scale"
             from: 1.0
-            to: 1.032
+            to: 1.0
             duration: 500
             easing.type: Easing.BezierSpline
             easing.bezierCurve: [0.16, 1.0, 0.3, 1.0, 1, 1]

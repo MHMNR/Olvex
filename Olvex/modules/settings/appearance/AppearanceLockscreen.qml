@@ -419,7 +419,7 @@ ColumnLayout {
                                             }
                                         }
 
-                                        // 3) COMMAND BAR: Top-left clock + dead-center 2-row command card
+                                        // 3) COMMAND BAR: Top-left clock + top-right status pill + center 3-row Spotlight palette
                                         Item {
                                             anchors.fill: parent
                                             anchors.margins: 6
@@ -434,10 +434,19 @@ ColumnLayout {
                                             }
 
                                             Rectangle {
+                                                anchors.right: parent.right
+                                                anchors.top: parent.top
+                                                width: 18
+                                                height: 5
+                                                radius: 2.5
+                                                color: styleCard.blockCol
+                                            }
+
+                                            Rectangle {
                                                 anchors.centerIn: parent
-                                                width: parent.width * 0.52
-                                                height: 24
-                                                radius: 6
+                                                width: parent.width * 0.56
+                                                height: 30
+                                                radius: 7
                                                 color: styleCard.blockCol
 
                                                 ColumnLayout {
@@ -448,35 +457,45 @@ ColumnLayout {
                                                     RowLayout {
                                                         Layout.fillWidth: true
                                                         spacing: 3
-                                                        Rectangle { width: 6; height: 6; radius: 3; color: styleCard.hiCol }
-                                                        Rectangle { Layout.fillWidth: true; height: 4; radius: 2; color: styleCard.softCol }
-                                                        Rectangle { width: 14; height: 6; radius: 3; color: styleCard.hiCol }
+                                                        Rectangle { width: 5; height: 5; radius: 2.5; color: styleCard.hiCol }
+                                                        Rectangle { width: 16; height: 3; radius: 1.5; color: styleCard.hiCol }
+                                                        Item { Layout.fillWidth: true }
+                                                        Rectangle { width: 14; height: 4; radius: 2; color: styleCard.softCol }
                                                     }
 
                                                     RowLayout {
                                                         Layout.fillWidth: true
                                                         spacing: 3
-                                                        Rectangle { width: 14; height: 5; radius: 2.5; color: styleCard.softCol }
+                                                        Rectangle { width: 6; height: 6; radius: 3; color: styleCard.hiCol }
+                                                        Rectangle { Layout.fillWidth: true; height: 6; radius: 2.5; color: styleCard.softCol }
+                                                        Rectangle { width: 14; height: 6; radius: 2.5; color: styleCard.hiCol }
+                                                    }
+
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 3
+                                                        Rectangle { width: 16; height: 5; radius: 2; color: styleCard.softCol }
                                                         Rectangle { Layout.fillWidth: true; height: 5; radius: 2.5; color: styleCard.hiCol }
-                                                        Rectangle { width: 14; height: 5; radius: 2.5; color: styleCard.softCol }
+                                                        Rectangle { width: 7; height: 5; radius: 2; color: styleCard.softCol }
                                                     }
                                                 }
                                             }
                                         }
 
-                                        // 4) DIAGONAL CASCADE: Top-left clock + top-right media/notifs + bottom-left status/power + bottom-right auth
+                                        // 4) DIAGONAL CASCADE: Top-left clock + weather + top-right media/notifs + bottom-left status/power + bottom-right 2-tier auth card
                                         Item {
                                             anchors.fill: parent
                                             anchors.margins: 6
                                             visible: styleCard.modelData.id === "diagonal-cascade"
 
-                                            // Top-left clock
+                                            // Top-left clock + weather pill
                                             Column {
                                                 anchors.left: parent.left
                                                 anchors.top: parent.top
                                                 spacing: 2
                                                 Rectangle { width: 24; height: 7; radius: 2; color: styleCard.hiCol }
                                                 Rectangle { width: 16; height: 3; radius: 1.5; color: styleCard.softCol }
+                                                Rectangle { width: 20; height: 4.5; radius: 2.25; color: styleCard.blockCol }
                                             }
 
                                             // Top-right media + notif pills
@@ -493,26 +512,37 @@ ColumnLayout {
                                                 anchors.left: parent.left
                                                 anchors.bottom: parent.bottom
                                                 spacing: 2.5
-                                                Rectangle { width: 24; height: 5; radius: 2.5; color: styleCard.blockCol }
+                                                Rectangle { width: 22; height: 5; radius: 2.5; color: styleCard.blockCol }
                                                 Rectangle { width: 20; height: 6; radius: 3; color: styleCard.blockCol }
                                             }
 
-                                            // Bottom-right auth pill
+                                            // Bottom-right 2-tier sculpted auth card
                                             Rectangle {
                                                 anchors.right: parent.right
                                                 anchors.bottom: parent.bottom
-                                                width: parent.width * 0.34
-                                                height: 11
-                                                radius: 5.5
+                                                width: parent.width * 0.36
+                                                height: 20
+                                                radius: 5
                                                 color: styleCard.blockCol
 
-                                                Row {
-                                                    anchors.left: parent.left
-                                                    anchors.leftMargin: 3
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    spacing: 3
-                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: styleCard.hiCol }
-                                                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 16; height: 3; radius: 1.5; color: styleCard.softCol }
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 3
+                                                    spacing: 2.5
+
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 3
+                                                        Rectangle { width: 6; height: 6; radius: 3; color: styleCard.hiCol }
+                                                        Rectangle { Layout.fillWidth: true; height: 3; radius: 1.5; color: styleCard.softCol }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.fillWidth: true
+                                                        height: 5.5
+                                                        radius: 2
+                                                        color: styleCard.softCol
+                                                    }
                                                 }
                                             }
                                         }

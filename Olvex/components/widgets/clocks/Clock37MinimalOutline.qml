@@ -19,11 +19,12 @@ Item {
 
     readonly property real s: 0.90 * clockScale
 
-    implicitWidth: Math.round(220 * s)
-    implicitHeight: Math.round(140 * s)
+    implicitWidth: Math.max(Math.round(240 * s), Math.ceil(watermarkText.implicitWidth + 16 * s))
+    implicitHeight: Math.max(Math.round(168 * s), Math.ceil(watermarkText.implicitHeight + 8 * s))
 
     // Giant translucent background watermark
     StyledText {
+        id: watermarkText
         anchors.centerIn: parent
         text: root.variant === 0 ? Time.hourStr : Time.format("d")
         color: Qt.alpha(root.primaryColor, 0.16)

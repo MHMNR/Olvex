@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Services.UPower
@@ -26,8 +27,12 @@ Item {
     required property var screen
 
     readonly property string userName: Paths.home.split("/").pop() || "user"
+    readonly property string displayUserName: userName.length > 0
+        ? (userName.charAt(0).toUpperCase() + userName.slice(1))
+        : userName
     readonly property bool hasActiveMedia: !!Players.active && Players.active.playbackStatus !== "Stopped"
     readonly property bool isPlaying: Players.active !== null && Players.activeIsPlaying
+    readonly property bool unreadNotifs: !GlobalConfig.lock.hideNotifs && Notifs.notClosed.length > 0
     readonly property real elementOpacity: {
         const v = GlobalConfig.lock.minimalOpacity;
         if (v === undefined || v === null || Number.isNaN(v))
@@ -40,7 +45,7 @@ Item {
 
     readonly property color barSurfaceColor: Qt.alpha(
         Colours.palette.m3surfaceContainerLow,
-        root.blurActive ? Math.min(1.0, root.elementOpacity * 0.64) : root.elementOpacity
+        root.blurActive ? Math.min(1.0, root.elementOpacity * 0.66) : root.elementOpacity
     )
 
     readonly property bool isTransitioning: entranceAnim.running || exitAnim.running
@@ -50,6 +55,7 @@ Item {
     property real morphDx: 0
     property real morphDy: -20
     property real morphScale: 0.95
+    property bool showNotifDrawer: false
 
     function executePower(cmd) {
         if (!cmd)
@@ -106,22 +112,25 @@ Item {
         }
     }
 
+    // ── Safe Frosted Glass Backdrop Plate ────────────────────────────────────
     component BlurPlate: StyledClippingRect {
         id: plate
         required property Item targetItem
         property real plateRadius: targetItem ? targetItem.radius : Tokens.rounding.large
         property real motionOffset: targetItem && targetItem.motionOffset !== undefined ? targetItem.motionOffset : 0
+        readonly property bool blurActive: root.blurActive && plate.Window.window !== null
 
         anchors.fill: parent
         radius: plateRadius
-        visible: root.blurActive
+        visible: blurActive
         color: "transparent"
 
         ShaderEffectSource {
+            id: blurSrc
             anchors.fill: parent
-            sourceItem: root.blurActive ? root.lock.blurredWallpaper : null
+            sourceItem: plate.blurActive ? root.lock.blurredWallpaper : null
             sourceRect: {
-                if (!root.blurActive || !root.lock || !root.lock.rootItem || !plate.targetItem)
+                if (!plate.blurActive || !root.lock || !root.lock.rootItem || !plate.targetItem)
                     return Qt.rect(0, 0, 0, 0);
                 const _track = plate.motionOffset + plate.targetItem.x + plate.targetItem.y + plate.targetItem.width + plate.targetItem.height;
                 const pt = plate.targetItem.mapToItem(root.lock.rootItem, 0, 0);
@@ -135,8 +144,9 @@ Item {
                     plate.targetItem.height * s
                 );
             }
-            live: true
+            live: plate.blurActive
             smooth: true
+            Component.onDestruction: blurSrc.sourceItem = null
         }
     }
 
@@ -147,8 +157,8 @@ Item {
         required property var command
         property bool destructive: false
 
-        implicitWidth: pHov.hovered ? pRow.implicitWidth + 20 : 30
-        implicitHeight: 30
+        implicitWidth: pHov.hovered ? pRow.implicitWidth + 22 : 36
+        implicitHeight: 36
 
         Behavior on implicitWidth {
             NumberAnimation { duration: 400; easing.type: Easing.OutQuint }
@@ -156,7 +166,9 @@ Item {
 
         StyledRect {
             anchors.fill: parent
-            radius: height / 2
+            radius: 14
+            border.width: 0
+            border.color: "transparent"
             color: {
                 if (pBtn.destructive && pHov.hovered)
                     return Colours.palette.m3errorContainer;
@@ -167,7 +179,7 @@ Item {
             Behavior on color { CAnim {} }
 
             StateLayer {
-                radius: parent.radius
+                radius: 14
                 color: (pBtn.destructive && pHov.hovered)
                     ? Colours.palette.m3onErrorContainer
                     : (pHov.hovered ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface)
@@ -191,7 +203,7 @@ Item {
                 MaterialIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: pBtn.iconName
-                    iconPointSize: 15
+                    iconPointSize: 16
                     color: (pBtn.destructive && pHov.hovered)
                         ? Colours.palette.m3onErrorContainer
                         : (pHov.hovered ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant)
@@ -200,7 +212,7 @@ Item {
 
                 Item {
                     width: pHov.hovered ? pLabel.implicitWidth : 0
-                    height: 30
+                    height: 36
                     anchors.verticalCenter: parent.verticalCenter
                     clip: true
 
@@ -226,6 +238,7 @@ Item {
         }
     }
 
+    // ── Focus & Keyboard Routing ─────────────────────────────────────────────
     focus: true
     Component.onCompleted: {
         forceActiveFocus();
@@ -251,8 +264,7 @@ Item {
         root.pam.handleKey(event);
     }
 
-    property bool showNotifDrawer: false
-
+    // ── Entrance & Unlock Transitions ────────────────────────────────────────
     function startLockEntrance() {
         if (!root.lock || !root.lock.contentReady || root.entranceStarted)
             return;
@@ -286,10 +298,14 @@ Item {
                 root.showNotifDrawer = false;
                 mediaOverlay.close(cmdMiniMediaPill, commandBar);
                 entranceAnim.stop();
+                errorShakeAnim.stop();
+                authShakeTrans.x = 0;
                 root.canMorphClock = root.prepareClockMorph();
                 exitAnim.start();
             } else if (root.lock && root.lock.locked) {
                 exitAnim.stop();
+                errorShakeAnim.stop();
+                authShakeTrans.x = 0;
                 root.morphReady = false;
                 root.canMorphClock = false;
                 root.entranceStarted = false;
@@ -298,6 +314,8 @@ Item {
                 lockClock.y = 0;
                 lockClock.scale = 1.0;
                 lockClock.opacity = 1.0;
+                topCtxTrans.y = 0;
+                topContextPill.opacity = 1;
                 cmdTrans.y = 0;
                 commandBar.opacity = 1;
                 commandBar.scale = 1;
@@ -331,7 +349,23 @@ Item {
         }
 
         SequentialAnimation {
-            PauseAnimation { duration: 70 }
+            PauseAnimation { duration: 60 }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: topCtxTrans; property: "y"; from: -24; to: 0
+                    duration: Tokens.anim.durations.expressiveDefaultSpatial
+                    easing: Tokens.anim.expressiveDefaultSpatial
+                }
+                NumberAnimation {
+                    target: topContextPill; property: "opacity"; from: 0; to: 1
+                    duration: 280
+                    easing: Tokens.anim.emphasizedDecel
+                }
+            }
+        }
+
+        SequentialAnimation {
+            PauseAnimation { duration: 75 }
             ParallelAnimation {
                 NumberAnimation {
                     target: cmdTrans; property: "y"; from: 32; to: 0
@@ -370,6 +404,19 @@ Item {
             }
             NumberAnimation {
                 target: lockClock; property: "opacity"; to: root.canMorphClock ? 1.0 : 0.0; duration: 220
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        ParallelAnimation {
+            NumberAnimation {
+                target: topCtxTrans; property: "y"; to: -24
+                duration: 240
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: topContextPill; property: "opacity"; to: 0
+                duration: 200
                 easing.type: Easing.OutCubic
             }
         }
@@ -448,18 +495,191 @@ Item {
         }
     }
 
-    // ── Centerpiece: Raycast / Spotlight-Style Command Bar ───────────────────
+    // ── Top-Right Quiet Ambient Weather & System Status Pill ──────────────────
+    Item {
+        id: topContextPill
+        z: 15
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: Tokens.padding.large * 2
+        anchors.rightMargin: Tokens.padding.large * 2
+        implicitWidth: topContextRow.implicitWidth + 24
+        implicitHeight: 36
+        width: implicitWidth
+        height: implicitHeight
+        property real radius: 18
+        property real motionOffset: topCtxTrans.y
+        opacity: 0
+        transform: Translate { id: topCtxTrans; y: -24 }
+
+        BlurPlate {
+            targetItem: topContextPill
+            plateRadius: topContextPill.radius
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: topContextPill.radius
+            border.width: 0
+            border.color: "transparent"
+            color: root.barSurfaceColor
+            Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
+        }
+
+        Row {
+            id: topContextRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            // Weather snippet
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Weather.hasData
+                spacing: 5
+
+                MaterialIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Weather.icon
+                    iconPointSize: 15
+                    color: Colours.palette.m3primary
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Weather.temp
+                    color: Colours.palette.m3onSurface
+                    textPointSize: Tokens.font.size.small
+                    font.weight: Font.Medium
+                }
+            }
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Weather.hasData
+                width: 4
+                height: 4
+                radius: 2
+                border.width: 0
+                border.color: "transparent"
+                color: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.45)
+            }
+
+            // Bluetooth
+            Item {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Bluetooth.defaultAdapter !== null
+                width: visible ? cmdBtRow.implicitWidth : 0
+                height: 18
+
+                Row {
+                    id: cmdBtRow
+                    anchors.centerIn: parent
+                    spacing: 2
+                    readonly property var connectedDevices: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
+
+                    BluetoothLottieIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: cmdBtRow.connectedDevices.length === 0
+                        size: 17
+                        connected: Bluetooth.defaultAdapter?.enabled ?? false // qmllint disable unresolved-type
+                        color: Colours.palette.m3onSurfaceVariant
+                        disabledColor: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.42)
+                    }
+
+                    Repeater {
+                        model: ScriptModel {
+                            values: cmdBtRow.connectedDevices
+                        }
+                        BluetoothDeviceBatteryIcon {
+                            required property BluetoothDevice modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            device: modelData
+                            size: 17
+                            color: Colours.palette.m3primary
+                            trackColor: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.25)
+                            lowBatteryColor: Colours.palette.m3error
+                        }
+                    }
+                }
+            }
+
+            // Network
+            Item {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18
+                height: 18
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    visible: Network.ethernetConnected
+                    animate: true
+                    text: "settings_ethernet"
+                    iconPointSize: 15
+                    color: Colours.palette.m3primary
+                }
+
+                WifiLottieIcon {
+                    anchors.centerIn: parent
+                    visible: !Network.ethernetConnected
+                    size: 18
+                    wifiEnabled: Nmcli.wifiEnabled
+                    connected: Boolean(Nmcli.active)
+                    signalStrength: (Nmcli.active?.strength ?? 0) / 100.0
+                    color: Nmcli.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    disabledColor: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.42)
+                }
+            }
+
+            // Battery
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: UPower.displayDevice.isLaptopBattery
+                spacing: 4
+
+                readonly property real pct: UPower.displayDevice.percentage
+                readonly property bool charging: [
+                    UPowerDeviceState.Charging,
+                    UPowerDeviceState.FullyCharged,
+                    UPowerDeviceState.PendingCharge
+                ].includes(UPower.displayDevice.state)
+
+                BatteryLottieIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 18
+                    level: parent.pct
+                    charging: parent.charging
+                    color: (!UPower.onBattery || parent.pct > 0.2)
+                        ? Colours.palette.m3onSurfaceVariant
+                        : Colours.palette.m3error
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `${Math.round(parent.pct * 100)}%`
+                    textPointSize: Math.max(10, Tokens.font.size.small - 1)
+                    font.family: Tokens.font.family.mono
+                    font.weight: Font.Medium
+                    color: Colours.palette.m3onSurface
+                }
+            }
+        }
+    }
+
+    // ── Centerpiece: Raycast × M3 Expressive Spotlight Command Palette ──────
     Item {
         id: commandBar
         z: 20
         anchors.centerIn: parent
-        width: Math.min(540, parent.width - Tokens.padding.large * 2)
-        implicitHeight: cmdCol.implicitHeight + Tokens.padding.normal * 2
+        width: Math.min(608, parent.width - Tokens.padding.large * 2)
+        implicitHeight: cmdCol.implicitHeight + 32
         height: implicitHeight
         property real radius: 28
-        property real motionOffset: cmdTrans.y
+        property real motionOffset: cmdTrans.y + authShakeTrans.x
         opacity: 0
-        transform: Translate { id: cmdTrans; y: 28 }
+        transform: [
+            Translate { id: cmdTrans; y: 28 },
+            Translate { id: authShakeTrans; x: 0 }
+        ]
 
         BlurPlate {
             targetItem: commandBar
@@ -469,6 +689,8 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: commandBar.radius
+            border.width: 0
+            border.color: "transparent"
             color: root.barSurfaceColor
             Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
         }
@@ -476,18 +698,155 @@ Item {
         ColumnLayout {
             id: cmdCol
             anchors.fill: parent
-            anchors.margins: Tokens.padding.normal
-            spacing: Tokens.spacing.small
+            anchors.margins: 16
+            spacing: 12
 
-            // Inner Command Input Row
+            // Row 1: Identity & Live PAM Status Header
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 32
+                Layout.leftMargin: 4
+                Layout.rightMargin: 4
+                spacing: 10
+
+                // Left Identity (Cookie9Sided avatar + user + OS)
+                RowLayout {
+                    spacing: 10
+
+                    Item {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+
+                        MaterialShape {
+                            anchors.fill: parent
+                            z: 0
+                            implicitSize: 28
+                            shape: MaterialShape.Cookie9Sided
+                            color: Colours.palette.m3primaryContainer
+                            antialiasing: true
+                            smooth: true
+                            textureSize: Qt.size(144, 144)
+                        }
+
+                        Item {
+                            id: avatarMaskWrap
+                            anchors.fill: parent
+                            visible: false
+                            layer.enabled: true
+
+                            MaterialShape {
+                                implicitSize: 28
+                                shape: MaterialShape.Cookie9Sided
+                                color: "white"
+                                antialiasing: true
+                                smooth: true
+                                textureSize: Qt.size(144, 144)
+                            }
+                        }
+
+                        Item {
+                            anchors.fill: parent
+                            visible: cmdAvatar.status !== Image.Ready
+                            z: 1
+                            layer.enabled: visible && avatarMaskWrap.Window.window !== null
+                            layer.effect: Mask { maskSource: avatarMaskWrap }
+
+                            MaterialIcon {
+                                anchors.centerIn: parent
+                                text: "person"
+                                iconPointSize: 15
+                                color: Colours.palette.m3onPrimaryContainer
+                            }
+                        }
+
+                        CachingImage {
+                            id: cmdAvatar
+                            anchors.fill: parent
+                            z: 1
+                            path: `${Paths.home}/.face`
+                            sourceSize: Qt.size(56, 56)
+                            layer.enabled: visible && avatarMaskWrap.Window.window !== null
+                            layer.effect: Mask { maskSource: avatarMaskWrap }
+                        }
+                    }
+
+                    StyledText {
+                        Layout.alignment: Qt.AlignVCenter
+                        text: root.displayUserName
+                        color: Colours.palette.m3onSurface
+                        textPointSize: Tokens.font.size.normal
+                        font.weight: Font.DemiBold
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                // Right Live Auth / Error Status Badge
+                StyledRect {
+                    id: authStatusPill
+                    readonly property bool isError: {
+                        const p = root.pam;
+                        return p.state === "error" || p.state === "fail"
+                            || p.fprintState === "error" || p.fprintState === "fail";
+                    }
+
+                    Layout.preferredHeight: 28
+                    Layout.preferredWidth: Math.min(260, statusBadgeTxt.implicitWidth + 20)
+                    radius: 14
+                    border.width: 0
+                    border.color: "transparent"
+                    color: isError
+                        ? Colours.palette.m3errorContainer
+                        : (root.pam.isVerifying
+                            ? Colours.palette.m3tertiaryContainer
+                            : Qt.alpha(Colours.palette.m3onSurface, 0.08))
+
+                    Behavior on color { CAnim {} }
+
+                    StyledText {
+                        id: statusBadgeTxt
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, 240)
+                        text: {
+                            const p = root.pam;
+                            if (p.fprintState === "error")
+                                return qsTr("FP Error: %1").arg(p.fprint.message);
+                            if (p.state === "error")
+                                return qsTr("Error: %1").arg(p.passwd.message);
+                            if (p.lockMessage)
+                                return p.lockMessage;
+                            if (p.state === "fail")
+                                return p.fprint.available ? qsTr("Wrong password · Try FP") : qsTr("Incorrect password");
+                            if (p.fprintState === "fail")
+                                return qsTr("Fingerprint failed");
+                            if (p.isVerifying)
+                                return qsTr("Verifying...");
+                            return p.fprint.available ? qsTr("Touch sensor or type") : qsTr("Locked");
+                        }
+                        color: authStatusPill.isError
+                            ? Colours.palette.m3onErrorContainer
+                            : (root.pam.isVerifying
+                                ? Colours.palette.m3onTertiaryContainer
+                                : Colours.palette.m3onSurfaceVariant)
+                        textPointSize: Tokens.font.size.smaller
+                        font.weight: authStatusPill.isError ? Font.DemiBold : Font.Medium
+                        elide: Text.ElideRight
+                        Behavior on color { CAnim {} }
+                    }
+                }
+            }
+
+            // Row 2: Prominent 58px Command Input (r=20 -> 6px pad -> r=14 inner controls)
             StyledRect {
                 id: cmdInputRow
                 Layout.fillWidth: true
-                implicitHeight: 54
-                radius: height / 2
+                implicitHeight: 58
+                radius: 20
+                border.width: 0
+                border.color: "transparent"
                 color: passInputHover.hovered
-                    ? Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.72) : Math.min(1.0, root.elementOpacity * 0.92))
-                    : Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? Math.min(1.0, root.elementOpacity * 0.58) : Math.min(1.0, root.elementOpacity * 0.85))
+                    ? Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.84 : 0.96)
+                    : Qt.alpha(Colours.palette.m3surfaceContainerLowest, root.blurActive ? 0.72 : 0.90)
                 Behavior on color { CAnim {} }
 
                 HoverHandler {
@@ -502,78 +861,38 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 9
-                    anchors.rightMargin: 9
-                    spacing: Tokens.spacing.smaller
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    spacing: 10
 
-                    // Inline User Chip
-                    StyledRect {
-                        Layout.preferredHeight: 36
-                        Layout.preferredWidth: chipRow.implicitWidth + Tokens.padding.smaller * 2
-                        radius: height / 2
-                        color: Qt.alpha(Colours.palette.m3surfaceContainerHighest, root.blurActive ? 0.68 : 0.92)
+                    // Leading 42x42 M3 Expressive Shape Prompt Badge
+                    Item {
+                        Layout.preferredWidth: 42
+                        Layout.preferredHeight: 42
 
-                        RowLayout {
-                            id: chipRow
-                            anchors.centerIn: parent
-                            spacing: 6
+                        MaterialShape {
+                            anchors.fill: parent
+                            shape: authStatusPill.isError
+                                ? MaterialShape.SoftBurst
+                                : (root.pam.fprint.active ? MaterialShape.Clover4Leaf : MaterialShape.Cookie7Sided)
+                            color: authStatusPill.isError
+                                ? Colours.palette.m3errorContainer
+                                : Colours.palette.m3secondaryContainer
+                            antialiasing: true
+                            smooth: true
+                            textureSize: Qt.size(144, 144)
+                            animationDuration: Tokens.anim.durations.expressiveFastSpatial
+                            animationEasing: Tokens.anim.expressiveFastSpatial
 
-                            StyledClippingRect {
-                                Layout.preferredWidth: 24
-                                Layout.preferredHeight: 24
-                                radius: 12
-                                color: Colours.palette.m3secondaryContainer
-
-                                MaterialIcon {
-                                    anchors.centerIn: parent
-                                    visible: cmdAvatar.status !== Image.Ready
-                                    text: "person"
-                                    iconPointSize: 14
-                                    color: Colours.palette.m3onSecondaryContainer
-                                }
-
-                                CachingImage {
-                                    id: cmdAvatar
-                                    anchors.fill: parent
-                                    path: `${Paths.home}/.face`
-                                    sourceSize: Qt.size(48, 48)
-                                }
-                            }
-
-                            StyledText {
-                                text: root.userName
-                                color: Colours.palette.m3onSurface
-                                textPointSize: Tokens.font.size.small
-                                font.weight: Font.DemiBold
-                                rightPadding: 2
-                            }
-                        }
-                    }
-
-                    // M3 Expressive Password Dots Input
-                    InputField {
-                        id: inputField
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        pam: root.pam
-                    }
-
-                    // Fingerprint / Verify Button
-                    StyledRect {
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 32
-                        radius: 16
-                        color: "transparent"
-
-                        HoverHandler {
-                            id: fpHov
-                            cursorShape: root.pam.fprint.available ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            Behavior on color { CAnim {} }
                         }
 
                         StateLayer {
-                            radius: 16
+                            radius: 21
                             interactive: root.pam.fprint.available
-                            color: Colours.palette.m3primary
+                            color: authStatusPill.isError
+                                ? Colours.palette.m3onErrorContainer
+                                : Colours.palette.m3onSecondaryContainer
                             onClicked: {
                                 if (root.pam.fprint.available)
                                     root.pam.fprint.checkAvail();
@@ -585,15 +904,17 @@ Item {
                             animate: true
                             iconPointSize: 18
                             text: {
+                                if (authStatusPill.isError)
+                                    return "error";
                                 if (root.pam.fprint.tries >= GlobalConfig.lock.maxFprintTries)
                                     return "fingerprint_off";
                                 if (root.pam.fprint.active || root.pam.fprint.available)
                                     return "fingerprint";
                                 return "lock";
                             }
-                            color: root.pam.fprint.tries >= GlobalConfig.lock.maxFprintTries
-                                ? Colours.palette.m3error
-                                : Colours.palette.m3primary
+                            color: authStatusPill.isError
+                                ? Colours.palette.m3onErrorContainer
+                                : Colours.palette.m3onSecondaryContainer
                             opacity: root.pam.isVerifying ? 0 : 1
                             Behavior on opacity { Anim {} }
                         }
@@ -601,23 +922,40 @@ Item {
                         LoadingIndicator {
                             anchors.centerIn: parent
                             implicitSize: 18
-                            color: Colours.palette.m3primary
+                            color: Colours.palette.m3onSecondaryContainer
                             animated: root.pam.isVerifying
                             opacity: root.pam.isVerifying ? 1 : 0
                             Behavior on opacity { Anim {} }
                         }
                     }
 
-                    // Unlock Pill Button
+                    // M3 Expressive Password Dots Input
+                    InputField {
+                        id: inputField
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        pam: root.pam
+                    }
+
+                    // Trailing Expressive Unlock Button (44px tall, r=14 concentric with 20 - 6 = 14)
                     StyledRect {
-                        Layout.preferredHeight: 36
-                        Layout.preferredWidth: unlockRow.implicitWidth + Tokens.padding.normal * 2
-                        radius: 18
+                        Layout.preferredHeight: 44
+                        Layout.preferredWidth: unlockRow.implicitWidth + 28
+                        radius: 14
+                        border.width: 0
+                        border.color: "transparent"
                         color: root.pam.buffer ? Colours.palette.m3primary : Colours.palette.m3primaryContainer
+                        scale: root.pam.buffer ? 1.03 : 1.0
                         Behavior on color { CAnim {} }
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: Tokens.anim.durations.expressiveFastSpatial
+                                easing: Tokens.anim.expressiveFastSpatial
+                            }
+                        }
 
                         StateLayer {
-                            radius: 18
+                            radius: 14
                             color: root.pam.buffer ? Colours.palette.m3onPrimary : Colours.palette.m3onPrimaryContainer
                             onClicked: root.pam.submit()
                         }
@@ -625,7 +963,7 @@ Item {
                         Row {
                             id: unlockRow
                             anchors.centerIn: parent
-                            spacing: 5
+                            spacing: 6
 
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -646,7 +984,7 @@ Item {
                 }
             }
 
-            // Optional expandable notifications panel inside Command Bar
+            // Row 3: Optional Expandable Notifications Drawer
             StyledClippingRect {
                 id: notifDrawer
                 Layout.fillWidth: true
@@ -654,7 +992,7 @@ Item {
                     ? (Notifs.notClosed.length > 0 && !GlobalConfig.lock.hideNotifs ? Math.min(220, Notifs.notClosed.length * 70 + 16) : 56)
                     : 0
                 visible: Layout.preferredHeight > 2
-                radius: Tokens.rounding.normal
+                radius: 16
                 color: Colours.palette.m3surfaceContainer
 
                 Behavior on Layout.preferredHeight {
@@ -687,14 +1025,14 @@ Item {
                 }
             }
 
-            // Command Footer: Inline Power Pills + Status
+            // Row 4: Spacious Command Action Footer (4 Power Pills + Media Morph Pill + Notifs Chip)
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 Layout.rightMargin: 4
-                Layout.topMargin: 2
-                spacing: Tokens.spacing.small
+                spacing: 10
 
+                // Left: 4 Power Pills
                 Row {
                     spacing: 6
 
@@ -709,6 +1047,11 @@ Item {
                         command: Config.powermenu.commands.reboot || ["systemctl", "reboot"]
                     }
                     CommandPowerPill {
+                        iconName: Config.powermenu.icons.logout || "logout"
+                        label: qsTr("Logout")
+                        command: Config.powermenu.commands.logout || ["hyprctl", "dispatch", "exit"]
+                    }
+                    CommandPowerPill {
                         iconName: Config.powermenu.icons.shutdown || "power_settings_new"
                         label: qsTr("Power")
                         command: Config.powermenu.commands.shutdown || ["systemctl", "poweroff"]
@@ -716,17 +1059,17 @@ Item {
                     }
                 }
 
+                // Center: Olvex Media Pill (or subtle CatScene peek)
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: 36
 
-                    // Mini Cat Peek (when no media active)
                     StyledClippingRect {
                         anchors.centerIn: parent
                         visible: !root.hasActiveMedia
-                        width: Math.min(220, Math.max(80, parent.width - 8))
-                        height: 34
-                        radius: 17
+                        width: Math.min(220, Math.max(80, parent.width - 4))
+                        height: 36
+                        radius: 18
                         color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, root.blurActive ? 0.55 : 0.80)
 
                         Loader {
@@ -742,33 +1085,31 @@ Item {
                         }
                     }
 
-                    // Normal Media Pill (thumbnail, title, 3 buttons, visualizer; morphs via mediaOverlay)
+                    // Active Media Pill (morphs via DockMediaMorphOverlay)
                     StyledClippingRect {
                         id: cmdMiniMediaPill
                         anchors.centerIn: parent
                         visible: root.hasActiveMedia
-                        width: Math.min(248, Math.max(160, parent.width - 8))
-                        height: 34
-                        radius: 17
+                        width: Math.min(264, Math.max(160, parent.width - 4))
+                        height: 36
+                        radius: 18
                         color: root.barSurfaceColor
                         border.width: 0
                         opacity: mediaOverlay.morphProgress > 0.001 ? 0 : 1
 
                         Behavior on color { CAnim {} }
 
-                        // Thumbnail Ambient Glow (matches expanded card)
                         ShaderEffect {
                             anchors.fill: parent
                             z: 0
                             visible: root.hasActiveMedia
                             property color uAccentColor: Players.musicVisualizerAccent
-                            property vector2d uLightPos: Qt.vector2d(17, 17)
+                            property vector2d uLightPos: Qt.vector2d(18, 18)
                             property vector2d uSize: Qt.vector2d(cmdMiniMediaPill.width, cmdMiniMediaPill.height)
                             property real uRadius: cmdMiniMediaPill.radius
                             fragmentShader: Quickshell.shellPath("assets/shaders/music_pill_glow.frag.qsb")
                         }
 
-                        // Background Neon Wave Visualizer
                         Loader {
                             anchors.fill: parent
                             z: 1
@@ -790,21 +1131,20 @@ Item {
                         }
 
                         HoverHandler {
-                            id: cmdMediaHover
                             cursorShape: Qt.PointingHandCursor
                         }
 
                         StateLayer {
                             z: 2
-                            radius: 17
+                            radius: 18
                             color: Players.musicOnSurfaceColor
                             onClicked: mediaOverlay.toggle(cmdMiniMediaPill, commandBar)
                         }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 5
-                            anchors.rightMargin: 5
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
                             z: 3
                             spacing: 6
 
@@ -885,132 +1225,71 @@ Item {
                     }
                 }
 
-                Row {
-                    spacing: 8
+                // Right: Notifications Toggle Chip (36px tall, r=14)
+                StyledRect {
+                    Layout.preferredHeight: 36
+                    Layout.preferredWidth: root.unreadNotifs ? (notifChipRow.implicitWidth + 20) : 36
+                    radius: 14
+                    border.width: 0
+                    border.color: "transparent"
+                    color: root.showNotifDrawer
+                        ? Colours.palette.m3primaryContainer
+                        : Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                    Behavior on color { CAnim {} }
 
-                    readonly property string statusStr: UPower.displayDevice.isLaptopBattery
-                        ? `${Math.round(UPower.displayDevice.percentage * 100)}%`
-                        : ""
-
-                    StyledText {
-                        id: footerStatusTxt
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: text !== ""
-                        text: parent.statusStr
-                        textPointSize: Math.max(10, Tokens.font.size.small - 1)
-                        font.family: Tokens.font.family.mono
-                        font.weight: Font.Medium
-                        color: Colours.palette.m3onSurfaceVariant
+                    StateLayer {
+                        radius: 14
+                        color: root.showNotifDrawer ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        onClicked: root.showNotifDrawer = !root.showNotifDrawer
                     }
 
-                    // Animated Bluetooth Icon(s)
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: Bluetooth.defaultAdapter !== null
-                        width: visible ? cmdBtRow.implicitWidth : 0
-                        height: 18
-
-                        Row {
-                            id: cmdBtRow
-                            anchors.centerIn: parent
-                            spacing: 2
-                            readonly property var connectedDevices: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
-
-                            BluetoothLottieIcon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: cmdBtRow.connectedDevices.length === 0
-                                size: 17
-                                connected: Bluetooth.defaultAdapter?.enabled ?? false // qmllint disable unresolved-type
-                                color: Colours.palette.m3onSurfaceVariant
-                                disabledColor: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.42)
-                            }
-
-                            Repeater {
-                                model: ScriptModel {
-                                    values: cmdBtRow.connectedDevices
-                                }
-                                BluetoothDeviceBatteryIcon {
-                                    required property BluetoothDevice modelData
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    device: modelData
-                                    size: 17
-                                    color: Colours.palette.m3primary
-                                    trackColor: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.25)
-                                    lowBatteryColor: Colours.palette.m3error
-                                }
-                            }
-                        }
-                    }
-
-                    MaterialIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: Network.ethernetConnected
-                        text: "settings_ethernet"
-                        iconPointSize: 15
-                        color: Colours.palette.m3primary
-                    }
-
-                    WifiLottieIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !Network.ethernetConnected
-                        size: 18
-                        wifiEnabled: Nmcli.wifiEnabled
-                        connected: Boolean(Nmcli.active)
-                        signalStrength: (Nmcli.active?.strength ?? 0) / 100.0
-                        color: Nmcli.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                        disabledColor: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.42)
-                    }
-
-                    BatteryLottieIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: UPower.displayDevice.isLaptopBattery
-                        size: 18
-                        level: UPower.displayDevice.percentage
-                        charging: [
-                            UPowerDeviceState.Charging,
-                            UPowerDeviceState.FullyCharged,
-                            UPowerDeviceState.PendingCharge
-                        ].includes(UPower.displayDevice.state)
-                        color: (!UPower.onBattery || UPower.displayDevice.percentage > 0.2)
-                            ? Colours.palette.m3onSurfaceVariant
-                            : Colours.palette.m3error
-                    }
-
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 22
-                        height: 22
-
-                        StateLayer {
-                            radius: 11
-                            color: Colours.palette.m3onSurface
-                            onClicked: root.showNotifDrawer = !root.showNotifDrawer
-                        }
+                    Row {
+                        id: notifChipRow
+                        anchors.centerIn: parent
+                        spacing: root.unreadNotifs ? 5 : 0
 
                         BellLottieIcon {
-                            anchors.centerIn: parent
+                            anchors.verticalCenter: parent.verticalCenter
                             size: 17
                             muted: Notifs.dnd
-                            color: (Notifs.notClosed.length > 0 && !Notifs.dnd && !GlobalConfig.lock.hideNotifs)
-                                ? Colours.palette.m3primary
-                                : Colours.palette.m3onSurfaceVariant
+                            color: root.showNotifDrawer
+                                ? Colours.palette.m3onPrimaryContainer
+                                : (root.unreadNotifs && !Notifs.dnd
+                                    ? Colours.palette.m3primary
+                                    : Colours.palette.m3onSurfaceVariant)
                             activeMutedColor: Colours.palette.m3error
                         }
 
-                        Rectangle {
-                            visible: !GlobalConfig.lock.hideNotifs && Notifs.notClosed.length > 0 && !Notifs.dnd && !root.showNotifDrawer
-                            width: 6
-                            height: 6
-                            radius: 3
-                            color: Colours.palette.m3primary
-                            anchors.top: parent.top
-                            anchors.right: parent.right
-                            anchors.topMargin: 2
-                            anchors.rightMargin: 2
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.unreadNotifs
+                            text: `${Notifs.notClosed.length}`
+                            textPointSize: Tokens.font.size.smaller
+                            font.family: Tokens.font.family.mono
+                            font.weight: Font.DemiBold
+                            color: root.showNotifDrawer
+                                ? Colours.palette.m3onPrimaryContainer
+                                : Colours.palette.m3primary
                         }
                     }
                 }
             }
+        }
+
+        Connections {
+            target: root.pam
+            function onFlashMsg() {
+                errorShakeAnim.restart();
+            }
+        }
+
+        SequentialAnimation {
+            id: errorShakeAnim
+            NumberAnimation { target: authShakeTrans; property: "x"; to: -10; duration: 45; easing.type: Easing.OutCubic }
+            NumberAnimation { target: authShakeTrans; property: "x"; to: 10; duration: 55; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: authShakeTrans; property: "x"; to: -6; duration: 50; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: authShakeTrans; property: "x"; to: 6; duration: 45; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: authShakeTrans; property: "x"; to: 0; duration: 45; easing.type: Easing.OutCubic }
         }
     }
 

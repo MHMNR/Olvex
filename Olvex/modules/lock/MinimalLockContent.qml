@@ -112,7 +112,6 @@ Item {
             id: blurSrc
             anchors.fill: parent
             sourceItem: plate.blurActive ? root.lock.blurredWallpaper : null
-            textureSize: Qt.size(128, 64)
             sourceRect: {
                 if (!plate.blurActive || !root.lock || !root.lock.rootItem || !plate.targetItem)
                     return Qt.rect(0, 0, 0, 0);
@@ -895,7 +894,7 @@ Item {
             anchors.topMargin: 14
             anchors.horizontalCenter: parent.horizontalCenter
             visible: Weather.hasData
-            implicitWidth: Math.min(centerArea.width - 48, weatherRow.implicitWidth + 16)
+            implicitWidth: Math.min(centerArea.width - 48, weatherRow.implicitWidth + 20)
             implicitHeight: 36
             width: implicitWidth
             height: implicitHeight
@@ -918,20 +917,25 @@ Item {
                 Behavior on color { ColorAnimation { duration: Tokens.anim.durations.normal } }
             }
 
-            Row {
+            RowLayout {
                 id: weatherRow
-                anchors.centerIn: parent
+                anchors.fill: parent
+                anchors.leftMargin: 6
+                anchors.rightMargin: 14
                 spacing: 8
 
                 Item {
-                    width: 24
-                    height: 24
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
+                    Layout.alignment: Qt.AlignVCenter
 
                     MaterialShape {
                         anchors.fill: parent
                         shape: Weather.isDay ? MaterialShape.Sunny : MaterialShape.Cookie7Sided
                         color: Colours.palette.m3primaryContainer
+                        antialiasing: true
+                        smooth: true
+                        textureSize: Qt.size(144, 144)
                     }
 
                     MaterialIcon {
@@ -943,8 +947,8 @@ Item {
                 }
 
                 StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, 260)
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: 260
                     text: Weather.city
                         ? `${Weather.temp} · ${Weather.description} · ${Weather.city}`
                         : `${Weather.temp} · ${Weather.description}`
@@ -1067,6 +1071,9 @@ Item {
                         color: hintText.isError
                             ? Colours.palette.m3error
                             : (root.pam.isVerifying ? Colours.palette.m3tertiary : Colours.palette.m3primary)
+                        antialiasing: true
+                        smooth: true
+                        textureSize: Qt.size(144, 144)
 
                         Behavior on color { ColorAnimation { duration: Tokens.anim.durations.small } }
                     }
@@ -1220,6 +1227,9 @@ Item {
                             color: hintText.isError
                                 ? Colours.palette.m3errorContainer
                                 : Colours.palette.m3secondaryContainer
+                            antialiasing: true
+                            smooth: true
+                            textureSize: Qt.size(144, 144)
                             animationDuration: Tokens.anim.durations.expressiveFastSpatial
                             animationEasing: Tokens.anim.expressiveFastSpatial
 
