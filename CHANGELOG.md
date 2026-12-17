@@ -20,12 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `workspaces toggle` IPC handler (`Shortcuts.qml`, `Visibilities.qml`) bound to `SUPER + Tab` in Hyprlua (`variables.lua`, `keybinds.lua`).
 - **Workspace Organizer Settings**:
   - Added persistent `Workspace Organizer` settings section (`Enable organizer`, `Show group dial`, `Workspace groups` `1`–`10`, `Quick-launch button`) in `BarPage.qml` and corresponding search entry in `PaneRegistry.qml`.
+- **Setup Keybind Isolation (`olvex-setup` Submap)**:
+  - Added dedicated Hyprlua submap (`keybinds.lua`) entered automatically by `SetupFactory` so only screenshot and screen-recording keybinds work while Setup is open.
 
 ### Improved & Refactored
 - **Multi-Mode Morph & Safe Margins**:
   - Enabled 1:1 physical WS pill↔card morph (hiding the taskbar pill during morph with an orientation-aware pill echo) alongside Classic Floating and Classic Hugging modes aligned to `Panels` 4-side safe margins (`safeLeft`/`safeRight`/`safeTop`/`safeBottom`) and `BlobRect` (`workspaceMorphBg`).
 - **Setup & Settings Cleanup**:
   - Sorted Setup clock catalog alphabetically (`StepClock.qml`), resolved live `ClockCatalog` names in `StepFinish.qml`, removed step numbers from Setup step filenames (`StepDisplay`, `StepTheme`, `StepApps`, `StepShortcuts`, `StepFinish`), and removed deprecated Clock `Pill background` and `System Tray` rows from `TaskbarWidgets.qml`.
+- **Setup Fullscreen Isolation & Empty Wallpaper State**:
+  - Split Setup into an opaque fullscreen `setup-backdrop` (`WlrLayer.Top`) beneath `olvex-setup-wizard` (`WlrLayer.Overlay`, `aboveWindows: true`) to keep all windows hidden behind Setup while preserving native Hyprland compositor blur; replaced mock fallback wallpapers with a clean `"No wallpapers found"` empty state and bound `Generated palette` swatches to live `Colours.palette` tokens.
+- **Pill Morph Dashboard Peek**:
+  - Disabled dashboard edge-hover peek (`inDashboardTrigger`) in Pill Morph mode (`Interactions.qml`).
 
 ### Fixed
 - **Corner Bleed & Classic Hugging Alignment**:
