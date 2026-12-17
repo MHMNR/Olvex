@@ -42,6 +42,7 @@ GridLayout {
     property var notificationMorph
     property var audioBrightnessMorph
     property var trayMorph
+    property var workspaceMorph
     property var drawerPillMorph
     property Item clockPillItem: null
     property Item statusPillItem: null
@@ -282,6 +283,7 @@ GridLayout {
                         bar: root
                         screen: root.screen
                         fullscreen: root.fullscreen
+                        workspaceMorph: root.workspaceMorph
                     }
                 }
             }

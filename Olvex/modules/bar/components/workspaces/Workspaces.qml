@@ -13,6 +13,18 @@ StyledRect {
 
     required property ShellScreen screen
     required property bool fullscreen
+    property var workspaceMorph: null
+    property bool _wsPressed: false
+    onWorkspaceMorphChanged: if (workspaceMorph) workspaceMorph.sourcePillItem = root
+    readonly property bool morphActive: Boolean(root.workspaceMorph && !root.workspaceMorph.isClassicMode && (root.workspaceMorph.active || root.workspaceMorph.morphAnimating))
+
+    opacity: morphActive ? 0.0 : 1.0
+    scale: _wsPressed ? 0.96 : 1.0
+    Behavior on scale {
+        Anim {
+            type: Anim.FastSpatial
+        }
+    }
 
     readonly property bool onSpecial: {
         const mon = GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor;
@@ -82,7 +94,11 @@ StyledRect {
         }
     }
 
-    Component.onCompleted: root.updateOccupied()
+    Component.onCompleted: {
+        root.updateOccupied();
+        if (workspaceMorph)
+            workspaceMorph.sourcePillItem = root;
+    }
     readonly property int groupOffset: Math.floor((activeWsId - 1) / Config.bar.workspaces.shown) * Config.bar.workspaces.shown
 
     // Debounced rather than a direct binding to hoverArea.containsMouse —
@@ -260,7 +276,24 @@ StyledRect {
 
         MouseArea {
             anchors.fill: layout
+            pressAndHoldInterval: 320
+            property bool _longPressed: false
+
+            onPressed: {
+                _longPressed = false;
+                root._wsPressed = true;
+            }
+            onReleased: root._wsPressed = false
+            onCanceled: root._wsPressed = false
+            onPressAndHold: {
+                _longPressed = true;
+                root._wsPressed = false;
+                if (root.workspaceMorph && typeof root.workspaceMorph.toggle === "function")
+                    root.workspaceMorph.toggle(root);
+            }
             onClicked: event => {
+                if (_longPressed)
+                    return;
                 const child = layout.childAt(event.x, event.y);
                 const ws = child ? child.ws : undefined;
                 if (ws !== undefined) {

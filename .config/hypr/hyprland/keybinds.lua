@@ -67,6 +67,7 @@ create_bind(vars.kbWallpapers, hl.dsp.global("olvex:wallpapers"))
 create_bind(vars.kbSettings, hl.dsp.global("olvex:settings"))
 create_bind(vars.kbHelp, hl.dsp.global("olvex:help"))
 create_bind(vars.kbLock, hl.dsp.global("olvex:lock"))
+create_bind(vars.kbWorkspaceOrganizer, hl.dsp.exec_cmd("olvex shell workspaces toggle"))
 
 -- Restore lock (only launch shell if not running, then lock via IPC)
 create_bind(vars.kbRestoreLock, hl.dsp.exec_cmd("bash -c 'if ! pgrep -x quickshell >/dev/null; then olvex shell -d; sleep 1.2; fi; qs ipc call lock lock'"), { locked = true })

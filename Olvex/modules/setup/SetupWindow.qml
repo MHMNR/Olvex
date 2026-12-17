@@ -772,7 +772,7 @@ Item {
     Component {
         id: cDisplay
 
-        Step1Display {
+        StepDisplay {
             wiz: wizState
             backend: backendObj
         }
@@ -781,7 +781,7 @@ Item {
     Component {
         id: cTheme
 
-        Step2Theme {
+        StepTheme {
             wiz: wizState
             backend: backendObj
         }
@@ -826,7 +826,7 @@ Item {
     Component {
         id: cApps
 
-        Step3Apps {
+        StepApps {
             wiz: wizState
             backend: backendObj
         }
@@ -835,7 +835,7 @@ Item {
     Component {
         id: cShortcuts
 
-        Step4Shortcuts {
+        StepShortcuts {
             wiz: wizState
             backend: backendObj
         }
@@ -844,7 +844,7 @@ Item {
     Component {
         id: cFinish
 
-        Step5Finish {
+        StepFinish {
             wiz: wizState
             backend: backendObj
             onEditStepRequested: step => root.goTo(step)

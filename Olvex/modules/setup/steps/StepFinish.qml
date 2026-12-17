@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Olvex.Config
 import qs.components
+import qs.components.widgets.clocks
 import qs.services
 import ".."
 
@@ -58,6 +59,9 @@ Item {
         const raw = (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.style)
             ? String(GlobalConfig.background.desktopClock.style)
             : "olvex-signature";
+        const entry = ClockCatalog.entryFor(raw);
+        if (entry && entry.name)
+            return entry.name;
         return raw.split("-").map(w => w ? (w.charAt(0).toUpperCase() + w.slice(1)) : "").join(" ");
     }
 

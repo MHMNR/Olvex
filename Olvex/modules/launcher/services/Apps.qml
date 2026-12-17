@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Olvex
 import Olvex.Config
+import qs.services
 import qs.utils
 
 Searcher {
@@ -34,16 +35,35 @@ Searcher {
         if (!entry) return;
         appDb.incrementFrequency(entry.id);
 
-        if (entry.runInTerminal)
+        const targetWs = Visibilities.targetWorkspaceForLaunch;
+        const targetSpecial = Visibilities.targetSpecialWorkspaceForLaunch;
+        if (targetWs > 0 || targetSpecial !== "") {
+            Visibilities.targetWorkspaceForLaunch = -1;
+            Visibilities.targetSpecialWorkspaceForLaunch = "";
+            const directArgs = entry.runInTerminal
+                ? [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command]
+                : [...entry.command];
+            const shQuote = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+            const wdPrefix = entry.workingDirectory ? ("cd " + shQuote(entry.workingDirectory) + " && ") : "";
+            const shellCmd = wdPrefix + directArgs.map(shQuote).join(" ");
+            const luaCmd = shellCmd.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+            const wsSpec = targetSpecial !== "" ? `special:${targetSpecial} silent` : `${targetWs} silent`;
+            const luaExpr = `hl.dsp.exec_cmd("${luaCmd}", { workspace = "${wsSpec}" })`;
             Quickshell.execDetached({
-                command: ["app2unit", "--", ...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command],
+                command: ["hyprctl", "dispatch", luaExpr],
                 workingDirectory: entry.workingDirectory
             });
-        else
-            Quickshell.execDetached({
-                command: ["app2unit", "--", ...entry.command],
-                workingDirectory: entry.workingDirectory
-            });
+            return;
+        }
+
+        const cmdArgs = entry.runInTerminal
+            ? ["app2unit", "--", ...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command]
+            : ["app2unit", "--", ...entry.command];
+
+        Quickshell.execDetached({
+            command: cmdArgs,
+            workingDirectory: entry.workingDirectory
+        });
     }
 
     function setKeysAndWeights(newKeys, newWeights) {

@@ -74,6 +74,7 @@ return {
     kbPrevWs                   = { "SUPER + mouse_up", "CTRL + SUPER + Left", "SUPER + Page_Up" },
     kbNextWsGroup              = "CTRL + SUPER + mouse_down",
     kbPrevWsGroup              = "CTRL + SUPER + mouse_up",
+    kbWorkspaceOrganizer       = "SUPER + Tab",
 
     -- Window Group
     kbWindowCycleNext          = "ALT + Tab",

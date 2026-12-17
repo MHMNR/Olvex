@@ -779,10 +779,13 @@ Item {
             Anim { type: Anim.DefaultSpatial }
         }
         property real settledMorphY: {
-            const targetY = ((root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
+            const floorY = Visibilities.wsOrganizerBottomY > 0
+                ? Math.max(root.targetSafeY + root.morphPad, Math.round(Visibilities.wsOrganizerBottomY + 14))
+                : (root.targetSafeY + root.morphPad);
+            const targetY = (Visibilities.wsOrganizerBottomY > 0 || (root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive) || bar.isTop)
                 ? launcher.morphY
                 : ((launcher.morphY + launcher.morphTargetH) - height);
-            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
+            return Math.max(floorY, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, targetY));
         }
         Behavior on settledMorphY {
             enabled: launcher.morphActive && !launcher.morphAnimating
@@ -826,9 +829,14 @@ Item {
             Anim { type: Anim.FastSpatial }
         }
         availableMaxHeight: {
-            const safeMaxH = Math.max(240, root.targetSafeH - root.morphPad * 2);
+            const wsAvailH = Visibilities.wsOrganizerBottomY > 0
+                ? Math.max(220, root.targetSafeY + root.targetSafeH - Math.round(Visibilities.wsOrganizerBottomY + 14) - root.morphPad)
+                : Math.max(240, root.targetSafeH - root.morphPad * 2);
+            const safeMaxH = Math.min(Math.max(240, root.targetSafeH - root.morphPad * 2), wsAvailH);
             if (launcher.morphActive)
                 return launcher.morphTargetH > 0 ? Math.min(launcher.morphTargetH, safeMaxH) : safeMaxH;
+            if (Visibilities.wsOrganizerBottomY > 0)
+                return root.solvedLayout.bottomMaxH > 0 ? Math.min(root.solvedLayout.bottomMaxH, wsAvailH) : wsAvailH;
             return root.solvedLayout.bottomMaxH;
         }
         availableMaxWidth: (launcher.morphActive && launcher.morphTargetW > 0) ? launcher.morphTargetW : (launcher.morphActive ? -1 : root.solvedLayout.bottomMaxW)

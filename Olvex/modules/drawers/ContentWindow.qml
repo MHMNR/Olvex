@@ -68,7 +68,7 @@ StyledWindow {
     property real borderRounding: hasFullscreen ? 0 : safeBorder.rounding
     readonly property real drawerRounding: hasFullscreen ? 0 : (safeBorder.drawerRounding ?? Math.max(0, safeBorder.rounding - (safeBorder.gap ?? 5)))
     property real shadowOpacity: 0
-    readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || trayMorph.active || trayMorph.morphAnimating || drawerPillMorph.animating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
+    readonly property bool effectLayerActive: shadowOpacity > 0.01 && (visibilities.shellMotionActive || morph.active || morph.morphAnimating || notifMorph.active || notifMorph.morphAnimating || audioBrightnessMorph.active || audioBrightnessMorph.morphAnimating || trayMorph.active || trayMorph.morphAnimating || workspaceMorph.active || workspaceMorph.morphAnimating || drawerPillMorph.animating || visibilities.qspanel || visibilities.dashboard || visibilities.launcher || visibilities.wallpaperLauncher || visibilities.powermenu || visibilities.notificationcenter || panels.popouts.hasCurrent || panels.contextMenuVisible || panels.overflowFlyoutVisible || (panels.overflowFlyoutContainer && panels.overflowFlyoutContainer.isMorphAnimating))
 
     property real topBorderHeight: {
         if (hasFullscreen)
@@ -215,6 +215,8 @@ StyledWindow {
                                         || audioBrightnessMorph.morphAnimating
                                         || trayMorph.active
                                         || trayMorph.morphAnimating
+                                        || workspaceMorph.active
+                                        || workspaceMorph.morphAnimating
                                         || drawerPillMorph.animating
 
     Region {
@@ -248,6 +250,7 @@ StyledWindow {
         notifMorph: notifMorph
         audioBrightnessMorph: audioBrightnessMorph
         trayMorph: trayMorph
+        workspaceMorph: workspaceMorph
     }
 
     anchors.top: true
@@ -280,6 +283,8 @@ StyledWindow {
                 audioBrightnessMorph.collapse();
             else if (trayMorph && (trayMorph.active || trayMorph.morphAnimating))
                 trayMorph.collapse();
+            else if (workspaceMorph && (workspaceMorph.active || workspaceMorph.morphAnimating))
+                workspaceMorph.collapse();
             else if (visibilities.qspanel && panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "")
                 panels.qspanel.props.expansionActive = "";
             else if (visibilities.wallpaperLauncher || visibilities.launcher || visibilities.dashboard
@@ -306,7 +311,7 @@ StyledWindow {
     HyprlandFocusGrab {
         id: focusGrab
 
-        active: !Visibilities.areaPickerActive && ((visibilities.launcher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.wallpaperLauncher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.powermenu && (GlobalConfig.powermenu.enabled ?? true)) || (visibilities.notificationcenter && (GlobalConfig.notificationcenter.enabled ?? true)) || (visibilities.dashboard && (GlobalConfig.dashboard.enabled ?? true)) || (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu")) || (trayMorph && trayMorph.active) || (visibilities.qspanel && (GlobalConfig.qspanel.enabled ?? true)))
+        active: !Visibilities.areaPickerActive && ((visibilities.launcher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.wallpaperLauncher && (GlobalConfig.launcher.enabled ?? true)) || (visibilities.powermenu && (GlobalConfig.powermenu.enabled ?? true)) || (visibilities.notificationcenter && (GlobalConfig.notificationcenter.enabled ?? true)) || (visibilities.dashboard && (GlobalConfig.dashboard.enabled ?? true)) || (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu")) || (trayMorph && trayMorph.active) || (workspaceMorph && workspaceMorph.active) || (visibilities.qspanel && (GlobalConfig.qspanel.enabled ?? true)))
         windows: [root]
         onActiveChanged: {
             if (active) {
@@ -315,7 +320,7 @@ StyledWindow {
             }
         }
         onCleared: {
-            if (root.launchTransition || Visibilities.areaPickerActive)
+            if (root.launchTransition || Visibilities.areaPickerActive || Visibilities.suppressFocusGrabClear)
                 return;
             if (visibilities.qspanel && panels.qspanel && panels.qspanel.props && panels.qspanel.props.expansionActive !== "") {
                 panels.qspanel.props.expansionActive = "";
@@ -331,6 +336,8 @@ StyledWindow {
             bar.closeTray();
             if (trayMorph && trayMorph.active && !trayMorph.closingDown)
                 trayMorph.collapse();
+            if (workspaceMorph && workspaceMorph.active && !workspaceMorph.closingDown)
+                workspaceMorph.collapse();
         }
     }
 
@@ -542,6 +549,21 @@ StyledWindow {
                 radius: trayMorph.morphCard ? trayMorph.morphCard.radius : Tokens.rounding.large
                 deformScale: (0.05 * Config.appearance.deformScale) / 10000
             }
+
+            BlobRect {
+                id: workspaceMorphBg
+
+                group: workspaceMorph.isHuggingMode ? blobGroup : drawerGroup
+                visible: implicitWidth > 0 && implicitHeight > 0
+                x: workspaceMorph.cardScreenX
+                y: workspaceMorph.cardScreenY
+                width: implicitWidth
+                height: implicitHeight
+                implicitWidth: (workspaceMorph.active || workspaceMorph.morphAnimating) && workspaceMorph.morphCard ? workspaceMorph.morphCard.width : 0
+                implicitHeight: (workspaceMorph.active || workspaceMorph.morphAnimating) && workspaceMorph.morphCard ? workspaceMorph.morphCard.height : 0
+                radius: workspaceMorph.morphCard ? workspaceMorph.morphCard.radius : Tokens.rounding.large
+                deformScale: (0.05 * Config.appearance.deformScale) / 10000
+            }
         }
     }
 
@@ -690,6 +712,7 @@ StyledWindow {
                 notificationMorph: notifMorph
                 audioBrightnessMorph: audioBrightnessMorph
                 trayMorph: trayMorph
+                workspaceMorph: workspaceMorph
                 drawerPillMorph: drawerPillMorph
 
                 fullscreen: root.hasFullscreen
@@ -837,6 +860,14 @@ StyledWindow {
 
             screen: root.screen
             bar: bar
+        }
+
+        Cards.WorkspaceMorphOverlay {
+            id: workspaceMorph
+
+            screen: root.screen
+            bar: bar
+            visibilities: visibilities
         }
 
         DrawerPillMorph {

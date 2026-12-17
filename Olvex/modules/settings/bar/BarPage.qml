@@ -301,6 +301,60 @@ Item {
         }
 
         Section {
+            title: qsTr("Workspace Organizer")
+            description: qsTr("Long-press the workspace pill or press Super+Tab to organize windows")
+            icon: "workspaces"
+
+            SettingRow {
+                title: qsTr("Enable organizer")
+                description: qsTr("Show the 5×2 workspace overview overlay from taskbar or shortcut")
+                StyledSwitch {
+                    checked: Visibilities.wsOrganizerEnabled
+                    onToggled: {
+                        Visibilities.wsOrganizerEnabled = checked;
+                    }
+                }
+            }
+
+            SettingRow {
+                title: qsTr("Show group dial")
+                description: qsTr("Show the group selector dial and quick-jump chips in the header")
+                StyledSwitch {
+                    checked: Visibilities.wsOrganizerShowGroupDial
+                    onToggled: {
+                        Visibilities.wsOrganizerShowGroupDial = checked;
+                    }
+                }
+            }
+
+            SettingRow {
+                title: qsTr("Workspace groups")
+                description: qsTr("Number of 10-workspace pages available in the organizer")
+                CustomSpinBox {
+                    value: Visibilities.wsOrganizerGroupCount
+                    min: 1
+                    max: 10
+                    step: 1
+                    onValueModified: v => {
+                        Visibilities.wsOrganizerGroupCount = v;
+                    }
+                }
+            }
+
+            SettingRow {
+                title: qsTr("Quick-launch button")
+                description: qsTr("Show + button on empty workspaces to launch apps directly there")
+                divider: false
+                StyledSwitch {
+                    checked: Visibilities.wsOrganizerShowAddButton
+                    onToggled: {
+                        Visibilities.wsOrganizerShowAddButton = checked;
+                    }
+                }
+            }
+        }
+
+        Section {
             title: qsTr("Active window")
             description: qsTr("The focused-window widget")
             icon: "web_asset"

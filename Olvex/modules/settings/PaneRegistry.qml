@@ -1167,6 +1167,17 @@ QtObject {
             accentRole: "m3primary",
             keywords: "workspaces workspace virtual desktop pager hyprland indicator number dots active switch"
         },
+        {
+            id: "taskbar_workspace_organizer",
+            pageId: "taskbar",
+            sectionId: "workspaces",
+            title: "Workspace Organizer",
+            sub: "Interactive 5×2 workspace overview, group dial, and quick-launch controls",
+            breadcrumb: "Settings › Taskbar › Workspace Organizer",
+            icon: "workspaces",
+            accentRole: "m3primary",
+            keywords: "workspace organizer morph card super tab group dial vernier drag swap quick launch"
+        },
 
         // ── Widgets ──
         {

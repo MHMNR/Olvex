@@ -316,12 +316,16 @@ Item {
         }
 
         const clampedW = Math.round(Math.min(endW, maxAvailW));
-        const clampedH = Math.round(Math.min(endH, maxAvailH));
+        let clampedH = Math.round(Math.min(endH, maxAvailH));
 
         const hPad = (name === "dashboard" && (barPos === "top" || barPos === "bottom")) ? Math.max(pad, 24) : pad;
         const minX = exclLeft + hPad;
         const maxX = Math.max(minX, scrW - exclRight - hPad - clampedW);
-        const minY = exclTop + pad;
+        let minY = exclTop + pad;
+        if (name === "launcher" && Visibilities.wsOrganizerBottomY > 0) {
+            minY = Math.max(minY, Math.round(Visibilities.wsOrganizerBottomY + 14));
+            clampedH = Math.min(clampedH, Math.max(220, scrH - exclBottom - pad - minY));
+        }
         const maxY = Math.max(minY, scrH - exclBottom - pad - clampedH);
 
         return {
@@ -356,6 +360,8 @@ Item {
             ex = Math.max(b.minX, Math.min(b.maxX, sx + sw + 14));
             ey = Math.max(b.minY, Math.min(b.maxY, sy + sh - b.clampedH));
         }
+        if (name === "launcher" && Visibilities.wsOrganizerBottomY > 0)
+            ey = b.minY;
 
         return {
             x: Math.round(ex),

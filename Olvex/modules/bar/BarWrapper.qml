@@ -20,6 +20,7 @@ Item {
     property var notificationMorph
     property var audioBrightnessMorph
     property var trayMorph
+    property var workspaceMorph
     property var drawerPillMorph
 
     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
@@ -144,6 +145,7 @@ Item {
                 notificationMorph: root.notificationMorph
                 audioBrightnessMorph: root.audioBrightnessMorph
                 trayMorph: root.trayMorph
+                workspaceMorph: root.workspaceMorph
                 drawerPillMorph: root.drawerPillMorph
             }
         }

@@ -84,24 +84,11 @@ ColumnLayout {
         SettingRow {
             title: qsTr("Use 12-hour clock")
             description: qsTr("AM/PM format instead of 24-hour")
-            divider: true
+            divider: false
             StyledSwitch {
                 checked: GlobalConfig.services.useTwelveHourClock ?? false
                 onToggled: {
                     GlobalConfig.services.useTwelveHourClock = checked;
-                    GlobalConfig.save();
-                }
-            }
-        }
-
-        SettingRow {
-            title: qsTr("Pill background")
-            description: qsTr("Show container background behind clock")
-            divider: false
-            StyledSwitch {
-                checked: Config.bar.clock.background ?? false
-                onToggled: {
-                    GlobalConfig.bar.clock.background = checked;
                     GlobalConfig.save();
                 }
             }
@@ -242,52 +229,6 @@ ColumnLayout {
                         GlobalConfig.bar.netSpeed.refreshInterval = v;
                         GlobalConfig.save();
                     }
-                }
-            }
-        }
-    }
-
-    Section {
-        Layout.fillWidth: true
-        title: qsTr("System Tray")
-        description: qsTr("Background third-party app icons")
-        icon: "menu"
-
-        SettingRow {
-            title: qsTr("Pill background")
-            description: qsTr("Show container background behind tray")
-            divider: true
-            StyledSwitch {
-                checked: Config.bar.tray.background ?? false
-                onToggled: {
-                    GlobalConfig.bar.tray.background = checked;
-                    GlobalConfig.save();
-                }
-            }
-        }
-
-        SettingRow {
-            title: qsTr("Compact mode")
-            description: qsTr("Reduce spacing between tray icons")
-            divider: true
-            StyledSwitch {
-                checked: Config.bar.tray.compact ?? false
-                onToggled: {
-                    GlobalConfig.bar.tray.compact = checked;
-                    GlobalConfig.save();
-                }
-            }
-        }
-
-        SettingRow {
-            title: qsTr("Recolor icons to theme")
-            description: qsTr("Apply M3 color tinting to tray icons")
-            divider: false
-            StyledSwitch {
-                checked: Config.bar.tray.recolour ?? false
-                onToggled: {
-                    GlobalConfig.bar.tray.recolour = checked;
-                    GlobalConfig.save();
                 }
             }
         }

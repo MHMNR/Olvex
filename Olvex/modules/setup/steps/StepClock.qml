@@ -61,7 +61,7 @@ Item {
                 readonly property real cardWidth: Math.max(130, Math.floor((width - columnSpacing * 2) / 3))
 
                 Repeater {
-                    model: ClockCatalog.styles
+                    model: ClockCatalog.styles.slice().sort((a, b) => a.name.localeCompare(b.name))
 
                     StyledRect {
                         id: styleCard

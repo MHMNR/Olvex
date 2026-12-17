@@ -263,6 +263,15 @@ Scope {
     }
 
     IpcHandler {
+        function toggle() {
+            if (SetupFactory.active || !Visibilities.wsOrganizerEnabled) return;
+            Visibilities.toggleWorkspaceOrganizer();
+        }
+
+        target: "workspaces"
+    }
+
+    IpcHandler {
         function open(page: string, section: string) {
             if (SetupFactory.active) return;
             const props = {};
