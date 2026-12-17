@@ -16,7 +16,12 @@ Item {
     required property var backend
 
     readonly property var currentWallpaper: (wiz.wallpaperIdx >= 0 && wiz.wallpaperIdx < wiz.wallpapers.length) ? wiz.wallpapers[wiz.wallpaperIdx] : null
-    readonly property var currentPalette: wiz.palette(currentWallpaper ? currentWallpaper.hue : 0.60)
+    readonly property var currentPalette: [
+        { label: qsTr("Primary"), color: Colours.palette.m3primary },
+        { label: qsTr("Secondary"), color: Colours.palette.m3secondary },
+        { label: qsTr("Tertiary"), color: Colours.palette.m3tertiary },
+        { label: qsTr("Surface"), color: Colours.palette.m3surface }
+    ]
 
     ColumnLayout {
         anchors.fill: parent
@@ -81,6 +86,7 @@ Item {
 
             GridView {
                 id: wallGrid
+                visible: root.wiz.wallpapers.length > 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredHeight: 310
@@ -203,10 +209,53 @@ Item {
                     }
                 }
             }
+
+            StyledRect {
+                visible: root.wiz.wallpapers.length === 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 310
+                Layout.maximumHeight: 310
+                radius: 16
+                color: root.wiz.cardColor(2)
+                border.width: 0
+                border.color: "transparent"
+
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    MaterialIcon {
+                        text: "wallpaper"
+                        iconPointSize: 32
+                        color: Colours.palette.m3onSurfaceVariant
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    StyledText {
+                        text: qsTr("No wallpapers found")
+                        font.weight: Font.DemiBold
+                        textPointSize: Tokens.font.size.normal
+                        color: Colours.palette.m3onSurface
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    StyledText {
+                        text: qsTr("Install wallpapers from the Store or add images manually to your wallpaper folder after setup completes.")
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        Layout.maximumWidth: 380
+                        textPointSize: Tokens.font.size.small
+                        color: Colours.palette.m3onSurfaceVariant
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+                }
+            }
         }
 
         Stagger {
             order: 4
+            visible: root.wiz.wallpapers.length > 0
             Layout.fillWidth: true
 
             RowLayout {

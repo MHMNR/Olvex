@@ -145,44 +145,7 @@ QtObject {
     readonly property var mockMonitors: [
         { name: "DP-1", width: 2560, height: 1440, refreshRate: 165 }
     ]
-    property var wallpapers: [
-        {
-            id: "sunset_overlook",
-            name: qsTr("Sunset Overlook"),
-            path: `${Paths.pictures}/Wallpapers/sunset-overlook.jpg`,
-            hue: 0.69
-        },
-        {
-            id: "japan_street",
-            name: qsTr("Japan Street"),
-            path: `${Paths.pictures}/Wallpapers/japan-street.png`,
-            hue: 0.60
-        },
-        {
-            id: "mount_fuji",
-            name: qsTr("Mount Fuji"),
-            path: `${Paths.pictures}/Wallpapers/mount-fuji.png`,
-            hue: 0.83
-        },
-        {
-            id: "nocturnal_forest",
-            name: qsTr("Nocturnal Forest"),
-            path: `${Paths.pictures}/Wallpapers/nocturnal-forest.png`,
-            hue: 0.59
-        },
-        {
-            id: "crimson_night",
-            name: qsTr("Crimson Night"),
-            path: `${Paths.pictures}/Wallpapers/crimson-night.png`,
-            hue: 0.97
-        },
-        {
-            id: "riverside_twilight",
-            name: qsTr("Riverside Twilight"),
-            path: `${Paths.pictures}/Wallpapers/riverside-twilight.png`,
-            hue: 0.62
-        }
-    ]
+    property var wallpapers: []
     readonly property var themeModeNames: ["Light", "Dark", "Auto"]
     readonly property var themeModeIds: ["light", "dark", "auto"]
 

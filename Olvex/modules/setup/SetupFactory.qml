@@ -125,9 +125,6 @@ Singleton {
             }
         }
 
-        // Switch to a clean, empty workspace so no other application windows are behind setup
-        Hypr.dispatch("workspace empty");
-
         wallpaperRevealed = hasAppliedWallpaper();
         currentInstance = windowComponent.createObject(dummy);
         syncSetupBlur(true, true);
@@ -138,9 +135,6 @@ Singleton {
             currentInstance.destroy();
             currentInstance = null;
             wallpaperRevealed = hasAppliedWallpaper();
-
-            // Return to workspace 1
-            Hypr.dispatch("workspace 1");
         }
     }
 
@@ -154,6 +148,67 @@ Singleton {
         Scope {
             id: setupScope
 
+            // Opaque fullscreen backdrop layer underneath setup-wizard so underlying windows stay hidden
+            // while Hyprland's native compositor blur on olvex-setup-wizard blurs the wallpaper cleanly.
+            Variants {
+                model: Screens.screens
+
+                StyledWindow {
+                    id: backdropWin
+                    required property ShellScreen modelData
+
+                    screen: modelData
+                    name: "setup-backdrop"
+                    aboveWindows: true
+                    WlrLayershell.exclusionMode: ExclusionMode.Ignore
+                    WlrLayershell.layer: WlrLayer.Top
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+                    anchors.top: true
+                    anchors.bottom: true
+                    anchors.left: true
+                    anchors.right: true
+                    margins {
+                        top: 0
+                        bottom: 0
+                        left: 0
+                        right: 0
+                    }
+
+                    Image {
+                        id: setupWallpaperBackdrop
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        source: {
+                            const p = Wallpapers.actualCurrent ? String(Wallpapers.actualCurrent).trim() : "";
+                            return p ? (p.startsWith("file:") ? p : ("file://" + p)) : "";
+                        }
+                    }
+
+                    // Fullscreen solid neutral backdrop (macOS OOBE default)
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Colours.light ? "#F5F5F7" : "#0E0E11"
+
+                        Behavior on color {
+                            CAnim {}
+                        }
+
+                        // Seamlessly dissolves out to reveal the opaque setupWallpaperBackdrop once ready
+                        opacity: (root.wallpaperRevealed && setupWallpaperBackdrop.status === Image.Ready) ? 0.0 : 1.0
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 650
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                    }
+                }
+            }
+
             Variants {
                 model: Screens.screens
 
@@ -166,6 +221,7 @@ Singleton {
                     readonly property real uiScale: UiScale.forScreen(win.screen)
                     readonly property Item scaledContentRoot: setupScaledRoot
 
+                    aboveWindows: true
                     WlrLayershell.exclusionMode: ExclusionMode.Ignore
                     WlrLayershell.layer: WlrLayer.Overlay
                     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
@@ -174,28 +230,14 @@ Singleton {
                     anchors.bottom: true
                     anchors.left: true
                     anchors.right: true
+                    margins {
+                        top: 0
+                        bottom: 0
+                        left: 0
+                        right: 0
+                    }
 
                     readonly property bool isPrimaryScreen: modelData === (Screens.screens.find(s => s.focused) ?? Screens.screens[0])
-
-                    // Fullscreen solid neutral backdrop (macOS OOBE default)
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Colours.light ? "#F5F5F7" : "#0E0E11"
-
-                        Behavior on color {
-                            CAnim {}
-                        }
-
-                        // Seamlessly dissolves out when user selects a wallpaper in Step 2
-                        opacity: root.wallpaperRevealed ? 0.0 : 1.0
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 650
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                    }
 
                     // Only render the interactive setup wizard card on the primary/focused display
                     Item {
