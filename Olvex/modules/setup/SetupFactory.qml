@@ -22,6 +22,15 @@ Singleton {
     property var currentInstance: null
     readonly property bool active: currentInstance !== null
 
+    onActiveChanged: {
+        const target = active ? "olvex-setup" : "reset";
+        Quickshell.execDetached(["hyprctl", "eval", `hl.dispatch(hl.dsp.submap('${target}'))`]);
+    }
+    Component.onDestruction: {
+        if (active)
+            Quickshell.execDetached(["hyprctl", "eval", "hl.dispatch(hl.dsp.submap('reset'))"]);
+    }
+
     function hasAppliedWallpaper(): bool {
         return Boolean(typeof Wallpapers !== "undefined" && Wallpapers.actualCurrent && Wallpapers.actualCurrent.trim() !== "");
     }

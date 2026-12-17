@@ -224,3 +224,13 @@ create_bind(
 
 -- Custom Keybinding via Olvex
 hl.bind("SUPER + j", hl.dsp.exec_cmd("xed"))
+
+-- Setup isolation submap: allow only screenshot & screen recording while Setup is active
+hl.define_submap("olvex-setup", function()
+    create_bind(vars.kbScreenshot, hl.dsp.exec_cmd("olvex screenshot"), locked)
+    create_bind(vars.kbScreenshotFreeze, hl.dsp.global("olvex:screenshot"))
+    create_bind(vars.kbScreenshotRegion, hl.dsp.global("olvex:screenshot"))
+    create_bind(vars.kbRecord, hl.dsp.exec_cmd("olvex record"))
+    create_bind(vars.kbRecordSound, hl.dsp.exec_cmd("olvex record -s"))
+    create_bind(vars.kbRecordRegion, hl.dsp.exec_cmd("olvex record -r"))
+end)
