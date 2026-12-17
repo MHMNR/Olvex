@@ -383,50 +383,7 @@ Item {
                     }
                 }
 
-                // 2. Light/Dark Toggle
-                StyledRect {
-                    implicitWidth: modeRow.implicitWidth + Tokens.padding.large * 2
-                    implicitHeight: 42
-                    radius: Tokens.rounding.full
-                    color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
-                    border.width: 0
-                    border.color: "transparent"
-
-                    Row {
-                        id: modeRow
-
-                        anchors.centerIn: parent
-                        spacing: Tokens.spacing.small
-
-                        MaterialIcon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Colours.light ? "light_mode" : "dark_mode"
-                            fill: 1
-                            color: Colours.palette.m3primary
-                            iconPointSize: Tokens.font.size.larger
-                        }
-
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Colours.light ? qsTr("Light") : qsTr("Dark")
-                            font.weight: Font.Normal
-                            font.letterSpacing: 0.15
-                            color: Colours.palette.m3onSurface
-                            textPointSize: Tokens.font.size.small
-                        }
-                    }
-
-                    StateLayer {
-                        radius: parent.radius
-                        color: Colours.palette.m3primary
-                        onClicked: {
-                            const next = Colours.light ? "dark" : "light";
-                            Colours.setMode(next);
-                        }
-                    }
-                }
-
-                // 3. Close Button
+                // 2. Close Button
                 StyledRect {
                     implicitWidth: 42
                     implicitHeight: 42

@@ -21,7 +21,7 @@ Item {
     readonly property string todayWeekday: locale.dayName(now.getDay(), Locale.LongFormat)
     readonly property bool isCurrentMonth: currMonth === now.getMonth() && currYear === now.getFullYear()
 
-    readonly property real contentWidth: root.width > 28 ? (root.width - 28) : 312
+    readonly property real contentWidth: root.width > 16 ? (root.width - 16) : 324
     readonly property real colWidth: contentWidth / 7
 
     function shiftMonth(delta) {
@@ -68,21 +68,21 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 10
+        anchors.margins: 8
+        spacing: 8
 
         // Complication strip — today always legible at a glance
         StyledRect {
             Layout.fillWidth: true
             Layout.preferredHeight: 44
-            radius: Tokens.rounding.small
+            radius: 12
             color: Colours.tileFill
-            border.width: 1
-            border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.2)
+            border.width: 0
+            border.color: "transparent"
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
+                anchors.leftMargin: 8
                 anchors.rightMargin: 8
                 spacing: 8
 

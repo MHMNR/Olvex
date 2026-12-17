@@ -81,7 +81,7 @@ Item {
                     Row {
                         id: cellContent
                         anchors.centerIn: parent
-                        spacing: Tokens?.spacing?.small ?? 4
+                        spacing: 8
 
                         MaterialIcon {
                             anchors.verticalCenter: parent.verticalCenter

@@ -47,12 +47,12 @@ Item {
         onTriggered: cityMouse.hoverDwellOk = true
     }
 
-    readonly property real pad: 16
+    readonly property real pad: 8
     readonly property real gapSection: 8
-    readonly property real gapHero: 6
+    readonly property real gapHero: 8
 
-    // M3 Expressive surface stack — one shape step inside GlassCard (24 → 12)
-    readonly property real insetPanelRadius: Tokens.rounding.small
+    // M3 Expressive surface stack — exact concentric step inside GlassCard (20 - 8 = 12)
+    readonly property real insetPanelRadius: 12
 
     readonly property var upcomingForecast: {
         const all = Weather.forecast ?? [];
@@ -101,14 +101,16 @@ Item {
         StyledRect {
             Layout.fillWidth: true
             Layout.preferredHeight: 38
-            radius: Tokens.rounding.small
+            radius: root.insetPanelRadius
+            border.width: 0
+            border.color: "transparent"
             color: Colours.tileFill
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 6
-                spacing: 10
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                spacing: 8
 
                 Rectangle {
                     Layout.preferredWidth: 3
@@ -214,7 +216,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: root.gapHero
-            spacing: 12
+            spacing: 8
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -349,7 +351,7 @@ Item {
         required property string value
         property color tint: Colours.palette.m3onSurfaceVariant
 
-        spacing: 6
+        spacing: 4
 
         MaterialIcon {
             Layout.alignment: Qt.AlignVCenter
@@ -444,7 +446,7 @@ Item {
 
         readonly property real cellPad: 4
         readonly property real cellGap: 4
-        readonly property real tempGap: 6
+        readonly property real tempGap: 4
         readonly property real rowInset: 8
 
         RowLayout {

@@ -34,8 +34,8 @@ Item {
         return allTabs.filter(tab => tab.enabled);
     }
 
-    readonly property real nonAnimWidth: Math.max(854, (view.implicitWidth > 0 ? view.implicitWidth : 860) + viewWrapper.anchors.margins * 2)
-    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + (view.implicitHeight > 0 ? view.implicitHeight : 540) + viewWrapper.anchors.margins * 2
+    readonly property real nonAnimWidth: Math.max(854, (view.implicitWidth > 0 ? view.implicitWidth : 860) + 32)
+    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + (view.implicitHeight > 0 ? view.implicitHeight : 540) + viewWrapper.anchors.topMargin + viewWrapper.anchors.bottomMargin
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
@@ -46,10 +46,11 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: Tokens.padding.normal
-        anchors.margins: Tokens.padding.large
+        anchors.topMargin: 16
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
 
-        nonAnimWidth: root.nonAnimWidth - anchors.margins * 2
+        nonAnimWidth: root.nonAnimWidth - 32
         dashState: root.dashState
         tabs: root.dashboardTabs
     }
@@ -61,9 +62,12 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.large
+        anchors.topMargin: 8
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
+        anchors.bottomMargin: 16
 
-        radius: Tokens.rounding.normal
+        radius: 20
         color: "transparent"
         clip: true
 
@@ -85,7 +89,9 @@ Item {
             implicitWidth: (currentItem?.implicitWidth ?? (currentItem?.item?.implicitWidth ?? 0)) > 0
                 ? (currentItem?.implicitWidth ?? currentItem?.item?.implicitWidth)
                 : (root.dashState.currentTab === 1 ? 980 : 860)
-            implicitHeight: row.implicitHeight > 0 ? row.implicitHeight : 540
+            implicitHeight: (currentItem?.implicitHeight ?? (currentItem?.item?.implicitHeight ?? 0)) > 0
+                ? (currentItem?.implicitHeight ?? currentItem?.item?.implicitHeight)
+                : 540
 
             contentX: currentItem?.x ?? 0
             contentWidth: row.implicitWidth
@@ -147,7 +153,7 @@ Item {
 
                         Layout.alignment: Qt.AlignTop
                         Layout.preferredWidth: (item?.implicitWidth ?? 0) > 0 ? item.implicitWidth : (modelData.component === dashComponent ? 860 : 980)
-                        Layout.preferredHeight: Math.max(item?.implicitHeight ?? 0, 540)
+                        Layout.preferredHeight: (item?.implicitHeight ?? 0) > 0 ? item.implicitHeight : (modelData.component === dashComponent ? 548 : 420)
                         width: Layout.preferredWidth
                         height: Layout.preferredHeight
 

@@ -516,6 +516,7 @@ Item {
             ShaderEffect {
                 id: glowShader
                 anchors.fill: parent
+                anchors.margins: 1
                 visible: opacity > 0.01
                 opacity: Players.active !== null ? 1 : 0
                 Behavior on opacity {
@@ -527,8 +528,8 @@ Item {
 
                 property color uAccentColor: root.musicAccent
                 property vector2d uLightPos: Qt.vector2d(musicIcon.x + musicIcon.width / 2, musicIcon.y + musicIcon.height / 2)
-                property vector2d uSize: Qt.vector2d(musicPill.width, musicPill.height)
-                property real uRadius: musicPill.radius
+                property vector2d uSize: Qt.vector2d(width, height)
+                property real uRadius: Math.max(0, musicPill.radius - 1)
 
                 fragmentShader: Quickshell.shellPath("assets/shaders/music_pill_glow.frag.qsb")
             }

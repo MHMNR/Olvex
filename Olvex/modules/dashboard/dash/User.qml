@@ -297,7 +297,7 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            spacing: 5
+            spacing: 4
 
             Item {
                 Layout.alignment: Qt.AlignVCenter

@@ -43,7 +43,7 @@ Item {
         }
     }
 
-    readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 480
+    readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 564
     readonly property bool dashboardEnabled: Config.dashboard.enabled
     readonly property bool shouldBeActive: visibilities.dashboard && dashboardEnabled
     readonly property bool dashboardActive: root.shouldBeActive || closeGrace.running || root.visible

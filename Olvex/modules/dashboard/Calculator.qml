@@ -1,6 +1,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import M3Shapes
 import Olvex.Config
 import qs.components
 import qs.components.containers
@@ -13,7 +14,7 @@ Item {
     id: root
 
     implicitWidth: 980
-    implicitHeight: 460
+    implicitHeight: 420
 
     property var visibilities: null
 
@@ -306,14 +307,14 @@ Item {
 
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.minimumHeight: 56
-        Layout.preferredHeight: role === 3 ? 68 : 60
+        Layout.minimumHeight: 48
+        Layout.preferredHeight: role === 3 ? 56 : 52
         implicitWidth: 68
-        implicitHeight: role === 3 ? 68 : 60
+        implicitHeight: role === 3 ? 56 : 52
 
         shapeMorph: true
         radiusMorph: true
-        defaultRadius: Tokens.rounding.normal
+        defaultRadius: 12
         pressedRadius: (height || implicitHeight) / 2
         padding: 0
 
@@ -357,19 +358,6 @@ Item {
             color: key.onColour
             iconPointSize: 24
         }
-
-        StyledRect {
-            anchors.fill: parent
-            radius: key.radius
-            color: "transparent"
-            border.width: 1
-            border.color: root.glassTileStroke
-            opacity: key.stateLayer.containsMouse || key.stateLayer.pressed ? 1 : 0.55
-
-            Behavior on opacity {
-                Anim { type: Anim.DefaultEffects }
-            }
-        }
     }
 
     component GlassPanel: Item {
@@ -377,7 +365,7 @@ Item {
 
         default property alias content: innerContent.data
         property int staggerIndex: 0
-        property real radius: Tokens.rounding.large
+        property real radius: 20
 
         property bool _ready: false
         Component.onCompleted: Qt.callLater(() => panel._ready = true)
@@ -436,23 +424,14 @@ Item {
             anchors.fill: parent
             radius: panel.radius
             color: root.glassFill
-            border.width: 1
-            border.color: root.glassStroke
-
-            StyledRect {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: parent.radius - 1
-                color: "transparent"
-                border.color: root.glassHighlight
-                border.width: 1
-            }
+            border.width: 0
+            border.color: "transparent"
 
             StyledClippingRect {
                 id: innerContent
                 anchors.fill: parent
-                anchors.margins: 4
-                radius: panelBg.radius - 4
+                anchors.margins: 0
+                radius: panelBg.radius
                 color: "transparent"
                 clip: true
             }
@@ -461,8 +440,8 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.normal
+        anchors.margins: 0
+        spacing: 16
 
         GlassPanel {
             id: displayCard
@@ -473,12 +452,12 @@ Item {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.normal
+                anchors.margins: 16
+                spacing: 8
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.small
+                    spacing: 8
 
                     StyledText {
                         visible: root.showHistory
@@ -508,26 +487,50 @@ Item {
                         }
                     }
 
-                    ButtonBase {
+                    Item {
                         id: historyBtn
-                        checked: root.showHistory
-                        isRound: true
-                        radiusMorph: true
-                        shapeMorph: true
-                        checkedRadius: Tokens.rounding.normal
                         implicitWidth: 36
                         implicitHeight: 36
-                        inactiveColour: "transparent"
-                        activeColour: Colours.tileFillHover
-                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
-                        activeOnColour: Colours.palette.m3onSurface
-                        onClicked: root.showHistory = !root.showHistory
+
+                        readonly property color baseCol: root.showHistory ? Colours.palette.m3primaryContainer : Colours.tileFillElevated
+                        readonly property color onCol: root.showHistory ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+
+                        MaterialShape {
+                            anchors.fill: parent
+                            implicitSize: width
+                            fromShape: MaterialShape.Clover4Leaf
+                            toShape: MaterialShape.Cookie7Sided
+                            morphProgress: root.showHistory ? 1.0 : 0.0
+                            scale: historyMouse.pressed ? 0.92 : (historyMouse.containsMouse ? 1.06 : 1.0)
+                            antialiasing: true
+                            smooth: true
+                            color: {
+                                const stateAlpha = historyMouse.pressed ? 0.16 : (historyMouse.containsMouse ? 0.10 : 0.0);
+                                return stateAlpha > 0 ? Qt.tint(historyBtn.baseCol, Qt.alpha(historyBtn.onCol, stateAlpha)) : historyBtn.baseCol;
+                            }
+
+                            Behavior on morphProgress { Anim { type: Anim.DefaultSpatial } }
+                            Behavior on scale { Anim { type: Anim.DefaultSpatial } }
+                            Behavior on color { CAnim { duration: Tokens.anim.durations.small } }
+                        }
+
+                        MouseArea {
+                            id: historyMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.showHistory = !root.showHistory
+                        }
 
                         MaterialIcon {
                             anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: 0.5
+                            anchors.verticalCenterOffset: 1.5
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: "history"
                             iconPointSize: Tokens.font.size.large
-                            color: historyBtn.onColour
+                            color: historyBtn.onCol
                         }
                     }
                 }
@@ -563,7 +566,7 @@ Item {
                         Column {
                             id: historyColumn
                             width: historyScroll.width
-                            spacing: Tokens.spacing.normal
+                            spacing: 8
 
                             Repeater {
                                 model: root.historyList
@@ -575,16 +578,16 @@ Item {
                                     required property var modelData
 
                                     width: historyColumn.width
-                                    radius: Tokens.rounding.normal
+                                    radius: 12
                                     color: root.glassTileFill
-                                    border.width: 1
-                                    border.color: root.glassTileStroke
-                                    implicitHeight: histCol.implicitHeight + Tokens.padding.normal * 2
+                                    border.width: 0
+                                    border.color: "transparent"
+                                    implicitHeight: histCol.implicitHeight + 16
 
                                     ColumnLayout {
                                         id: histCol
                                         anchors.fill: parent
-                                        anchors.margins: Tokens.padding.normal
+                                        anchors.margins: 8
                                         spacing: 2
 
                                         StyledText {
@@ -622,7 +625,7 @@ Item {
                                     }
 
                                     StateLayer {
-                                        radius: Tokens.rounding.normal
+                                        radius: 12
                                         color: Colours.palette.m3onSurface
                                         showRipple: false
                                         onClicked: root.selectHistoryResult(histRow.index)
@@ -653,7 +656,7 @@ Item {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        spacing: Tokens.spacing.small
+                        spacing: 8
                         visible: !root.showHistory
                         opacity: visible ? 1 : 0
                         scale: visible ? 1 : 0.96
@@ -675,7 +678,7 @@ Item {
                                 id: exprText
                                 anchors.right: parent.right
                                 anchors.bottom: bottomText.top
-                                anchors.bottomMargin: Tokens.spacing.small
+                                anchors.bottomMargin: 8
 
                                 text: root.expression === "" ? "0" : formatExpression(root.expression)
                                 color: root.isFinalized
@@ -762,10 +765,10 @@ Item {
 
             GridLayout {
                 anchors.fill: parent
-                anchors.margins: Tokens.padding.normal
+                anchors.margins: 8
                 columns: 4
-                rowSpacing: Tokens.spacing.small
-                columnSpacing: Tokens.spacing.small
+                rowSpacing: 8
+                columnSpacing: 8
 
                 CalcKey { label: "AC"; role: 2; onClicked: root.clear() }
                 CalcKey { label: "("; role: 2; onClicked: root.inputBracket("(") }

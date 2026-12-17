@@ -2408,6 +2408,10 @@ Item {
 
                         MaterialIcon {
                             anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: -0.5
+                            anchors.verticalCenterOffset: 1.5
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: "chevron_left"
                             iconPointSize: 18
                             color: Colours.palette.m3onSurface
@@ -2448,6 +2452,10 @@ Item {
 
                         MaterialIcon {
                             anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: 0.5
+                            anchors.verticalCenterOffset: 1.5
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: "chevron_right"
                             iconPointSize: 18
                             color: Colours.palette.m3onSurface
@@ -2592,6 +2600,9 @@ Item {
 
                         MaterialIcon {
                             anchors.centerIn: parent
+                            anchors.verticalCenterOffset: 1.5
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: "close"
                             iconPointSize: 16
                             color: Colours.palette.m3onSurface

@@ -281,7 +281,7 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 8
-        spacing: 6
+        spacing: 8
         visible: hasContent
 
         Item {
@@ -295,7 +295,7 @@ Item {
             readonly property real bodyFraction: 0.98
             readonly property real capFraction: 0.02
             readonly property real inset: 0
-            readonly property int bodyRadius: 7
+            readonly property int bodyRadius: 12
 
             StyledClippingRect {
                 id: batCap
@@ -386,9 +386,9 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
+                    anchors.leftMargin: 8
                     anchors.rightMargin: 8
-                    spacing: 6
+                    spacing: 8
                     z: 2
 
                     StyledText {

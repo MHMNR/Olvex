@@ -22,7 +22,7 @@ RowLayout {
     required property FileDialog facePicker
 
     readonly property color accentColor: Colours.palette.m3primary
-    readonly property real layoutSpacing: 12
+    readonly property real layoutSpacing: 16
 
     readonly property real clockWidth: 150
 
@@ -37,8 +37,8 @@ RowLayout {
     readonly property real column2Height: topRowHeight + layoutSpacing + resourcesHeight
     readonly property real clockHeight: column2Height
 
-    readonly property real calendarWidth: 340
-    readonly property real weatherWidth: 346
+    readonly property real calendarWidth: 336
+    readonly property real weatherWidth: 342
     readonly property real resourcesWidth: calendarWidth + layoutSpacing + weatherWidth
 
     property int batteryUiEpoch: 0
@@ -157,7 +157,7 @@ RowLayout {
     component GlassCard: Item { // Base card with glassmorphic styling
         id: cardRoot
         default property alias content: innerContent.data
-        property real radius: 24
+        property real radius: 20
         property int staggerIndex: 0
         property bool tonal: false
         property bool subtleBorder: false
@@ -174,25 +174,14 @@ RowLayout {
 
             color: cardRoot.tonal ? Colours.tileFillTonal : Colours.tileSurface
 
-            border.width: cardRoot.borderless ? 0 : 1
-            border.color: cardRoot.subtleBorder || cardRoot.tonal ? Colours.tileStrokeSubtle : Colours.tileStroke
-
-            // Second border line as a single internal item
-            StyledRect {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: parent.radius - 1
-                color: "transparent"
-                visible: cardRoot.innerStroke && !cardRoot.borderless
-                border.color: Colours.tileInnerLine
-                border.width: 1
-            }
+            border.width: 0
+            border.color: "transparent"
 
             StyledClippingRect {
                 id: innerContent
                 anchors.fill: parent
-                anchors.margins: cardRoot.borderless ? 0 : 4
-                radius: cardRoot.borderless ? bg.radius : bg.radius - 4
+                anchors.margins: 0
+                radius: bg.radius
                 color: "transparent"
                 clip: true
             }

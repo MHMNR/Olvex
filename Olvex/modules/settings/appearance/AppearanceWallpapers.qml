@@ -1354,6 +1354,7 @@ Item {
                     containerWidth: marketContentCol.width
                     cardHeight: 250
                     rowCount: 2
+                    variant: "wallpaper"
                 }
 
                 // Empty / No Results State
