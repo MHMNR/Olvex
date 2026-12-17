@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.0] - 2026-12-18
+
+### Added
+- **Interactive Workspace Organizer (`WorkspaceMorphOverlay`)**:
+  - Added 5×2 live Hyprland tile-layout overview (`nx/ny/nw/nh` minus monitor reserved areas), cross-workspace drag-to-move, atomic in-workspace tile swap (without focus grab or auto-switching), right-click window close, and silent empty-workspace `+` quick-launch (`hl.dsp.exec_cmd` with `workspace = "N silent"`).
+- **10-Group Rotating Dial & Vernier Wave Scrubber**:
+  - Added rotating `MaterialShape.Cookie9Sided` medallion (`36°` per group), 10-tick proximity-wave scrubber, concentric `WS 1–10 | • N` readout pill, and occupied-group quick-jump chips supporting up to 100 workspaces.
+- **Special Workspaces Management**:
+  - Added dedicated `Special` ↔ `Workspaces` mode (`Special`, `Music`, `Communication`, `Sysmon`, `Todo` plus live custom `special:*` workspaces) with one-click toggle, Normal↔Special / Special↔Special drag-and-drop, and silent quick-launch into `special:<name>`.
+- **IPC & Hyprland Keybind**:
+  - Added `workspaces toggle` IPC handler (`Shortcuts.qml`, `Visibilities.qml`) bound to `SUPER + Tab` in Hyprlua (`variables.lua`, `keybinds.lua`).
+- **Workspace Organizer Settings**:
+  - Added persistent `Workspace Organizer` settings section (`Enable organizer`, `Show group dial`, `Workspace groups` `1`–`10`, `Quick-launch button`) in `BarPage.qml` and corresponding search entry in `PaneRegistry.qml`.
+
+### Improved & Refactored
+- **Multi-Mode Morph & Safe Margins**:
+  - Enabled 1:1 physical WS pill↔card morph (hiding the taskbar pill during morph with an orientation-aware pill echo) alongside Classic Floating and Classic Hugging modes aligned to `Panels` 4-side safe margins (`safeLeft`/`safeRight`/`safeTop`/`safeBottom`) and `BlobRect` (`workspaceMorphBg`).
+- **Setup & Settings Cleanup**:
+  - Sorted Setup clock catalog alphabetically (`StepClock.qml`), resolved live `ClockCatalog` names in `StepFinish.qml`, removed step numbers from Setup step filenames (`StepDisplay`, `StepTheme`, `StepApps`, `StepShortcuts`, `StepFinish`), and removed deprecated Clock `Pill background` and `System Tray` rows from `TaskbarWidgets.qml`.
+
+### Fixed
+- **Corner Bleed & Classic Hugging Alignment**:
+  - Set `morphCard.color: "transparent"` to eliminate double-composited corner bleed over `BlobRect` and aligned Classic Hugging flush to screen/bar edges with zero side gap.
+
+---
+
 ## [1.5.1] - 2026-11-21
 
 ### Added
