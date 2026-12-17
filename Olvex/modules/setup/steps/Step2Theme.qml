@@ -88,9 +88,9 @@ Item {
                 implicitWidth: 844
                 implicitHeight: 310
                 cellWidth: Math.max(200, Math.floor(width / 3))
-                cellHeight: 132
+                cellHeight: Math.round(Math.max(120, (cellWidth - 10) * 9 / 16)) + 8
                 clip: true
-                cacheBuffer: 132
+                cacheBuffer: cellHeight
                 boundsBehavior: Flickable.DragAndOvershootBounds
                 flickDeceleration: 2200
                 maximumFlickVelocity: 3200

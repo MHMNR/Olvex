@@ -41,7 +41,7 @@ Item {
 
     readonly property real currentLogoScale: root.heroFloatScale + (1.0 - root.heroFloatScale) * root.dockScaleProgress
 
-    readonly property var stepComponents: [cHello, cDisplay, cTheme, cClock, cApps, cShortcuts, cFinish]
+    readonly property var stepComponents: [cHello, cDisplay, cTheme, cClock, cTaskbar, cDrawers, cLockscreen, cApps, cShortcuts, cFinish]
 
     function goTo(index) {
         if (busy || index < 0 || index > last || index === wizState.step)
@@ -791,6 +791,33 @@ Item {
         id: cClock
 
         StepClock {
+            wiz: wizState
+            backend: backendObj
+        }
+    }
+
+    Component {
+        id: cTaskbar
+
+        StepTaskbar {
+            wiz: wizState
+            backend: backendObj
+        }
+    }
+
+    Component {
+        id: cDrawers
+
+        StepDrawers {
+            wiz: wizState
+            backend: backendObj
+        }
+    }
+
+    Component {
+        id: cLockscreen
+
+        StepLockscreen {
             wiz: wizState
             backend: backendObj
         }

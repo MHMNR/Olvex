@@ -38,11 +38,16 @@ Item {
         }
 
         // Scrollable 3-column clock grid
-        StyledFlickable {
-            id: gridFlick
+        Stagger {
+            order: 1
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
+
+            StyledFlickable {
+                id: gridFlick
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
             contentWidth: width
             contentHeight: clockGrid.implicitHeight
 
@@ -157,52 +162,60 @@ Item {
                 }
             }
         }
+        }
 
         // Variant Selector Chips (when selected clock has > 1 variant)
-        Flow {
-            id: variantRow
-            readonly property var variantsList: ClockCatalog.entryFor(root.currentClockStyle).variants || []
-            visible: variantsList.length > 1
+        Stagger {
+            order: 2
+            visible: variantRow.variantsList.length > 1
             Layout.fillWidth: true
-            spacing: 8
+            Layout.topMargin: 4
 
-            Repeater {
-                model: variantRow.variantsList
+            Flow {
+                id: variantRow
+                readonly property var variantsList: ClockCatalog.entryFor(root.currentClockStyle).variants || []
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: parent.width
+                spacing: 8
 
-                StyledRect {
-                    id: varChip
-                    required property string modelData
-                    required property int index
+                Repeater {
+                    model: variantRow.variantsList
 
-                    readonly property bool active: root.currentStyleVariant === index
-                    implicitWidth: varText.implicitWidth + 22
-                    implicitHeight: 30
-                    radius: height / 2
-                    border.width: 0
-                    border.color: "transparent"
-                    color: active ? Colours.palette.m3primary : root.wiz.cardColor(2)
+                    StyledRect {
+                        id: varChip
+                        required property string modelData
+                        required property int index
 
-                    Behavior on color { CAnim {} }
+                        readonly property bool active: root.currentStyleVariant === index
+                        implicitWidth: varText.implicitWidth + 22
+                        implicitHeight: 30
+                        radius: height / 2
+                        border.width: 0
+                        border.color: "transparent"
+                        color: active ? Colours.palette.m3primary : root.wiz.cardColor(2)
 
-                    StateLayer {
-                        anchors.fill: parent
-                        radius: varChip.radius
-                        color: varChip.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                        onClicked: {
-                            if (GlobalConfig.background && GlobalConfig.background.desktopClock) {
-                                GlobalConfig.background.desktopClock.styleVariant = varChip.index;
-                                GlobalConfig.save();
+                        Behavior on color { CAnim {} }
+
+                        StateLayer {
+                            anchors.fill: parent
+                            radius: varChip.radius
+                            color: varChip.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                            onClicked: {
+                                if (GlobalConfig.background && GlobalConfig.background.desktopClock) {
+                                    GlobalConfig.background.desktopClock.styleVariant = varChip.index;
+                                    GlobalConfig.save();
+                                }
                             }
                         }
-                    }
 
-                    StyledText {
-                        id: varText
-                        anchors.centerIn: parent
-                        text: varChip.modelData
-                        textPointSize: Tokens.font.size.small
-                        font.weight: varChip.active ? Font.DemiBold : Font.Normal
-                        color: varChip.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                        StyledText {
+                            id: varText
+                            anchors.centerIn: parent
+                            text: varChip.modelData
+                            textPointSize: Tokens.font.size.small
+                            font.weight: varChip.active ? Font.DemiBold : Font.Normal
+                            color: varChip.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                        }
                     }
                 }
             }

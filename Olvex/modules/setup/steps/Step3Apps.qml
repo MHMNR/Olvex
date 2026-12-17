@@ -51,9 +51,13 @@ Item {
             subtitle: qsTr("Select installed default apps and see their shortcut keybindings.")
         }
 
-        Section {
+        Stagger {
+            order: 1
             Layout.fillWidth: true
-            title: qsTr("Applications")
+
+            Section {
+                Layout.fillWidth: true
+                title: qsTr("Applications")
             description: qsTr("System-wide defaults for terminal, browser and file manager")
             icon: "apps"
 
@@ -101,6 +105,7 @@ Item {
                     onSelected: index => root.selectFileManager(model[index].id)
                 }
             }
+        }
         }
 
         Item {

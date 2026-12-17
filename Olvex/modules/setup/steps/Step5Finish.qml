@@ -15,33 +15,95 @@ Item {
     signal editStepRequested(int stepIndex)
     signal finishRequested
 
-    readonly property var summary: [
-        { id: "scale", step: 1, icon: "monitor", label: qsTr("Interface scale"), value: Math.round(wiz.scale * 100) + "%" },
-        { id: "theme", step: 2, icon: "contrast", label: qsTr("Theme"), value: wiz.themeModeNames[wiz.themeMode] },
-        { id: "wallpaper", step: 2, icon: "wallpaper", label: qsTr("Wallpaper"), value: (wiz.wallpaperApplied && wiz.wallpaperIdx >= 0) ? wiz.wallpapers[wiz.wallpaperIdx].name : qsTr("Current wallpaper") },
-        { id: "transparency", step: 2, icon: "opacity", label: qsTr("Transparency"), value: wiz.transparency ? qsTr("On") : qsTr("Off") },
-        { id: "clock", step: 3, icon: "watch", label: qsTr("Clock face"), value: (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.style) ? GlobalConfig.background.desktopClock.style : "olvex-signature" },
-        { id: "terminal", step: 4, icon: "terminal", label: qsTr("Default terminal"), value: wiz.selectedTerminal },
-        { id: "browser", step: 4, icon: "language", label: qsTr("Default browser"), value: wiz.selectedBrowser }
+    readonly property string barSummaryValue: {
+        const cap = s => s ? (s.charAt(0).toUpperCase() + s.slice(1)) : "";
+        const barPos = (Config.bar && Config.bar.position) ? String(Config.bar.position) : "left";
+        const secEn = (Config.bar && Config.bar.secondaryPanel && Config.bar.secondaryPanel.enabled !== undefined)
+            ? Config.bar.secondaryPanel.enabled
+            : true;
+        if (!secEn)
+            return cap(barPos) + " · " + qsTr("Off");
+        const rawSec = (Config.bar && Config.bar.secondaryPanel && Config.bar.secondaryPanel.position)
+            ? String(Config.bar.secondaryPanel.position)
+            : "";
+        const secPos = (rawSec && rawSec !== barPos) ? rawSec : (barPos === "bottom" ? "top" : "bottom");
+        return cap(barPos) + " · " + cap(secPos);
+    }
+
+    readonly property string drawerSummaryValue: {
+        const style = (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle)
+            ? String(GlobalConfig.appearance.anim.drawerStyle)
+            : "morph";
+        const mode = (style === "classic")
+            ? (Boolean(GlobalConfig.border && GlobalConfig.border.floating) ? qsTr("Floating") : qsTr("Hugging"))
+            : qsTr("Pill Morph");
+        const qs = (!Config.qspanel || Config.qspanel.panelMode !== "combined") ? qsTr("Separate") : qsTr("Combined");
+        return mode + " · " + qs;
+    }
+
+    readonly property string lockSummaryValue: {
+        const s = (GlobalConfig.lock && GlobalConfig.lock.style) ? String(GlobalConfig.lock.style) : "card";
+        const labels = {
+            "card": qsTr("Card"),
+            "minimal": qsTr("Minimal"),
+            "command-bar": qsTr("Command Bar"),
+            "diagonal-cascade": qsTr("Diagonal Cascade"),
+            "split-curtain": qsTr("Split Curtain"),
+            "unified-dock": qsTr("Unified Dock")
+        };
+        return labels[s] || qsTr("Card");
+    }
+
+    readonly property string clockSummaryValue: {
+        const raw = (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.style)
+            ? String(GlobalConfig.background.desktopClock.style)
+            : "olvex-signature";
+        return raw.split("-").map(w => w ? (w.charAt(0).toUpperCase() + w.slice(1)) : "").join(" ");
+    }
+
+    readonly property var summaryGroups: [
+        {
+            title: qsTr("APPEARANCE"),
+            items: [
+                { id: "scale", step: 1, icon: "monitor", label: qsTr("Scale"), value: Math.round(wiz.scale * 100) + "%" },
+                { id: "theme", step: 2, icon: "contrast", label: qsTr("Theme"), value: wiz.themeModeNames[wiz.themeMode] },
+                { id: "wallpaper", step: 2, icon: "wallpaper", label: qsTr("Wallpaper"), value: (wiz.wallpaperApplied && wiz.wallpaperIdx >= 0) ? wiz.wallpapers[wiz.wallpaperIdx].name : qsTr("Current") },
+                { id: "transparency", step: 2, icon: "opacity", label: qsTr("Transparency"), value: wiz.transparency ? qsTr("On") : qsTr("Off") },
+                { id: "clock", step: 3, icon: "watch", label: qsTr("Clock"), value: root.clockSummaryValue }
+            ]
+        },
+        {
+            title: qsTr("WORKSPACE"),
+            items: [
+                { id: "taskbar", step: 4, icon: "dock", label: qsTr("Taskbar"), value: root.barSummaryValue },
+                { id: "drawers", step: 5, icon: "view_sidebar", label: qsTr("Drawers"), value: root.drawerSummaryValue },
+                { id: "lockscreen", step: 6, icon: "screen_lock_portrait", label: qsTr("Lock screen"), value: root.lockSummaryValue },
+                { id: "terminal", step: 7, icon: "terminal", label: qsTr("Terminal"), value: wiz.selectedTerminal },
+                { id: "browser", step: 7, icon: "language", label: qsTr("Browser"), value: wiz.selectedBrowser }
+            ]
+        }
     ]
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 32
-        spacing: 16
+        anchors.leftMargin: 28
+        anchors.rightMargin: 28
+        anchors.topMargin: 12
+        anchors.bottomMargin: 16
+        spacing: 20
 
         Stagger {
             order: 0
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 4
 
             CookieCheckBadge {
                 id: badge
 
                 Layout.alignment: Qt.AlignHCenter
-                badgeSize: 64
-                iconSize: 36
+                badgeSize: 48
+                iconSize: 26
                 scale: 0.4
 
                 Component.onCompleted: pop.start()
@@ -62,45 +124,41 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 text: qsTr("Olvex is ready for you")
                 font.weight: Font.DemiBold
-                textPointSize: Tokens.font.size.larger
+                textPointSize: Tokens.font.size.large
                 color: Colours.palette.m3onSurface
             }
 
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("You can change any of this later in Settings.")
-                textPointSize: Tokens.font.size.normal
+                text: qsTr("Click any item to adjust, or change it later in Settings.")
+                textPointSize: Tokens.font.size.small
                 color: Colours.light ? Qt.alpha(Colours.palette.m3onSurface, 0.78) : Colours.palette.m3onSurfaceVariant
             }
         }
 
-        // 2×3 Bento Grid of 6 interactive configuration summary cards
+        // Two unified grouped summary cards (APPEARANCE & WORKSPACE)
         Stagger {
             order: 1
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.alignment: Qt.AlignVCenter
 
-            GridLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                columns: 2
-                columnSpacing: 14
-                rowSpacing: 12
+                spacing: 12
 
                 Repeater {
-                    model: root.summary
+                    model: root.summaryGroups
 
                     delegate: StyledRect {
-                        id: card
+                        id: groupCard
 
                         required property var modelData
-                        required property int index
 
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        Layout.fillHeight: true
-                        implicitHeight: 74
-                        radius: 16
+                        Layout.preferredHeight: groupCol.implicitHeight + 20
+                        implicitHeight: groupCol.implicitHeight + 20
+                        radius: 20
                         border.width: 0
                         border.color: "transparent"
                         color: root.wiz.cardColor(2)
@@ -109,75 +167,104 @@ Item {
                             CAnim {}
                         }
 
-                        RowLayout {
+                        ColumnLayout {
+                            id: groupCol
                             anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            spacing: 14
+                            anchors.margins: 10
+                            spacing: 2
 
-                            // Squircle Icon Container
-                            StyledRect {
-                                implicitWidth: 40
-                                implicitHeight: 40
-                                Layout.preferredWidth: 40
-                                Layout.preferredHeight: 40
-                                Layout.alignment: Qt.AlignVCenter
-                                radius: 12
-                                color: Qt.alpha(Colours.palette.m3primary, Colours.light ? 0.12 : 0.16)
-                                border.width: 0
-                                border.color: "transparent"
-
-                                MaterialIcon {
-                                    anchors.centerIn: parent
-                                    text: card.modelData.icon
-                                    iconPointSize: 20
-                                    color: Colours.palette.m3primary
-                                }
-                            }
-
-                            // Label & Value
-                            ColumnLayout {
+                            StyledText {
                                 Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 2
-
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: card.modelData.label
-                                    elide: Text.ElideRight
-                                    textPointSize: Tokens.font.size.small
-                                    color: Colours.light
-                                        ? Qt.alpha(Colours.palette.m3onSurface, 0.74)
-                                        : Colours.palette.m3onSurfaceVariant
-                                }
-
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: card.modelData.value
-                                    elide: Text.ElideRight
-                                    font.weight: Font.DemiBold
-                                    textPointSize: Tokens.font.size.larger
-                                    color: Colours.palette.m3onSurface
-                                }
+                                Layout.leftMargin: 8
+                                Layout.topMargin: 2
+                                Layout.bottomMargin: 4
+                                text: groupCard.modelData.title
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.9
+                                textPointSize: Tokens.font.size.smaller
+                                color: Colours.palette.m3primary
                             }
 
-                            // Subtle edit indicator on right
-                            MaterialIcon {
-                                Layout.alignment: Qt.AlignVCenter
-                                text: "edit"
-                                iconPointSize: 16
-                                color: Colours.light
-                                    ? Qt.alpha(Colours.palette.m3onSurface, 0.35)
-                                    : Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.40)
-                            }
-                        }
+                            Repeater {
+                                model: groupCard.modelData.items
 
-                        // Clicking card jumps straight to that step to edit it
-                        StateLayer {
-                            anchors.fill: parent
-                            radius: card.radius
-                            color: Colours.palette.m3primary
-                            onClicked: root.editStepRequested(card.modelData.step)
+                                delegate: StyledRect {
+                                    id: rowItem
+
+                                    required property var modelData
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 36
+                                    radius: 10
+                                    border.width: 0
+                                    border.color: "transparent"
+                                    color: "transparent"
+
+                                    HoverHandler {
+                                        id: rowHover
+                                    }
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        spacing: 8
+
+                                        MaterialIcon {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: rowItem.modelData.icon
+                                            iconPointSize: 16
+                                            color: rowHover.hovered
+                                                ? Colours.palette.m3primary
+                                                : (Colours.light ? Qt.alpha(Colours.palette.m3onSurface, 0.72) : Colours.palette.m3onSurfaceVariant)
+
+                                            Behavior on color {
+                                                CAnim { duration: Tokens.anim.durations.small }
+                                            }
+                                        }
+
+                                        StyledText {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: rowItem.modelData.label
+                                            textPointSize: Tokens.font.size.small
+                                            color: Colours.light ? Qt.alpha(Colours.palette.m3onSurface, 0.76) : Colours.palette.m3onSurfaceVariant
+                                        }
+
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            horizontalAlignment: Text.AlignRight
+                                            text: rowItem.modelData.value
+                                            elide: Text.ElideRight
+                                            font.weight: Font.Medium
+                                            textPointSize: Tokens.font.size.small
+                                            color: Colours.palette.m3onSurface
+                                        }
+
+                                        MaterialIcon {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: "chevron_right"
+                                            iconPointSize: 14
+                                            opacity: rowHover.hovered ? 0.85 : 0.0
+                                            color: Colours.palette.m3primary
+
+                                            Behavior on opacity {
+                                                NumberAnimation {
+                                                    duration: Tokens.anim.durations.small
+                                                    easing.type: Easing.OutCubic
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    StateLayer {
+                                        anchors.fill: parent
+                                        radius: rowItem.radius
+                                        color: Colours.palette.m3primary
+                                        onClicked: root.editStepRequested(rowItem.modelData.step)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

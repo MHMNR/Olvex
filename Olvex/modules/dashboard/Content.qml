@@ -35,7 +35,7 @@ Item {
     }
 
     readonly property real nonAnimWidth: Math.max(854, (view.implicitWidth > 0 ? view.implicitWidth : 860) + 32)
-    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + (view.implicitHeight > 0 ? view.implicitHeight : 540) + viewWrapper.anchors.topMargin + viewWrapper.anchors.bottomMargin
+    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + (view.implicitHeight > 0 ? view.implicitHeight : 548) + viewWrapper.anchors.topMargin + viewWrapper.anchors.bottomMargin
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
@@ -91,7 +91,7 @@ Item {
                 : (root.dashState.currentTab === 1 ? 980 : 860)
             implicitHeight: (currentItem?.implicitHeight ?? (currentItem?.item?.implicitHeight ?? 0)) > 0
                 ? (currentItem?.implicitHeight ?? currentItem?.item?.implicitHeight)
-                : 540
+                : 548
 
             contentX: currentItem?.x ?? 0
             contentWidth: row.implicitWidth

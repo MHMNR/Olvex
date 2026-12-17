@@ -502,9 +502,9 @@ Item {
 
         // 2-column Bento fallback for narrower screens
         const pad2 = Tokens.padding.large * 2;
-        const maxLaunchH = Math.max(286 + pad2, availH - dashH - gap);
-        const launchRows = Math.max(2, Math.min(4, Math.floor((maxLaunchH - pad2 - 46) / 120)));
-        const launchBentoH = Math.min(Math.max(286, availH - dashH - gap), launchRows * 120 + 46 + pad2);
+        const remainH = Math.max(160, availH - dashH - gap);
+        const launchRows = Math.max(1, Math.min(4, Math.floor((remainH - pad2 - 46) / 120)));
+        const launchBentoH = Math.min(remainH, Math.max(180, launchRows * 120 + 46 + pad2));
 
         const col2W = Math.min(Math.max(dashW, launchPrefW), Math.max(370, availW - col1W - gap));
         const totalW = col1W + gap + col2W;

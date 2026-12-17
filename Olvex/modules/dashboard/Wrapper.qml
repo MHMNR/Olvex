@@ -43,7 +43,7 @@ Item {
         }
     }
 
-    readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 564
+    readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 640
     readonly property bool dashboardEnabled: Config.dashboard.enabled
     readonly property bool shouldBeActive: visibilities.dashboard && dashboardEnabled
     readonly property bool dashboardActive: root.shouldBeActive || closeGrace.running || root.visible
@@ -145,11 +145,19 @@ Item {
         const sw = (parent && parent.targetSafeW !== undefined) ? parent.targetSafeW : (parent ? parent.width : 1920);
         return Math.max(sx + hPad, Math.min(sx + sw - width - hPad, morphX));
     }
+    Behavior on settledMorphX {
+        enabled: root.morphActive && !root.morphAnimating
+        Anim { type: Anim.DefaultSpatial }
+    }
     property real settledMorphY: {
         const pad = (parent && parent.morphPad !== undefined) ? parent.morphPad : 16;
         const sy = (parent && parent.targetSafeY !== undefined) ? parent.targetSafeY : (parent ? parent.y : 0);
         const sh = (parent && parent.targetSafeH !== undefined) ? parent.targetSafeH : (parent ? parent.height : 1080);
         return Math.max(sy + pad, Math.min(sy + sh - height - pad, morphY));
+    }
+    Behavior on settledMorphY {
+        enabled: root.morphActive && !root.morphAnimating
+        Anim { type: Anim.DefaultSpatial }
     }
     x: {
         if (morphActive) {

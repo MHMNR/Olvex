@@ -898,6 +898,10 @@ Item {
         property real settledMorphY: {
             return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, qspanel.morphY));
         }
+        Behavior on settledMorphY {
+            enabled: qspanel.morphActive && !qspanel.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
+        }
         y: {
             if (qspanel.morphActive) {
                 if (qspanel.morphAnimating)
@@ -936,6 +940,10 @@ Item {
             : fullH
         property real settledMorphY: {
             return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, notificationcenter.morphY));
+        }
+        Behavior on settledMorphY {
+            enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
+            Anim { type: Anim.DefaultSpatial }
         }
         y: {
             if (notificationcenter.morphActive) {

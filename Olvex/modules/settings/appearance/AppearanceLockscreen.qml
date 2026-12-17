@@ -568,6 +568,8 @@ ColumnLayout {
                                                 anchors.top: parent.top
                                                 anchors.bottom: parent.bottom
                                                 width: parent.width * 0.32
+                                                topRightRadius: 8
+                                                bottomRightRadius: 8
                                                 color: styleCard.blockCol
 
                                                 ColumnLayout {

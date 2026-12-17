@@ -35,7 +35,8 @@ QtObject {
 
     // ── Navigation ──
     property int step: 0
-    readonly property int stepCount: 7   // 0 hello · 1 display · 2 theme · 3 clock · 4 apps · 5 shortcuts · 6 finish
+    readonly property int stepCount: 10   // 0 hello · 1 display · 2 theme · 3 clock · 4 taskbar · 5 drawers · 6 lockscreen · 7 apps · 8 shortcuts · 9 finish
+    property bool taskbarDefaultsApplied: false
 
     // ── Choices ──
     property real scale: (DisplayManager && DisplayManager.monitors && DisplayManager.monitors.length > 0) ? (DisplayManager.monitors[0].scale || 1.0) : 1.0

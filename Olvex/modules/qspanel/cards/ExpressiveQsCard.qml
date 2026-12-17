@@ -774,7 +774,7 @@ StyledRect {
             return {
                 title: qsTr("Dark Mode"),
                 subtitle: Colours.light ? qsTr("Off") : qsTr("On"),
-                icon: Colours.light ? "light_mode" : "dark_mode",
+                icon: Colours.light ? "light_mode" : "contrast",
                 active: !Colours.light,
                 disabled: false,
                 deviceConnected: false,

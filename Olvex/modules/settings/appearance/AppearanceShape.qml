@@ -31,83 +31,9 @@ ColumnLayout {
 
     Section {
         Layout.fillWidth: true
-        title: qsTr("Shape & spacing")
-        description: qsTr("Corner rounding and UI density")
-        icon: "aspect_ratio"
-
-        SettingRow {
-            title: qsTr("Rounding scale")
-            description: qsTr("Multiplier for all corner radii")
-            StyledSlider {
-                width: 220
-                from: 0.5
-                to: 1.5
-                value: GlobalConfig.appearance.rounding.scale
-                onMoved: {
-                    GlobalConfig.appearance.rounding.scale = value;
-                    GlobalConfig.save();
-                }
-            }
-        }
-
-        SettingRow {
-            title: qsTr("Spacing scale")
-            description: qsTr("Multiplier for gaps between elements")
-            StyledSlider {
-                width: 220
-                from: 0.5
-                to: 1.5
-                value: GlobalConfig.appearance.spacing.scale
-                onMoved: {
-                    GlobalConfig.appearance.spacing.scale = value;
-                    GlobalConfig.save();
-                }
-            }
-        }
-
-        SettingRow {
-            title: qsTr("Padding scale")
-            description: qsTr("Multiplier for padding inside elements")
-            divider: false
-            StyledSlider {
-                width: 220
-                from: 0.5
-                to: 1.5
-                value: GlobalConfig.appearance.padding.scale
-                onMoved: {
-                    GlobalConfig.appearance.padding.scale = value;
-                    GlobalConfig.save();
-                }
-            }
-        }
-    }
-
-    Section {
-        Layout.fillWidth: true
         title: qsTr("Drawers")
         description: qsTr("Drawer placement, transition style, and border rounding")
         icon: "view_sidebar"
-
-        SettingRow {
-            title: qsTr("Drawer mode")
-            enabled: Boolean(GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic")
-            description: qsTr("Hugging sticks panels to screen edges; Floating leaves a gap")
-            Segmented {
-                enabled: parent.enabled
-                minSegmentWidth: 100
-                implicitHeight: 42
-                model: [{
-                        label: qsTr("Hugging")
-                    }, {
-                        label: qsTr("Floating")
-                    }]
-                currentIndex: GlobalConfig.border.floating ? 1 : 0
-                onSelected: i => {
-                    GlobalConfig.border.floating = (i === 1);
-                    GlobalConfig.save();
-                }
-            }
-        }
 
         SettingRow {
             title: qsTr("Drawer transition")
@@ -124,6 +50,27 @@ ColumnLayout {
                         GlobalConfig.appearance.anim.drawerStyle = styleOptions[i].val;
                         GlobalConfig.save();
                     }
+                }
+            }
+        }
+
+        SettingRow {
+            title: qsTr("Classic drawer mode")
+            enabled: Boolean(GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle === "classic")
+            description: qsTr("Hugging sticks panels to screen edges; Floating leaves a gap")
+            Segmented {
+                enabled: parent.enabled
+                minSegmentWidth: 100
+                implicitHeight: 42
+                model: [{
+                        label: qsTr("Hugging")
+                    }, {
+                        label: qsTr("Floating")
+                    }]
+                currentIndex: GlobalConfig.border.floating ? 1 : 0
+                onSelected: i => {
+                    GlobalConfig.border.floating = (i === 1);
+                    GlobalConfig.save();
                 }
             }
         }
