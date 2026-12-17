@@ -34,7 +34,7 @@ Item {
     readonly property real insetBottom: isBottom ? implicitHeight : safeBorder.thickness
 
     readonly property int clampedWidth: Math.max(safeBorder.minThickness, isHorizontal ? implicitHeight : implicitWidth)
-    readonly property int padding: Math.max(Tokens.padding.smaller, safeBorder.thickness)
+    readonly property int padding: Tokens.padding.smaller
     readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || visibilities.bar) ? contentWidth : safeBorder.thickness
     readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || visibilities.bar || isHovered || (Visibilities.areaPickerActive && (isHorizontal ? implicitHeight : implicitWidth) > safeBorder.thickness))

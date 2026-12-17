@@ -78,7 +78,6 @@ ColumnLayout {
         SettingRow {
             title: qsTr("Border rounding")
             description: qsTr("Corner radius of the screen border")
-            divider: false
             CustomSpinBox {
                 value: GlobalConfig.border.rounding
                 min: 0
@@ -86,6 +85,24 @@ ColumnLayout {
                 step: 2
                 onValueModified: v => {
                     GlobalConfig.border.rounding = v;
+                    GlobalConfig.save();
+                }
+            }
+        }
+
+        SettingRow {
+            title: qsTr("Frame thickness")
+            description: qsTr("Thickness of the screen edge frame (0–30 px)")
+            divider: false
+            StyledSlider {
+                width: 220
+                from: 0
+                to: 30
+                stepSize: 1
+                valueSuffix: " px"
+                value: GlobalConfig.border.thickness
+                onMoved: {
+                    GlobalConfig.border.thickness = Math.round(value);
                     GlobalConfig.save();
                 }
             }

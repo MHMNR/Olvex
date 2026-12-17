@@ -574,6 +574,19 @@ QtObject {
             isOption: true
         },
         {
+            id: "appearance_shape_frame_thickness",
+            pageId: "appearance",
+            sectionId: "shape",
+            rowTitle: "Frame thickness",
+            title: "Screen Edge Frame Thickness",
+            sub: "Thickness of the screen edge frame on non-panel edges (0–30 px)",
+            breadcrumb: "Settings › Appearance › Shape › Frame thickness",
+            icon: "border_outer",
+            accentRole: "m3tertiary",
+            keywords: "frame border thickness width edge screen bezel 0 30",
+            isOption: true
+        },
+        {
             id: "appearance_shape",
             pageId: "appearance",
             sectionId: "shape",
