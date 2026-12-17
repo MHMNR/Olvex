@@ -188,6 +188,8 @@ CustomMouseArea {
     }
 
     function inDashboardTrigger(x: real, y: real): bool {
+        if (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle !== "classic")
+            return false;
         const panel = panels.dashboard;
         const edge = panel.slideEdge;
         if (edge === "left") {
