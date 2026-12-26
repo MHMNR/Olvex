@@ -72,11 +72,14 @@ Item {
     property real targetR: endRadius
 
     // ── M3 Expressive Motion Tokens (identical to DrawerPillMorph) ──
+    readonly property bool noAnimations: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations)
+        ? (GlobalConfig.appearance.anim.durations.scale <= 0.0)
+        : false
     readonly property real speedScale: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations)
         ? Math.max(0.05, GlobalConfig.appearance.anim.durations.scale)
         : 1.0
-    readonly property int openDur: Math.max(1, Math.round(420 * speedScale))
-    readonly property int closeDur: Math.max(1, Math.round(350 * speedScale))
+    readonly property int openDur: noAnimations ? 0 : Math.max(1, Math.round(420 * speedScale))
+    readonly property int closeDur: noAnimations ? 0 : Math.max(1, Math.round(350 * speedScale))
     readonly property var openCurve: [0.32, 1.07, 0.36, 1.015, 1.0, 1.0]
     readonly property var closeCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
 
@@ -86,9 +89,9 @@ Item {
 
     property real endH: targetEndH
     Behavior on endH {
-        enabled: root.active && !root.morphAnimating
+        enabled: root.active && !root.morphAnimating && !root.noAnimations
         NumberAnimation {
-            duration: Math.max(1, Math.round(280 * root.speedScale))
+            duration: root.noAnimations ? 0 : Math.max(1, Math.round(280 * root.speedScale))
             easing.type: Easing.BezierSpline
             easing.bezierCurve: root.openCurve
         }
@@ -111,9 +114,9 @@ Item {
     )
     property real endY: targetEndY
     Behavior on endY {
-        enabled: root.active && !root.morphAnimating
+        enabled: root.active && !root.morphAnimating && !root.noAnimations
         NumberAnimation {
-            duration: Math.max(1, Math.round(280 * root.speedScale))
+            duration: root.noAnimations ? 0 : Math.max(1, Math.round(280 * root.speedScale))
             easing.type: Easing.BezierSpline
             easing.bezierCurve: root.openCurve
         }
@@ -169,6 +172,20 @@ Item {
         targetH = root.endH;
         targetR = root.endRadius;
 
+        if (root.noAnimations) {
+            morphX = targetX;
+            morphY = targetY;
+            morphW = targetW;
+            morphH = targetH;
+            morphRadius = targetR;
+            morphPillOpacity = 0.0;
+            morphContentOpacity = 1.0;
+            morphProgress = 1.0;
+            active = true;
+            phase = "idle";
+            return;
+        }
+
         active = true;
         phase = "opening";
         openAnim.restart();
@@ -202,6 +219,15 @@ Item {
         targetW = root.startW;
         targetH = root.startH;
         targetR = root.startRadius;
+
+        if (root.noAnimations) {
+            active = false;
+            phase = "idle";
+            morphProgress = 0.0;
+            morphContentOpacity = 0.0;
+            morphPillOpacity = 0.0;
+            return;
+        }
 
         phase = "closing";
         closeAnim.restart();

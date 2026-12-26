@@ -70,13 +70,14 @@ Item {
     readonly property bool isDockCircle: Math.abs(startH - startW) <= 12
     signal requestDockSync()
     // ── M3 Expressive Tokens (Identical to NotificationMorphOverlay) ──────────
-    readonly property int expandDur: 420
-    readonly property int collapseDur: 320
+    readonly property bool noAnimations: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0
+    readonly property int expandDur: noAnimations ? 0 : 420
+    readonly property int collapseDur: noAnimations ? 0 : 320
     readonly property var spatialEasing: Tokens.anim.legacyMorphSpatial
     readonly property var spatialEasingDecel: Tokens.anim.emphasizedDecel
     readonly property var closeCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
-    readonly property int contentRevealDelay: 130
-    readonly property int progressRevealDelay: 150
+    readonly property int contentRevealDelay: noAnimations ? 0 : 130
+    readonly property int progressRevealDelay: noAnimations ? 0 : 150
     readonly property bool morphAnimating: expandTransition.running || collapseTransition.running
     readonly property string barPosition: (Config.bar && Config.bar.position) ? Config.bar.position : "left"
     readonly property bool isHorizontalBar: barPosition === "top" || barPosition === "bottom"
@@ -332,6 +333,13 @@ Item {
         if (typeof sourceSelector !== "undefined")
             sourceSelector.closePicker();
         hideTimer.stop();
+        if (root.noAnimations) {
+            musicPill.state = "compact";
+            root.active = false;
+            root.docked = false;
+            root.closingDown = false;
+            return;
+        }
         musicPill.state = "compact";
         hideTimer.start();
     }

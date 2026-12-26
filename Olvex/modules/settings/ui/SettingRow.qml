@@ -291,6 +291,9 @@ StyledRect {
                 } else if (root.switchTarget.hasOwnProperty("checked")) {
                     root.switchTarget.checked = !root.switchTarget.checked;
                 }
+                if (typeof root.switchTarget.toggled === "function") {
+                    root.switchTarget.toggled();
+                }
             }
             if (root.clickable) {
                 root.clicked();

@@ -103,7 +103,7 @@ Item {
                 to: 0
                 duration: 20000
                 loops: Animation.Infinite
-                running: root.dashboardActive
+                running: root.dashboardActive && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             }
 
             MaterialShape {

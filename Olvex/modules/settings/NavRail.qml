@@ -44,7 +44,7 @@ Item {
         height: root.hoveredItem ? root.hoveredItem.height : height
 
         Behavior on x {
-            enabled: hoverHighlight.opacity > 0
+            enabled: hoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             SpringAnimation {
                 spring: 7.0
                 damping: 0.8
@@ -53,7 +53,7 @@ Item {
             }
         }
         Behavior on y {
-            enabled: hoverHighlight.opacity > 0
+            enabled: hoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             SpringAnimation {
                 spring: 7.0
                 damping: 0.8
@@ -62,7 +62,7 @@ Item {
             }
         }
         Behavior on width {
-            enabled: hoverHighlight.opacity > 0
+            enabled: hoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             SpringAnimation {
                 spring: 7.0
                 damping: 0.8
@@ -71,7 +71,7 @@ Item {
             }
         }
         Behavior on height {
-            enabled: hoverHighlight.opacity > 0
+            enabled: hoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             SpringAnimation {
                 spring: 7.0
                 damping: 0.8
@@ -80,6 +80,7 @@ Item {
             }
         }
         Behavior on opacity {
+            enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             NumberAnimation { duration: 150 }
         }
     }

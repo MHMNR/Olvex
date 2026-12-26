@@ -19,6 +19,9 @@ AnchorAnimation {
     property int type: AnchorAnim.DefaultSpatial
 
     duration: {
+        if ((GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0)
+            return 0;
+
         if (type < AnchorAnim.StandardSmall || type > AnchorAnim.SlowSpatial)
             return Tokens.anim.durations.expressiveDefaultSpatial;
 

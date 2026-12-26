@@ -15,6 +15,7 @@ Item {
     id: root
 
     property bool dashboardVisible: false
+    readonly property bool noAnimations: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0
     readonly property bool waveActive: root.dashboardVisible && root.visible && width > 0 && height > 0
 
     property var osQuotes: OsJokes.jokes
@@ -164,16 +165,22 @@ Item {
         id: waveTimer
         running: root.waveActive
         repeat: true
-        interval: 30
+        interval: root.noAnimations ? 1000 : 30
 
         property real elapsed: 0
         property real fillProgress: 0.0
         property bool isResetting: false
 
-        onTriggered: {
+        function syncStep() {
+            var d = new Date();
+            if (root.noAnimations) {
+                waveTimer.fillProgress = d.getSeconds() / 60.0;
+                waveTimer.isResetting = false;
+                if (waveCanvas.visible) waveCanvas.requestPaint();
+                return;
+            }
             waveTimer.elapsed += interval / 1000.0;
 
-            var d = new Date();
             var target = (d.getSeconds() + d.getMilliseconds() / 1000) / 60.0;
 
             if (waveTimer.fillProgress > 0.85 && target < 0.15) {
@@ -192,6 +199,12 @@ Item {
 
             if (waveCanvas.visible) waveCanvas.requestPaint();
         }
+
+        onRunningChanged: {
+            if (running && root.noAnimations)
+                syncStep();
+        }
+        onTriggered: syncStep()
     }
 
     // ── Perfect Visual Hierarchy Container ──
@@ -237,7 +250,7 @@ Item {
                 color: root.accentColor
 
                 SequentialAnimation on opacity {
-                    running: root.waveActive
+                    running: root.waveActive && !root.noAnimations
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.4; duration: 750; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 0.95; duration: 750; easing.type: Easing.InOutSine }

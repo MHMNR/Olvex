@@ -58,6 +58,7 @@ Item {
     }
 
     // ── Single-Driver Morph Progress ─────────────────────────────────────────
+    readonly property bool noAnimations: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0
     property real morphProgress: 0.0
     readonly property bool isMorphing: openMorphAnim.running || openSliderMorphAnim.running || closeMorphAnim.running
 
@@ -66,7 +67,7 @@ Item {
         target: root
         property: "morphProgress"
         to: 1.0
-        duration: Tokens.anim.durations.expressiveDefaultSpatial
+        duration: root.noAnimations ? 0 : Tokens.anim.durations.expressiveDefaultSpatial
         easing: Tokens.anim.expressiveSubtleSpatial
     }
 
@@ -75,7 +76,7 @@ Item {
         target: root
         property: "morphProgress"
         to: 1.0
-        duration: 300
+        duration: root.noAnimations ? 0 : 300
         easing.type: Easing.OutQuart
     }
 
@@ -84,7 +85,7 @@ Item {
         target: root
         property: "morphProgress"
         to: 0.0
-        duration: Tokens.anim.durations.expressiveFastSpatial
+        duration: root.noAnimations ? 0 : Tokens.anim.durations.expressiveFastSpatial
         easing: Tokens.anim.emphasized
         onStopped: {
             if (!root.active && !openMorphAnim.running && !openSliderMorphAnim.running && root.morphProgress <= 0.001) {

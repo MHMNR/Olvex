@@ -818,7 +818,7 @@ Item {
                             id: spinTimer
                             interval: 33
                             repeat: true
-                            running: root.visible && (!root.lock || (root.lock.contentReady && !root.lock.unlocking)) && !entranceAnim.running && !exitAnim.running
+                            running: root.visible && (!root.lock || (root.lock.contentReady && !root.lock.unlocking)) && !entranceAnim.running && !exitAnim.running && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                             onTriggered: {
                                 avatarHost.spin = (avatarHost.spin <= 0.6) ? 360 : (avatarHost.spin - 0.6);
                             }

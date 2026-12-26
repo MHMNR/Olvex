@@ -158,6 +158,7 @@ StyledRect {
                     : 0
 
                 Behavior on y {
+                    enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                     SpringAnimation {
                         spring: 7.0
                         damping: 0.8

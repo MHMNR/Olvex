@@ -23,6 +23,9 @@ NumberAnimation {
     property int type: Anim.DefaultSpatial
 
     duration: {
+        if ((GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0)
+            return 0;
+
         if (type < Anim.StandardSmall || type > Anim.SlowEffects)
             return Tokens.anim.durations.normal;
 

@@ -1023,7 +1023,7 @@ Item {
                     x: 3 + Math.max(0, sortContainer.hoveredIdx) * 39
 
                     Behavior on x {
-                        enabled: sortContainer.hoveredIdx >= 0 && sortContainer.expanded
+                        enabled: sortContainer.hoveredIdx >= 0 && sortContainer.expanded && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                         SpringAnimation {
                             spring: 7.5
                             damping: 0.78
@@ -1032,6 +1032,7 @@ Item {
                         }
                     }
                     Behavior on opacity {
+                        enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                         NumberAnimation { duration: 120 }
                     }
                 }
@@ -1043,7 +1044,7 @@ Item {
                     property real slotX: 3 + sortContainer.activeIndex * 39
 
                     Behavior on slotX {
-                        enabled: sortContainer.expanded && sortContainer.morphProgress > 0.5
+                        enabled: sortContainer.expanded && sortContainer.morphProgress > 0.5 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                         SpringAnimation {
                             spring: 7.5
                             damping: 0.78
@@ -1391,7 +1392,7 @@ Item {
             Behavior on color { CAnim {} }
 
             Behavior on markerX {
-                enabled: gridFocusMarker.springEnabled
+                enabled: gridFocusMarker.springEnabled && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                 SpringAnimation {
                     spring: 4.6
                     damping: 0.74
@@ -1400,7 +1401,7 @@ Item {
                 }
             }
             Behavior on markerY {
-                enabled: gridFocusMarker.springEnabled
+                enabled: gridFocusMarker.springEnabled && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                 SpringAnimation {
                     spring: 4.6
                     damping: 0.74
@@ -1409,6 +1410,7 @@ Item {
                 }
             }
             Behavior on opacity {
+                enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                 NumberAnimation {
                     duration: 160
                     easing.type: Easing.OutCubic
@@ -1584,7 +1586,7 @@ Item {
             }
 
             Behavior on markerY {
-                enabled: listFocusMarker.springEnabled
+                enabled: listFocusMarker.springEnabled && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                 SpringAnimation {
                     spring: 4.6
                     damping: 0.74
@@ -1593,7 +1595,7 @@ Item {
                 }
             }
             Behavior on markerH {
-                enabled: listFocusMarker.springEnabled
+                enabled: listFocusMarker.springEnabled && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                 SpringAnimation {
                     spring: 5.0
                     damping: 0.78
@@ -1602,6 +1604,7 @@ Item {
                 }
             }
             Behavior on opacity {
+                enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                 NumberAnimation {
                     duration: 160
                     easing.type: Easing.OutCubic

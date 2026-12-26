@@ -2096,11 +2096,11 @@ Item {
                         radius: Math.round(layout.itemSize * (12 / 52))
                         x: pinnedState.hoveredAppIcon ? pinnedState.hoveredAppIcon.x : x
                         y: pinnedState.hoveredAppIcon ? (pinnedState.hoveredAppIcon.y + (pinnedState.hoveredAppIcon.height - height) / 2) : y
-                        Behavior on x { enabled: pinnedHoverHighlight.opacity > 0; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
-                        Behavior on y { enabled: pinnedHoverHighlight.opacity > 0; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
-                        Behavior on width { SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
-                        Behavior on height { SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        Behavior on x { enabled: pinnedHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on y { enabled: pinnedHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on width { enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on height { enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0; SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 } }
+                        Behavior on opacity { enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0; NumberAnimation { duration: 150 } }
                     }
 
                     // Slot drop target highlight on dock during drag
@@ -3245,22 +3245,23 @@ Item {
                             height: target ? target.height : height
 
                             Behavior on x {
-                                enabled: overflowHoverHighlight.opacity > 0
+                                enabled: overflowHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                                 SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
                             }
                             Behavior on y {
-                                enabled: overflowHoverHighlight.opacity > 0
+                                enabled: overflowHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                                 SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
                             }
                             Behavior on width {
-                                enabled: overflowHoverHighlight.opacity > 0
+                                enabled: overflowHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                                 SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
                             }
                             Behavior on height {
-                                enabled: overflowHoverHighlight.opacity > 0
+                                enabled: overflowHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                                 SpringAnimation { spring: 7.0; damping: 0.8; mass: 1.0; epsilon: 0.005 }
                             }
                             Behavior on opacity {
+                                enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                                 NumberAnimation { duration: 150 }
                             }
                         }
@@ -3723,7 +3724,7 @@ Item {
                 height: root.contextMenuHoveredItem ? root.contextMenuHoveredItem.height : height
 
                 Behavior on x {
-                    enabled: contextMenuHoverHighlight.opacity > 0
+                    enabled: contextMenuHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                     SpringAnimation {
                         spring: 7.0
                         damping: 0.8
@@ -3732,7 +3733,7 @@ Item {
                     }
                 }
                 Behavior on y {
-                    enabled: contextMenuHoverHighlight.opacity > 0
+                    enabled: contextMenuHoverHighlight.opacity > 0 && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                     SpringAnimation {
                         spring: 7.0
                         damping: 0.8
@@ -3741,6 +3742,7 @@ Item {
                     }
                 }
                 Behavior on opacity {
+                    enabled: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
                     NumberAnimation {
                         duration: 150
                     }

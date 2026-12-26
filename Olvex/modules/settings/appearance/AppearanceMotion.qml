@@ -15,18 +15,23 @@ ColumnLayout {
     id: root
     
     property Session session
+    readonly property bool noAnimations: GlobalConfig.appearance.anim.durations.scale <= 0.0
     spacing: Tokens.spacing.large
-    opacity: 0.0
-    transform: Translate { y: 20; id: yTrans }
+    opacity: 1.0
+    transform: Translate { y: 0; id: yTrans }
 
     Component.onCompleted: {
-        revealAnim.start();
+        if (!root.noAnimations) {
+            root.opacity = 0.0;
+            yTrans.y = 20;
+            revealAnim.start();
+        }
     }
 
     ParallelAnimation {
         id: revealAnim
-        NumberAnimation { target: root; property: "opacity"; to: 1.0; duration: 400; easing.type: Easing.OutCubic }
-        NumberAnimation { target: yTrans; property: "y"; to: 0; duration: 400; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "opacity"; to: 1.0; duration: root.noAnimations ? 0 : 400; easing.type: Easing.OutCubic }
+        NumberAnimation { target: yTrans; property: "y"; to: 0; duration: root.noAnimations ? 0 : 400; easing.type: Easing.OutCubic }
     }
 
     Section {
@@ -36,17 +41,21 @@ ColumnLayout {
         icon: "animation"
 
         SettingRow {
+            enabled: !root.noAnimations
             title: qsTr("Animation speed")
-            description: qsTr("Multiplier for all durations — lower is faster")
+            description: root.noAnimations
+                ? qsTr("Disabled while No Animation is active")
+                : qsTr("Multiplier for all durations — lower is faster")
             StyledSlider {
                 width: 220
                 from: 0.1
                 to: 3.0
-                value: GlobalConfig.appearance.anim.durations.scale
+                value: root.noAnimations ? 0.1 : GlobalConfig.appearance.anim.durations.scale
+                formatValue: v => root.noAnimations ? qsTr("Off") : Number(v).toFixed(1)
                 defaultValue: 1.0
                 showResetButton: true
                 onMoved: {
-                    if (GlobalConfig.appearance.anim.durations.scale > 0.0) {
+                    if (!root.noAnimations) {
                         GlobalConfig.appearance.anim.durations.scale = value;
                         GlobalConfig.save();
                     }
@@ -59,7 +68,7 @@ ColumnLayout {
             description: qsTr("Disable all animations globally")
             divider: false
             StyledSwitch {
-                checked: GlobalConfig.appearance.anim.durations.scale <= 0.0
+                checked: root.noAnimations
                 onToggled: {
                     if (checked) {
                         GlobalConfig.appearance.anim.durations.scale = 0.0;

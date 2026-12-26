@@ -18,14 +18,17 @@ Item {
     z: 55
 
     readonly property bool animating: launcherSlot.animating || dashboardSlot.animating || qspanelSlot.animating || notifSlot.animating
+    readonly property bool noAnimations: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations)
+        ? (GlobalConfig.appearance.anim.durations.scale <= 0.0)
+        : false
+    // Keep morphEnabled true in no-animation mode so drawer positions stay identical to morph mode
     readonly property bool morphEnabled: ((GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.drawerStyle) ? String(GlobalConfig.appearance.anim.drawerStyle) : "morph") === "morph"
-        && ((GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations) ? GlobalConfig.appearance.anim.durations.scale > 0.0 : true)
 
     readonly property real speedScale: (GlobalConfig.appearance && GlobalConfig.appearance.anim && GlobalConfig.appearance.anim.durations)
         ? Math.max(0.05, GlobalConfig.appearance.anim.durations.scale)
         : 1.0
-    readonly property int openDur: Math.max(1, Math.round(420 * speedScale))
-    readonly property int closeDur: Math.max(1, Math.round(320 * speedScale))
+    readonly property int openDur: noAnimations ? 0 : Math.max(1, Math.round(420 * speedScale))
+    readonly property int closeDur: noAnimations ? 0 : Math.max(1, Math.round(320 * speedScale))
     readonly property var openCurve: [0.32, 1.07, 0.36, 1.015, 1.0, 1.0]
     readonly property var closeCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
 
@@ -787,6 +790,23 @@ Item {
 
         if (!visibilities[name])
             visibilities[name] = true;
+
+        if (root.noAnimations) {
+            d.morphX = tr.x;
+            d.morphY = tr.y;
+            d.morphW = tr.w;
+            d.morphH = tr.h;
+            d.morphRadius = root.drawerRounding;
+            d.morphPillOpacity = 0.0;
+            d.morphContentOpacity = 1.0;
+            d.morphAnimating = false;
+            s.activeTarget = null;
+            s.isInterrupt = false;
+            s.phase = "idle";
+            if (root.bentoLayoutActive)
+                Qt.callLater(root.relayoutActiveMorphs);
+            return;
+        }
         s.openAnim.restart();
     }
 
@@ -810,7 +830,7 @@ Item {
             root.bentoLayoutActive = false;
 
         const pr = (bar && bar.shouldBeVisible && bar.getPillRect) ? bar.getPillRect(name, root) : null;
-        if (!pr) {
+        if (!pr || root.noAnimations) {
             if (visibilities[name])
                 visibilities[name] = false;
             resetDrawerVisualState(d);

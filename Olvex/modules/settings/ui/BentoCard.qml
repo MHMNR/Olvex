@@ -26,12 +26,27 @@ Item {
     property bool tall: false
     property bool containerHidden: false
     property bool animsFrozen: false
+    readonly property bool noAnimations: (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0
 
     signal clicked
 
     // Coerce: hover.containsMouse can be undefined before StateLayer is ready
     // (`true && undefined` → undefined → "Unable to assign to bool")
     readonly property bool hovered: !root.animsFrozen && !!(hover && hover.containsMouse)
+
+    onHoveredChanged: {
+        if (root.noAnimations && !root.compact) {
+            root.liquidProgress = root.hovered ? 1.0 : 0.0;
+            root.liquidVelocity = 0.0;
+        }
+    }
+
+    onNoAnimationsChanged: {
+        if (root.noAnimations && !root.compact) {
+            root.liquidProgress = root.hovered ? 1.0 : 0.0;
+            root.liquidVelocity = 0.0;
+        }
+    }
 
     readonly property int contentPad: 15
     readonly property int iconSize: root.tall ? 44 : 32
@@ -46,7 +61,7 @@ Item {
     FrameAnimation {
         id: liquidFrameAnim
 
-        running: !root.compact && !root.animsFrozen && root.visible && (
+        running: !root.noAnimations && !root.compact && !root.animsFrozen && root.visible && (
             (root.hovered && root.liquidProgress < 0.9995) ||
             (!root.hovered && root.liquidProgress > 0.0005) ||
             Math.abs(root.liquidVelocity) > 0.001
@@ -152,7 +167,7 @@ Item {
         id: entrance
 
         PauseAnimation {
-            duration: Math.round(Tokens.anim.durations.small * 0.08 * root.index)
+            duration: root.noAnimations ? 0 : Math.round(Tokens.anim.durations.small * 0.08 * root.index)
         }
         Anim {
             type: Anim.FastEffects
@@ -199,18 +214,21 @@ Item {
             z: 1
             anchors.fill: parent
             supportsAtlasTextures: true
-            visible: !root.compact && !root.animsFrozen && root.liquidProgress > 0.0005
+            visible: !root.noAnimations && !root.compact && !root.animsFrozen && root.liquidProgress > 0.0005
             fragmentShader: Qt.resolvedUrl("../../../assets/shaders/liquid_spread.frag.qsb")
         }
 
-        // Clean fallback fill if shader asset fails to load
+        // Instant flat hover fill (no-animation mode) or clean fallback if shader fails
         Rectangle {
             z: 1
             anchors.fill: parent
             radius: card.radius
-            visible: !root.compact && !root.animsFrozen && root.liquidProgress > 0.002 && liquidShader.status === ShaderEffect.Error
+            visible: !root.compact && !root.animsFrozen && (
+                (root.noAnimations && root.hovered) ||
+                (!root.noAnimations && root.liquidProgress > 0.002 && liquidShader.status === ShaderEffect.Error)
+            )
             color: Colours.palette.m3primary
-            opacity: root.liquidProgress
+            opacity: root.noAnimations ? 1.0 : root.liquidProgress
         }
 
         Rectangle {
