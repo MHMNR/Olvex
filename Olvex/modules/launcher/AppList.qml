@@ -1,5 +1,6 @@
 
 import QtQuick
+import QtCore
 import QtQuick.Layouts
 import Quickshell
 import Olvex.Config
@@ -148,9 +149,16 @@ Item {
     }
 
     property bool suspended: false
-    property string sortMode: "recent" // "recent", "az", "za"
+    Settings {
+        id: launcherSortSettings
+        category: "Launcher"
+        property string sortMode: "az"
+    }
+    property string sortMode: (launcherSortSettings.sortMode === "recent" || launcherSortSettings.sortMode === "az" || launcherSortSettings.sortMode === "za") ? launcherSortSettings.sortMode : "az" // "recent", "az", "za"
 
     onSortModeChanged: {
+        if (launcherSortSettings.sortMode !== sortMode)
+            launcherSortSettings.sortMode = sortMode;
         if (state === "apps") {
             appGrid.currentIndex = 0;
             appGrid.contentY = 0;
@@ -843,17 +851,18 @@ Item {
             Timer {
                 id: sortTooltipDelayTimer
                 interval: sortSlidingTooltip.delay
-                onTriggered: sortControlHost.tooltipReady = true
+                onTriggered: {
+                    if (sortControlHost.tooltipTarget !== null && sortControlHost.tooltipText !== "") {
+                        sortControlHost.tooltipReady = true;
+                        sortSlidingTooltip.tooltipVisible = true;
+                    }
+                }
             }
 
             Timer {
                 id: sortTooltipClearTimer
                 interval: 180
-                onTriggered: {
-                    sortControlHost.tooltipTarget = null;
-                    sortControlHost.tooltipText = "";
-                    sortControlHost.tooltipReady = false;
-                }
+                onTriggered: sortControlHost.clearTooltipNow()
             }
 
             function setTooltip(item, text) {
@@ -861,7 +870,9 @@ Item {
                     sortTooltipClearTimer.stop();
                     sortControlHost.tooltipTarget = item;
                     sortControlHost.tooltipText = text;
-                    if (!sortControlHost.tooltipReady && !sortTooltipDelayTimer.running)
+                    if (sortControlHost.tooltipReady)
+                        sortSlidingTooltip.tooltipVisible = true;
+                    else if (!sortTooltipDelayTimer.running)
                         sortTooltipDelayTimer.start();
                 } else {
                     sortTooltipDelayTimer.stop();
@@ -872,6 +883,7 @@ Item {
             function clearTooltipNow() {
                 sortTooltipDelayTimer.stop();
                 sortTooltipClearTimer.stop();
+                sortSlidingTooltip.hide();
                 sortControlHost.tooltipTarget = null;
                 sortControlHost.tooltipText = "";
                 sortControlHost.tooltipReady = false;
@@ -912,6 +924,7 @@ Item {
                 property real morphProgress: 0.0
                 property real pressScale: 1.0
                 property int hoveredIdx: -1
+                readonly property bool isHovered: collapsedTriggerMouse.containsMouse || (sortTooltipClearTimer.running && sortControlHost.tooltipTarget === sortContainer)
 
                 Timer {
                     id: autoCollapseTimer
@@ -1074,6 +1087,7 @@ Item {
                         required property int index
 
                         readonly property bool isActive: sortContainer.activeIndex === index
+                        readonly property bool isHovered: segMouse.containsMouse || (sortTooltipClearTimer.running && sortControlHost.tooltipTarget === segItem)
                         readonly property color activeStartColor: Colours.palette.m3primary
                         readonly property color activeEndColor: Colours.palette.m3onPrimary
 
@@ -1088,6 +1102,8 @@ Item {
 
                         MaterialIcon {
                             anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: segItem.modelData.mode === "recent" ? -1 : 0
+                            anchors.verticalCenterOffset: segItem.modelData.mode === "recent" ? 0.5 : 0
                             text: segItem.modelData.icon
                             iconPointSize: 16
                             color: segItem.isActive
@@ -1161,7 +1177,6 @@ Item {
                 target: sortControlHost.tooltipTarget || sortControlHost
                 side: Tooltip.Top
                 text: sortControlHost.tooltipText
-                tooltipVisible: sortControlHost.tooltipReady && sortControlHost.tooltipTarget !== null && sortControlHost.tooltipText !== ""
             }
         }
     }
