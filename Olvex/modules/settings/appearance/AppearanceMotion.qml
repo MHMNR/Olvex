@@ -43,6 +43,8 @@ ColumnLayout {
                 from: 0.1
                 to: 3.0
                 value: GlobalConfig.appearance.anim.durations.scale
+                defaultValue: 1.0
+                showResetButton: true
                 onMoved: {
                     if (GlobalConfig.appearance.anim.durations.scale > 0.0) {
                         GlobalConfig.appearance.anim.durations.scale = value;

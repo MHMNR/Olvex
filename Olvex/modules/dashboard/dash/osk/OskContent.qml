@@ -3,6 +3,7 @@ import QtCore
 import QtQuick.Layouts
 import QtQuick.Window
 import Olvex.Config
+import qs.components
 import "layouts.js" as Layouts
 
 Item {
@@ -55,10 +56,10 @@ Item {
         return 1.0;
     }
     
-    // Physical scale (instant) and Visual scale (bouncy)
+    // Physical scale (static target so layouts never thrash/shake) + GPU visualScale (synced with window Anim.DefaultSpatial)
     readonly property real physicalScale: isDocked ? (scaleFactor * dynamicScaleTarget) : scaleFactor
     property real visualScale: physicalScale
-    Behavior on visualScale { NumberAnimation { duration: 600; easing.type: Easing.OutBack } }
+    Behavior on visualScale { Anim { type: Anim.DefaultSpatial } }
 
     readonly property real currentBaseWidth: 55 * physicalScale
     readonly property real currentBaseHeight: 55 * scaleFactor
@@ -73,62 +74,32 @@ Item {
         return (item && item.implicitHeight > 0) ? item.implicitHeight : 350;
     }
 
-    // Snapshot Morph System (GPU Optimized)
-    ShaderEffectSource {
-        id: layoutSnapshot
-        anchors.fill: parent
-        sourceItem: root.Window.window !== null ? ((root.currentLayout && root.currentLayout.isCustom) ? customLoader : primaryLoader) : null
-        live: false 
-        recursive: false
-        opacity: 0
-        visible: opacity > 0
-        z: 10
-        Component.onDestruction: sourceItem = null
-        
-        property real offset: 0
-        transform: Translate { x: layoutSnapshot.offset }
-
-        ParallelAnimation {
-            id: snapshotAnim
-            NumberAnimation { target: layoutSnapshot; property: "opacity"; from: 1; to: 0; duration: 150; easing.type: Easing.OutCubic }
-            NumberAnimation { target: layoutSnapshot; property: "offset"; duration: 250; easing.type: Easing.OutExpo }
-        }
-    }
-    
+    // Pure physical morph transition on layout switch (no ghost crossfade or OutBack pop)
     onActiveLayoutNameChanged: {
-        layoutSnapshot.scheduleUpdate();
-        layoutSnapshot.opacity = 1;
-        
         function getRank(name) {
             if (name.includes("Emoji")) return 2;
             if (name.includes("Symbol")) return 1;
             return 0;
         }
-        
-        let oldRank = getRank(prevLayoutName);
-        let newRank = getRank(activeLayoutName);
-        let dir = (newRank >= oldRank) ? 1 : -1;
-        
-        layoutSnapshot.offset = 0;
-        snapshotAnim.animations[1].to = -dir * 120;
-        
+
+        const oldRank = getRank(prevLayoutName);
+        const newRank = getRank(activeLayoutName);
+        const dir = (newRank >= oldRank) ? 1 : -1;
+
         root.currentLayout = layouts[activeLayoutName];
-        
+
         if (root.currentLayout && root.currentLayout.isCustom) {
-            customLoader.offset = dir * 120;
-            customLoader.entryScale = 0.98;
-            customFade.restart();
-            customSlide.restart();
-            customScale.restart();
+            customLoader.offset = dir * 28;
+            customLoader.entryScale = 0.96;
+            customMorphSlide.restart();
+            customMorphScale.restart();
         } else {
-            primaryLoader.offset = dir * 120;
-            primaryLoader.entryScale = 0.98;
-            primaryFade.restart();
-            primarySlide.restart();
-            primaryScale.restart();
+            primaryLoader.offset = dir * 28;
+            primaryLoader.entryScale = 0.96;
+            primaryMorphSlide.restart();
+            primaryMorphScale.restart();
         }
-        
-        snapshotAnim.restart();
+
         prevLayoutName = activeLayoutName;
     }
 
@@ -149,7 +120,7 @@ Item {
             Scale { 
                 origin.x: primaryLoader.width/2; 
                 origin.y: primaryLoader.height/2; 
-                xScale: primaryLoader.entryScale * (root.visualScale / root.physicalScale)
+                xScale: primaryLoader.entryScale * (root.visualScale / Math.max(0.01, root.physicalScale))
                 yScale: primaryLoader.entryScale
             }
         ]
@@ -175,7 +146,7 @@ Item {
             Scale { 
                 origin.x: customLoader.width/2; 
                 origin.y: customLoader.height/2; 
-                xScale: customLoader.entryScale * (root.visualScale / root.physicalScale)
+                xScale: customLoader.entryScale * (root.visualScale / Math.max(0.01, root.physicalScale))
                 yScale: customLoader.entryScale
             }
         ]
@@ -195,14 +166,12 @@ Item {
         }
     }
 
-    // New Content Animations (Universal)
-    NumberAnimation { id: primaryFade; target: primaryLoader; property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
-    NumberAnimation { id: primarySlide; target: primaryLoader; property: "offset"; to: 0; duration: 300; easing.type: Easing.OutExpo }
-    NumberAnimation { id: primaryScale; target: primaryLoader; property: "entryScale"; to: 1.0; duration: 250; easing.type: Easing.OutBack }
-    
-    NumberAnimation { id: customFade; target: customLoader; property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
-    NumberAnimation { id: customSlide; target: customLoader; property: "offset"; to: 0; duration: 300; easing.type: Easing.OutExpo }
-    NumberAnimation { id: customScale; target: customLoader; property: "entryScale"; to: 1.0; duration: 250; easing.type: Easing.OutBack }
+    // Physical M3 Expressive spatial morph animations (zero opacity crossfade, zero OutBack pop)
+    Anim { id: primaryMorphSlide; target: primaryLoader; property: "offset"; to: 0; type: Anim.DefaultSpatial }
+    Anim { id: primaryMorphScale; target: primaryLoader; property: "entryScale"; to: 1.0; type: Anim.DefaultSpatial }
+
+    Anim { id: customMorphSlide; target: customLoader; property: "offset"; to: 0; type: Anim.DefaultSpatial }
+    Anim { id: customMorphScale; target: customLoader; property: "entryScale"; to: 1.0; type: Anim.DefaultSpatial }
 
     // ISOLATED LAYOUTS: Dispatched to independent engines
     Component {
@@ -224,7 +193,7 @@ Item {
             layoutData: root.currentLayout
             baseWidth: root.currentBaseWidth
             baseHeight: root.currentBaseHeight
-            scaleFactor: root.visualScale
+            scaleFactor: root.physicalScale
             wordEngine: root.wordEngine
             onHideRequested: root.hideRequested()
             onLayoutSwitchRequested: (target) => root.layoutSwitchRequested(target)

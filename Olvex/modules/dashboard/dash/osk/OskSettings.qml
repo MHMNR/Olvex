@@ -349,6 +349,7 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 10
 
                             ColumnLayout {
                                 spacing: 2
@@ -371,12 +372,63 @@ Item {
 
                             }
 
-                            StyledText {
-                                renderType: Text.QtRendering
-                                text: Math.round(scaleSlider.value * 100) + "%"
-                                color: Colours.palette.m3primary
-                                font.pixelSize: 14
-                                font.weight: Font.DemiBold
+                            // Header-row metadata group: reset button + single tabular mono readout
+                            RowLayout {
+                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                spacing: 8
+
+                                readonly property bool atDefault: Math.abs(scaleSlider.value - 1.0) <= 0.005
+
+                                StyledRect {
+                                    implicitWidth: 26
+                                    implicitHeight: 26
+                                    radius: 13
+                                    border.width: 0
+                                    border.color: "transparent"
+                                    color: parent.atDefault
+                                        ? "transparent"
+                                        : (oskResetArea.containsMouse
+                                            ? Qt.alpha(Colours.palette.m3primary, 0.22)
+                                            : Qt.alpha(Colours.palette.m3onSurface, 0.10))
+                                    opacity: parent.atDefault ? 0.35 : 1.0
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                                    }
+                                    Behavior on color {
+                                        CAnim { duration: Tokens.anim.durations.expressiveFastEffects }
+                                    }
+
+                                    MaterialIcon {
+                                        anchors.centerIn: parent
+                                        text: "restart_alt"
+                                        iconPointSize: 15
+                                        color: parent.parent.atDefault ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3primary
+                                    }
+
+                                    MouseArea {
+                                        id: oskResetArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        enabled: !parent.parent.atDefault
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: {
+                                            scaleSlider.value = 1.0;
+                                            root.oskScale = 1.0;
+                                        }
+                                    }
+                                }
+
+                                StyledText {
+                                    renderType: Text.QtRendering
+                                    text: Math.round(scaleSlider.value * 100) + "%"
+                                    color: parent.atDefault ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3primary
+                                    font.family: Tokens.font.family.mono
+                                    font.pixelSize: 13
+                                    font.weight: parent.atDefault ? Font.Medium : Font.DemiBold
+                                    Layout.minimumWidth: 40
+                                    horizontalAlignment: Text.AlignRight
+                                }
                             }
 
                         }
@@ -389,7 +441,9 @@ Item {
                                 id: scaleSlider
 
                                 Layout.fillWidth: true
-                                implicitHeight: 24
+                                compact: true
+                                showValue: false
+                                showResetButton: false
                                 from: 0.7
                                 to: 1.5
                                 value: root.oskScale
@@ -399,6 +453,8 @@ Item {
                                 implicitWidth: 32
                                 implicitHeight: 32
                                 radius: 16
+                                border.width: 0
+                                border.color: "transparent"
                                 color: Colours.palette.m3primary
 
                                 MaterialIcon {

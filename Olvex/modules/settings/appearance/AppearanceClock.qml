@@ -528,6 +528,8 @@ ColumnLayout {
                 from: 0.5
                 to: 3.0
                 value: (GlobalConfig.background && GlobalConfig.background.desktopClock && GlobalConfig.background.desktopClock.scale !== undefined) ? GlobalConfig.background.desktopClock.scale : 1.0
+                defaultValue: 1.0
+                showResetButton: true
                 onMoved: {
                     if (GlobalConfig.background && GlobalConfig.background.desktopClock) {
                         GlobalConfig.background.desktopClock.scale = value;

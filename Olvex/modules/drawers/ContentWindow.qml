@@ -128,7 +128,7 @@ StyledWindow {
     }
 
     readonly property int dragMaskPadding: {
-        if (focusGrab.active || panels.popouts.isDetached)
+        if (focusGrab.active || panels.popouts.isDetached || visibilities.osk)
             return 0;
 
         const specialWs = (monitor && monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace) ? monitor.lastIpcObject.specialWorkspace.name : "";

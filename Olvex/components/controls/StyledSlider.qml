@@ -26,6 +26,21 @@ T.Slider {
     property string valueSuffix: ""
     property var valueAsPercent: null // Force percent / decimal; auto when null
     property var formatValue: null    // function(real) → string
+    property bool showResetButton: false
+    property real defaultValue: NaN
+    signal resetRequested()
+
+    // Put value readout + reset button in a clean row above the track when reset is enabled,
+    // keeping existing inline brightness/volume sliders unchanged.
+    readonly property bool _hasDefault: !isNaN(root.defaultValue)
+    readonly property bool _atDefault: _hasDefault && Math.abs(root.value - root.defaultValue) <= (root.stepSize > 0 ? root.stepSize * 0.25 : Math.max(0.0001, (root.to - root.from) * 0.002))
+    readonly property bool _showReset: root.showResetButton && root._hasDefault
+    readonly property bool _stackMetaRow: root._showReset
+    readonly property real resetBtnSize: compact ? 20 : 22
+    readonly property real metaRowHeight: _stackMetaRow ? (resetBtnSize + 2) : 0
+    readonly property real metaRowGap: _stackMetaRow ? 4 : 0
+    readonly property real resetGap: 6
+    readonly property real resetColW: (!_stackMetaRow && _showReset) ? (resetBtnSize + resetGap) : 0
 
     // ── M3 Styling Tokens & Dimensions ──
     property bool compact: false
@@ -83,14 +98,14 @@ T.Slider {
 
     readonly property real baseH: Math.max(32, Math.round((Tokens.font?.size?.normal ?? 13) * 2.2))
     readonly property real valueGap: Tokens.spacing.normal
-    readonly property real valueColW: showValue ? Math.max(valueLabel.implicitWidth, 42) : 0
+    readonly property real valueColW: (showValue && !_stackMetaRow) ? Math.max(valueLabel.implicitWidth, 42) : 0
 
-    implicitWidth: 260 + (showValue ? valueColW + valueGap : 0)
-    implicitHeight: Math.max(baseH, thumbHeight + 8)
+    implicitWidth: 260 + ((showValue && !_stackMetaRow) ? valueColW + valueGap : 0) + resetColW
+    implicitHeight: Math.max(baseH, thumbHeight + 8) + metaRowHeight + metaRowGap
     padding: 0
     leftPadding: thumbWidth / 2 + gap
-    rightPadding: (showValue ? valueColW + valueGap : 0) + thumbWidth / 2 + gap
-    topPadding: 0
+    rightPadding: ((showValue && !_stackMetaRow) ? valueColW + valueGap : 0) + resetColW + thumbWidth / 2 + gap
+    topPadding: metaRowHeight + metaRowGap
     bottomPadding: 0
     live: true
     hoverEnabled: !root.previewOnly
@@ -136,13 +151,87 @@ T.Slider {
         }
     }
 
-    // Side number readout (optional)
+    // Stacked metadata row above slider track (used when showResetButton is active)
+    RowLayout {
+        id: metaRow
+
+        visible: root._stackMetaRow
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.rightMargin: root.thumbWidth / 2 + root.gap
+        height: root.metaRowHeight
+        spacing: 8
+
+        StyledRect {
+            id: stackedResetBtn
+
+            visible: root._showReset
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: root.resetBtnSize
+            implicitHeight: root.resetBtnSize
+            radius: implicitHeight / 2
+            border.width: 0
+            border.color: "transparent"
+            color: root._atDefault
+                ? "transparent"
+                : (stackedResetHover.containsMouse
+                    ? Qt.alpha(Colours.palette.m3primary, 0.22)
+                    : Qt.alpha(Colours.palette.m3onSurface, 0.10))
+            opacity: (root.enabled && !root._atDefault) ? 1.0 : 0.35
+
+            Behavior on opacity {
+                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+            }
+            Behavior on color {
+                CAnim { duration: Tokens.anim.durations.expressiveFastEffects }
+            }
+
+            MaterialIcon {
+                anchors.centerIn: parent
+                text: "restart_alt"
+                iconPointSize: root.compact ? 13 : 14
+                color: root._atDefault ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3primary
+            }
+
+            MouseArea {
+                id: stackedResetHover
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: root.enabled && root._showReset && !root._atDefault
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: {
+                    if (!root._hasDefault)
+                        return;
+                    root.value = root.defaultValue;
+                    root.moved();
+                    root.resetRequested();
+                }
+            }
+        }
+
+        StyledText {
+            visible: root.showValue
+            Layout.alignment: Qt.AlignVCenter
+            text: root.valueText
+            color: root.enabled
+                ? (root._atDefault ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3primary)
+                : Qt.alpha(Colours.palette.m3onSurface, 0.38)
+            font.family: Tokens.font.family.mono
+            font.weight: root._atDefault ? Font.Medium : Font.DemiBold
+            font.letterSpacing: 0.2
+            textPointSize: Tokens.font.size.small
+            horizontalAlignment: Text.AlignRight
+        }
+    }
+
+    // Inline side number readout (legacy mode for brightness/volume sliders)
     StyledText {
         id: valueLabel
 
         anchors.right: parent.right
+        anchors.rightMargin: root.resetColW
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.showValue
+        visible: root.showValue && !root._stackMetaRow
         text: root.valueText
         color: root.enabled ? Colours.palette.m3onSurfaceVariant : Qt.alpha(Colours.palette.m3onSurface, 0.38)
         font.family: Tokens.font.family.mono

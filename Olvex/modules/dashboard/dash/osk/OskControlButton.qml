@@ -10,8 +10,12 @@ Item {
     property string icon
     signal clicked()
     
+    implicitWidth: 32
+    implicitHeight: 32
     Layout.preferredWidth: 32
     Layout.preferredHeight: 32
+    Layout.fillWidth: false
+    Layout.fillHeight: false
     
     property bool hideBackground: false
     

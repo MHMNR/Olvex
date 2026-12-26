@@ -100,6 +100,8 @@ ColumnLayout {
                 to: 30
                 stepSize: 1
                 valueSuffix: " px"
+                defaultValue: 0
+                showResetButton: true
                 value: GlobalConfig.border.thickness
                 onMoved: {
                     GlobalConfig.border.thickness = Math.round(value);

@@ -180,6 +180,8 @@ Item {
                     to: 1.0
                     stepSize: 0.05
                     value: root.mouseSensitivity
+                    defaultValue: 0.0
+                    showResetButton: true
                     onMoved: {
                         root.mouseSensitivity = Number(value.toFixed(2));
                         root.applyHyprOption("input:sensitivity", root.mouseSensitivity);
@@ -281,6 +283,8 @@ Item {
                     to: 3.0
                     stepSize: 0.1
                     value: root.touchpadScrollFactor
+                    defaultValue: 1.0
+                    showResetButton: true
                     onMoved: {
                         root.touchpadScrollFactor = Number(value.toFixed(1));
                         root.applyHyprOption("input:touchpad:scroll_factor", root.touchpadScrollFactor);
@@ -325,6 +329,8 @@ Item {
                     to: 80
                     stepSize: 5
                     value: root.repeatRate
+                    defaultValue: 35
+                    showResetButton: true
                     onMoved: {
                         root.repeatRate = Math.round(value);
                         root.applyHyprOption("input:repeat_rate", root.repeatRate);
@@ -341,6 +347,8 @@ Item {
                     to: 800
                     stepSize: 25
                     value: root.repeatDelay
+                    defaultValue: 250
+                    showResetButton: true
                     onMoved: {
                         root.repeatDelay = Math.round(value);
                         root.applyHyprOption("input:repeat_delay", root.repeatDelay);

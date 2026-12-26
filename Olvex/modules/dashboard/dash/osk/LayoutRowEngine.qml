@@ -105,7 +105,7 @@ Item {
                                 Qt.callLater(function() {
                                     if (typeof root === "undefined" || !root) return;
                                     pendingPhysics = false;
-                                    if (!mirL.isFirstRun && mirL.prevX !== 0 && Math.abs(mirL.absoluteX - mirL.prevX) > 1) {
+                                    if (!mirL.isFirstRun && Math.abs(mirL.absoluteX - mirL.prevX) > 1) {
                                         let isDocking = !root.isSplitTransitioning;
                                         if (isDocking) {
                                             mirL.prevX = mirL.absoluteX;
@@ -160,7 +160,7 @@ Item {
                                 Qt.callLater(function() {
                                     if (typeof root === "undefined" || !root) return;
                                     pendingPhysics = false;
-                                    if (!mirR.isFirstRun && mirR.prevX !== 0 && Math.abs(mirR.absoluteX - mirR.prevX) > 1) {
+                                    if (!mirR.isFirstRun && Math.abs(mirR.absoluteX - mirR.prevX) > 1) {
                                         let isDocking = !root.isSplitTransitioning;
                                         if (isDocking) {
                                             mirR.prevX = mirR.absoluteX;
@@ -217,7 +217,7 @@ Item {
                                 Qt.callLater(function() {
                                     if (typeof root === "undefined" || !root) return;
                                     pendingPhysics = false;
-                                    if (!keyLoader.isFirstRun && keyLoader.prevX !== 0 && Math.abs(keyLoader.absoluteX - keyLoader.prevX) > 1) {
+                                    if (!keyLoader.isFirstRun && Math.abs(keyLoader.absoluteX - keyLoader.prevX) > 1) {
                                         let isDocking = !root.isSplitTransitioning;
                                         if (isDocking) {
                                             keyLoader.prevX = keyLoader.absoluteX;

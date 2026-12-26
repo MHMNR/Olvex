@@ -271,7 +271,7 @@ Item {
                 RowLayout {
                     id: headerRightRow
                     spacing: 8
-                    Layout.preferredWidth: 80
+                    Layout.minimumWidth: 72
                     Layout.alignment: Qt.AlignRight
                     
                     OskControlButton {

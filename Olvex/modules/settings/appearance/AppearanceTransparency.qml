@@ -78,6 +78,8 @@ ColumnLayout {
                 to: 30
                 stepSize: 1
                 value: Colours.transparencyBlurRadius
+                defaultValue: 10
+                showResetButton: true
                 onMoved: {
                     GlobalConfig.appearance.transparency.blurRadius = Math.round(value);
                     GlobalConfig.save();
@@ -96,6 +98,8 @@ ColumnLayout {
                 to: 5
                 stepSize: 1
                 value: Colours.transparencyBlurPasses
+                defaultValue: 3
+                showResetButton: true
                 onMoved: {
                     GlobalConfig.appearance.transparency.blurPasses = Math.round(value);
                     GlobalConfig.save();
@@ -133,6 +137,8 @@ ColumnLayout {
                 value: root.isLightEditing
                     ? (GlobalConfig.appearance.transparency.baseLight !== undefined ? GlobalConfig.appearance.transparency.baseLight : GlobalConfig.appearance.transparency.base)
                     : (GlobalConfig.appearance.transparency.baseDark !== undefined ? GlobalConfig.appearance.transparency.baseDark : GlobalConfig.appearance.transparency.base)
+                defaultValue: root.isLightEditing ? 0.3981 : 0.3965
+                showResetButton: true
                 onMoved: {
                     if (root.isLightEditing) {
                         GlobalConfig.appearance.transparency.baseLight = value;
@@ -160,6 +166,8 @@ ColumnLayout {
                 value: root.isLightEditing
                     ? (GlobalConfig.appearance.transparency.layersLight !== undefined ? GlobalConfig.appearance.transparency.layersLight : GlobalConfig.appearance.transparency.layers)
                     : (GlobalConfig.appearance.transparency.layersDark !== undefined ? GlobalConfig.appearance.transparency.layersDark : GlobalConfig.appearance.transparency.layers)
+                defaultValue: root.isLightEditing ? 0.4533 : 0.4502
+                showResetButton: true
                 onMoved: {
                     if (root.isLightEditing) {
                         GlobalConfig.appearance.transparency.layersLight = value;

@@ -181,6 +181,8 @@ ColumnLayout {
                 to: 6500
                 stepSize: 100
                 value: NightLight.temperature
+                defaultValue: 4500
+                showResetButton: true
                 onMoved: NightLight.temperature = Math.round(value)
             }
         }

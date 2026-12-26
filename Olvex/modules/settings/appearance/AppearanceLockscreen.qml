@@ -705,6 +705,8 @@ ColumnLayout {
                 to: 80
                 stepSize: 2
                 value: GlobalConfig.lock.blurRadius || 48
+                defaultValue: 80
+                showResetButton: true
                 onMoved: {
                     GlobalConfig.lock.blurRadius = Math.round(value);
                     GlobalConfig.save();
@@ -734,6 +736,8 @@ ColumnLayout {
                 to: 1.0
                 stepSize: 0.01
                 value: GlobalConfig.lock.minimalOpacity
+                defaultValue: 1.0
+                showResetButton: true
                 onMoved: {
                     GlobalConfig.lock.minimalOpacity = value;
                     GlobalConfig.save();

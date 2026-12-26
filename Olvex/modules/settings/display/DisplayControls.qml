@@ -602,6 +602,8 @@ Item {
                         to: 2.0
                         stepSize: 0.05
                         value: root.monitor ? (root.monitor.sdrBrightness || 1.0) : 1.0
+                        defaultValue: 1.0
+                        showResetButton: true
                         onMoved: root.updateField("sdrBrightness", Number(value.toFixed(2)))
                     }
                 }
@@ -617,6 +619,8 @@ Item {
                         to: 2.0
                         stepSize: 0.05
                         value: root.monitor ? (root.monitor.sdrSaturation || 1.0) : 1.0
+                        defaultValue: 1.0
+                        showResetButton: true
                         onMoved: root.updateField("sdrSaturation", Number(value.toFixed(2)))
                     }
                 }

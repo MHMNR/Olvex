@@ -252,3 +252,4 @@ hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blu
 hl.layer_rule({ match = { namespace = "olvex-(border-exclusion|area-picker)" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "olvex-(drawers|background|setup-wizard)" }, animation = "fade" })
 hl.layer_rule({ match = { namespace = "olvex-(drawers|setup-wizard)" }, blur = true, ignore_alpha = 0.15 })
+hl.layer_rule({ match = { namespace = "quickshell:osk" }, blur = true, ignore_alpha = 0.15 })
