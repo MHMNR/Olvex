@@ -538,14 +538,14 @@ StyledWindow {
             BlobRect {
                 id: trayMorphBg
 
-                group: trayMorph.isHuggingMode ? blobGroup : drawerGroup
-                visible: implicitWidth > 0 && implicitHeight > 0
+                group: blobGroup
+                visible: trayMorph.isHuggingMode && implicitWidth > 0 && implicitHeight > 0
                 x: trayMorph.cardScreenX
                 y: trayMorph.cardScreenY
                 width: implicitWidth
                 height: implicitHeight
-                implicitWidth: (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.width : 0
-                implicitHeight: (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.height : 0
+                implicitWidth: trayMorph.isHuggingMode && (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.width : 0
+                implicitHeight: trayMorph.isHuggingMode && (trayMorph.active || trayMorph.morphAnimating) && trayMorph.morphCard ? trayMorph.morphCard.height : 0
                 radius: trayMorph.morphCard ? trayMorph.morphCard.radius : Tokens.rounding.large
                 deformScale: (0.05 * Config.appearance.deformScale) / 10000
             }

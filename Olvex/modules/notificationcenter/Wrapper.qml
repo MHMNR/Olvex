@@ -111,7 +111,7 @@ Item {
             if (root.isSeparateMode) {
                 if (!root.morphAnimating)
                     return "transparent";
-                const baseCol = Colours.tileSurface;
+                const baseCol = Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha);
                 return Qt.alpha(baseCol, baseCol.a * Math.max(0, 1 - root.morphContentOpacity) * Math.max(0, 1 - root.morphPillOpacity));
             }
             return Qt.alpha(Colours.shellTintDrawer, (Colours.transparencyEnabled ? Colours.transparencyBase : 1.0) * Math.max(0, 1 - root.morphPillOpacity));

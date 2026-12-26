@@ -95,7 +95,7 @@ Item {
                 width: qsCard.width + root.expansionVisualExtraLeft + root.expansionVisualExtraRight
                 height: qsCard.height + root.expansionVisualExtraTop + root.expansionVisualExtraBottom
                 radius: qsCard.outerRadius
-                color: Colours.tileGlassStrong
+                color: Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha)
                 border.width: 0
                 border.color: "transparent"
             }

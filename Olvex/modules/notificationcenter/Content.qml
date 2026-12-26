@@ -14,7 +14,9 @@ Item {
     StyledRect {
         anchors.fill: parent
         radius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
-        color: ((Config.border ? Config.border.floating : true) || root.isMorphActive) ? Colours.tileSurface : "transparent"
+        color: ((Config.border ? Config.border.floating : true) || root.isMorphActive)
+            ? Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha)
+            : "transparent"
         clip: true
         border.width: 0
         border.color: "transparent"

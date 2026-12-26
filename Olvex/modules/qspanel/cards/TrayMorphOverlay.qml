@@ -539,8 +539,8 @@ Item {
         clip: root.isClassicMode
         z: 1
 
-    // Morphing Tray Container
-    StyledRect {
+    // Morphing Tray Container (plain Rectangle avoids StyledRect's Behavior on color fighting per-frame lerp)
+    Rectangle {
         id: morphCard
 
         x: (root.closingDown ? root.lerp(root.closeFromX, root.isClassicMode ? root.slideHiddenX : root.startX, root.closeT) : (root.morphAnimating ? root.morphX : root.endX)) - classicClip.x
@@ -549,9 +549,16 @@ Item {
         height: root.closingDown ? root.lerp(root.closeFromH, root.isClassicMode ? root.closeFromH : root.startH, root.closeT) : (root.morphAnimating ? root.morphH : root.animatedCardH)
         radius: root.closingDown ? root.lerp(root.closeFromR, root.isClassicMode ? root.endRadius : root.startRadius, root.closeT) : (root.morphAnimating ? root.morphRadius : root.endRadius)
         opacity: root.isClassicMode ? Math.max(0.0, Math.min(1.0, root.morphProgress * 1.35)) : 1.0
-        color: root.isHuggingMode
-            ? "transparent"
-            : Qt.alpha(Colours.tileSurface, Colours.tileSurface.a * (root.trayBackground ? 1.0 : Math.max(0.0, 1.0 - root.morphPillOpacity)))
+        color: {
+            if (root.isHuggingMode)
+                return "transparent";
+            const startCol = root.trayBackground ? Colours.tileSurface : Qt.alpha(Colours.shellTint, 0.0);
+            const endCol = Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha);
+            const t = root.isClassicMode
+                ? 1.0
+                : Math.max(0.0, Math.min(1.0, root.closingDown ? (1.0 - root.closeT) : (root.morphAnimating ? root.morphProgress : 1.0)));
+            return root.lerpColor(startCol, endCol, t);
+        }
         border.width: 0
         border.color: "transparent"
         clip: true
