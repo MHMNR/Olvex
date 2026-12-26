@@ -16,8 +16,14 @@ Item {
     property bool isHorizontal: false
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property string activeSpecial: (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? monitor : Hypr.focusedMonitor)?.lastIpcObject.specialWorkspace?.name ?? ""
+    readonly property real totalContentWidth: Math.max(0, view.contentWidth)
+    readonly property real totalContentHeight: Math.max(0, view.contentHeight)
 
-    layer.enabled: root.activeSpecial !== ""
+    readonly property bool needsFadeMask: root.isHorizontal
+        ? (view.contentWidth > view.width + 2)
+        : (view.contentHeight > view.height + 2)
+
+    layer.enabled: root.activeSpecial !== "" && root.needsFadeMask
     layer.effect: OpacityMask {
         maskSource: mask
     }
@@ -86,6 +92,61 @@ Item {
         }
     }
 
+    readonly property var specialNames: {
+        const defaultSpecials = ["special", "music", "communication", "sysmon", "todo"];
+        const out = defaultSpecials.map(n => "special:" + n);
+        const wsVals = Hypr.workspaces.values || [];
+        for (let i = 0; i < wsVals.length; i++) {
+            const w = wsVals[i];
+            if (!w || !w.name || !w.name.startsWith("special:"))
+                continue;
+            if (GlobalConfig.bar.workspaces.perMonitorWorkspaces && w.monitor !== root.monitor)
+                continue;
+            if (out.indexOf(w.name) === -1)
+                out.push(w.name);
+        }
+        return out;
+    }
+
+    function liveWorkspaceFor(fullName) {
+        const wsVals = Hypr.workspaces.values || [];
+        for (let i = 0; i < wsVals.length; i++) {
+            const w = wsVals[i];
+            if (w && w.name === fullName && (!GlobalConfig.bar.workspaces.perMonitorWorkspaces || w.monitor === root.monitor))
+                return w;
+        }
+        return null;
+    }
+
+    ListModel {
+        id: specialModel
+    }
+
+    function syncSpecialModel() {
+        const target = root.specialNames;
+        // Remove entries no longer in target
+        for (let i = specialModel.count - 1; i >= 0; i--) {
+            if (target.indexOf(specialModel.get(i).name) === -1)
+                specialModel.remove(i);
+        }
+        // Append only newly discovered entries (existing delegates are never recreated)
+        for (let i = 0; i < target.length; i++) {
+            const name = target[i];
+            let found = false;
+            for (let j = 0; j < specialModel.count; j++) {
+                if (specialModel.get(j).name === name) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+                specialModel.append({ name: name });
+        }
+    }
+
+    onSpecialNamesChanged: syncSpecialModel()
+    Component.onCompleted: syncSpecialModel()
+
     ListView {
         id: view
 
@@ -93,13 +154,12 @@ Item {
         orientation: root.isHorizontal ? ListView.Horizontal : ListView.Vertical
         spacing: Tokens.spacing.normal
         interactive: false
+        cacheBuffer: 2000
 
-        currentIndex: model.values.findIndex(w => w.name === root.activeSpecial)
-        onCurrentIndexChanged: currentIndex = Qt.binding(() => model.values.findIndex(w => w.name === root.activeSpecial))
+        currentIndex: root.specialNames.indexOf(root.activeSpecial)
+        onCurrentIndexChanged: currentIndex = Qt.binding(() => root.specialNames.indexOf(root.activeSpecial))
 
-        model: ScriptModel {
-            values: Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && (!GlobalConfig.bar.workspaces.perMonitorWorkspaces || w.monitor === root.monitor))
-        }
+        model: specialModel
 
         preferredHighlightBegin: 0
         preferredHighlightEnd: root.isHorizontal ? width : height
@@ -234,6 +294,7 @@ Item {
         property real startPos
 
         anchors.fill: view
+        cursorShape: Qt.PointingHandCursor
 
         drag.target: view.contentItem
         drag.axis: root.isHorizontal ? Drag.XAxis : Drag.YAxis
@@ -244,14 +305,29 @@ Item {
 
         onPressed: event => startPos = root.isHorizontal ? event.x : event.y
 
+        onWheel: wheel => {
+            wheel.accepted = true;
+            const list = root.specialNames;
+            if (!list || list.length <= 1)
+                return;
+            const idx = list.indexOf(root.activeSpecial);
+            const step = wheel.angleDelta.y > 0 ? -1 : 1;
+            const nextIdx = ((idx < 0 ? 0 : idx) + step + list.length) % list.length;
+            const nextName = list[nextIdx];
+            if (nextName && nextName !== root.activeSpecial)
+                Hypr.dispatch(`togglespecialworkspace ${nextName.slice(8)}`);
+        }
+
         onClicked: event => {
             const cur = root.isHorizontal ? event.x : event.y;
             if (Math.abs(cur - startPos) > drag.threshold)
                 return;
 
-            const ws = view.itemAt(event.x, event.y) as SpecialWsDelegate;
-            if (ws?.modelData)
-                Hypr.dispatch(`togglespecialworkspace ${ws.modelData.name.slice(8)}`);
+            const ws = view.itemAt(event.x + view.contentX, event.y + view.contentY) as SpecialWsDelegate;
+            if (ws?.wsName)
+                Hypr.dispatch(`togglespecialworkspace ${ws.wsName.slice(8)}`);
+            else if (root.activeSpecial.startsWith("special:"))
+                Hypr.dispatch(`togglespecialworkspace ${root.activeSpecial.slice(8)}`);
             else
                 Hypr.dispatch("togglespecialworkspace special");
         }
@@ -260,11 +336,20 @@ Item {
     component SpecialWsDelegate: GridLayout {
         id: ws
 
-        required property HyprlandWorkspace modelData
+        required property string name
+        readonly property string wsName: name
+        readonly property HyprlandWorkspace liveWs: {
+            const _ = Hypr.workspaces.values;
+            return wsName ? root.liveWorkspaceFor(wsName) : null;
+        }
+        onLiveWsChanged: {
+            wsId = liveWs ? liveWs.id : -1;
+            hasWindows = Boolean(liveWs && root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && liveWs.lastIpcObject && liveWs.lastIpcObject.windows > 0);
+        }
         readonly property int size: (root.isHorizontal ? label.Layout.preferredWidth : label.Layout.preferredHeight) + (hasWindows ? (root.isHorizontal ? windows.implicitWidth : windows.implicitHeight) + Tokens.padding.small : 0)
-        property int wsId
-        property string icon
-        property bool hasWindows
+        property int wsId: -1
+        property string icon: ""
+        property bool hasWindows: false
 
         columns: root.isHorizontal ? -1 : 1
         rows: root.isHorizontal ? 1 : -1
@@ -276,35 +361,25 @@ Item {
         height: root.isHorizontal ? view.height : implicitHeight
 
         Component.onCompleted: {
-            wsId = modelData.id;
-            icon = Icons.getSpecialWsIcon(modelData.name);
-            hasWindows = root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && modelData.lastIpcObject.windows > 0;
+            wsId = liveWs ? liveWs.id : -1;
+            icon = wsName ? Icons.getSpecialWsIcon(wsName) : "";
+            hasWindows = Boolean(liveWs && root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && liveWs.lastIpcObject && liveWs.lastIpcObject.windows > 0);
         }
 
-        // Hacky thing cause modelData gets destroyed before the remove anim finishes
         Connections {
+            target: ws.liveWs
+            ignoreUnknownSignals: true
             function onIdChanged(): void {
-                if (ws.modelData)
-                    ws.wsId = ws.modelData.id;
+                ws.wsId = ws.liveWs ? ws.liveWs.id : -1;
             }
-
-            function onNameChanged(): void {
-                if (ws.modelData)
-                    ws.icon = Icons.getSpecialWsIcon(ws.modelData.name);
-            }
-
             function onLastIpcObjectChanged(): void {
-                if (ws.modelData)
-                    ws.hasWindows = root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && ws.modelData.lastIpcObject.windows > 0;
+                ws.hasWindows = Boolean(ws.liveWs && root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && ws.liveWs.lastIpcObject && ws.liveWs.lastIpcObject.windows > 0);
             }
-
-            target: ws.modelData
         }
 
         Connections {
             function onShowWindowsOnSpecialWorkspacesChanged(): void {
-                if (ws.modelData)
-                    ws.hasWindows = root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && ws.modelData.lastIpcObject.windows > 0;
+                ws.hasWindows = Boolean(ws.liveWs && root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && ws.liveWs.lastIpcObject && ws.liveWs.lastIpcObject.windows > 0);
             }
 
             target: root.Config.bar.workspaces
@@ -312,9 +387,11 @@ Item {
 
         Connections {
             function onToplevelUpdateCounterChanged(): void {
-                if (ws.modelData) {
-                    const hasWins = (ws.modelData.lastIpcObject?.windows > 0) || (Hypr.toplevels?.values ?? []).some(c => c.workspace?.id === ws.wsId);
+                if (ws.liveWs) {
+                    const hasWins = (ws.liveWs.lastIpcObject?.windows > 0) || (Hypr.toplevels?.values ?? []).some(c => c.workspace?.id === ws.wsId);
                     ws.hasWindows = root.Config.bar.workspaces.showWindowsOnSpecialWorkspaces && hasWins;
+                } else {
+                    ws.hasWindows = false;
                 }
             }
 

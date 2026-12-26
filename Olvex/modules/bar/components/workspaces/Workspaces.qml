@@ -183,8 +183,24 @@ StyledRect {
         when: root.bar !== null
     }
 
-    implicitWidth: isHorizontal ? (layout.implicitWidth + Tokens.padding.small * 2) : Tokens.sizes.bar.innerWidth
-    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (layout.implicitHeight + Tokens.padding.small * 2)
+    readonly property real normalMainSize: (root.isHorizontal ? layout.implicitWidth : layout.implicitHeight) + Tokens.padding.small * 2
+    readonly property real targetSpecialMainSize: {
+        if (!specialWs.item)
+            return normalMainSize;
+        const raw = (root.isHorizontal ? specialWs.item.totalContentWidth : specialWs.item.totalContentHeight) + Tokens.padding.small * 2;
+        return Math.max(normalMainSize, Math.min(raw, 480));
+    }
+    property real specialMainSize: targetSpecialMainSize
+    Behavior on specialMainSize {
+        Anim { type: Anim.DefaultSpatial }
+    }
+
+    implicitWidth: isHorizontal
+        ? (root.onSpecial ? specialMainSize : normalMainSize)
+        : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal
+        ? Tokens.sizes.bar.innerWidth
+        : (root.onSpecial ? specialMainSize : normalMainSize)
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
     width: implicitWidth
@@ -202,9 +218,9 @@ StyledRect {
         id: hoverArea
         x: 0
         y: 0
-        width: root.isHorizontal ? (root.expanded ? Math.max(parent.width, root.expandedContentHeight + Tokens.padding.small * 2) : parent.width) : parent.width
-        height: root.isHorizontal ? parent.height : (root.expanded ? Math.max(parent.height, root.expandedContentHeight + Tokens.padding.small * 2) : parent.height)
-        hoverEnabled: true
+        width: root.isHorizontal ? ((!root.onSpecial && root.expanded) ? Math.max(parent.width, root.expandedContentHeight + Tokens.padding.small * 2) : parent.width) : parent.width
+        height: root.isHorizontal ? parent.height : ((!root.onSpecial && root.expanded) ? Math.max(parent.height, root.expandedContentHeight + Tokens.padding.small * 2) : parent.height)
+        hoverEnabled: !root.onSpecial
         acceptedButtons: Qt.NoButton
         propagateComposedEvents: true
 
@@ -276,6 +292,7 @@ StyledRect {
 
         MouseArea {
             anchors.fill: layout
+            enabled: !root.onSpecial
             pressAndHoldInterval: 320
             property bool _longPressed: false
 
@@ -328,7 +345,9 @@ StyledRect {
         anchors.fill: parent
         anchors.margins: Tokens.padding.small
 
-        active: opacity > 0
+        active: root.onSpecial || opacity > 0
+        enabled: root.onSpecial
+        visible: opacity > 0.001
 
         scale: root.onSpecial ? 1 : 0.5
         opacity: root.onSpecial ? 1 : 0

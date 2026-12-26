@@ -47,6 +47,13 @@ Item {
             content.item.closeTray();
     }
 
+    function hasItemAt(globalItem, gx: real, gy: real): bool {
+        if (!content.item || !content.item.hasItemAt)
+            return false;
+        const p = content.item.mapFromItem(globalItem, gx, gy);
+        return content.item.hasItemAt(p.x, p.y);
+    }
+
     function checkPopout(pos: real) {
         if (content.item && content.item.checkPopout)
             content.item.checkPopout(pos);

@@ -52,7 +52,20 @@ StyledWindow {
     readonly property bool pointerInside: windowHoverHandler.hovered
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool hasSpecialWorkspace: (monitor && monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace && monitor.lastIpcObject.specialWorkspace.name) ? monitor.lastIpcObject.specialWorkspace.name.length > 0 : false
+    readonly property string activeSpecialName: (monitor && monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace && monitor.lastIpcObject.specialWorkspace.name) ? String(monitor.lastIpcObject.specialWorkspace.name) : ""
+    readonly property bool hasSpecialWorkspace: activeSpecialName.length > 0
+    readonly property bool activeSpecialEmpty: {
+        const _ = Hypr.toplevelUpdateCounter;
+        if (!activeSpecialName)
+            return false;
+        const specialWs = (Hypr.workspaces.values || []).find(ws => ws.name === activeSpecialName);
+        if (!specialWs)
+            return true;
+        const ipcWins = (specialWs.lastIpcObject && specialWs.lastIpcObject.windows) ? specialWs.lastIpcObject.windows : 0;
+        if (ipcWins > 0)
+            return false;
+        return !(Hypr.toplevels?.values ?? []).some(t => t.workspace?.name === activeSpecialName);
+    }
     readonly property bool hasFullscreen: {
         if (hasSpecialWorkspace) {
             const specialName = (monitor && monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace) ? monitor.lastIpcObject.specialWorkspace.name : "";
@@ -230,7 +243,7 @@ StyledWindow {
                                                  || appLaunchMorphId.visible
                                                  || root.borderThickness > 0
 
-    mask: anyPanelActive ? null : (hasFullscreen ? emptyRegion : regions)
+    mask: (anyPanelActive || activeSpecialEmpty) ? null : (hasFullscreen ? emptyRegion : regions)
     HyprlandWindow.visibleMask: hasFullscreen ? emptyRegion : (fullscreenOverlayActive ? null : visibleRegions)
 
     Regions {
@@ -762,6 +775,39 @@ StyledWindow {
             if (interactions && (interactions.inBottomLeftCorner(mx, my) || interactions.inTopRightCorner(mx, my) || interactions.inBottomRightCorner(mx, my)))
                 return true;
             return false;
+        }
+
+        // Dismiss empty special workspace when clicking anywhere on empty space (desktop, taskbar empty space, or secondary panel empty space)
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.activeSpecialEmpty && !root.anyPanelActive && !Visibilities.areaPickerActive
+            hoverEnabled: false
+            z: 44
+            propagateComposedEvents: true
+            onPressed: mouse => {
+                const bp = bar.mapToItem(revealContainer, 0, 0);
+                const inBar = bar.visible && mouse.x >= bp.x && mouse.x <= bp.x + bar.width && mouse.y >= bp.y && mouse.y <= bp.y + bar.height;
+                const onBarItem = inBar && bar.hasItemAt(revealContainer, mouse.x, mouse.y);
+                const onDrawerOrChrome = revealContainer.isInOpenDrawersOrChrome(mouse.x, mouse.y);
+                let onSecondaryItem = false;
+                if (panels.secondaryPanel && panels.secondaryPanel.visible) {
+                    const sp = panels.secondaryPanel.mapToItem(revealContainer, 0, 0);
+                    const inSecondary = mouse.x >= sp.x && mouse.x <= sp.x + panels.secondaryPanel.width && mouse.y >= sp.y && mouse.y <= sp.y + panels.secondaryPanel.height;
+                    if (inSecondary) {
+                        const hitChild = panels.secondaryPanel.childAt(mouse.x - sp.x, mouse.y - sp.y);
+                        onSecondaryItem = hitChild !== null && hitChild.objectName !== "dockBg";
+                    }
+                }
+                const inEmptySpace = (!onBarItem && !onDrawerOrChrome) || (inBar && !onBarItem) || (panels.secondaryPanel && panels.secondaryPanel.visible && onDrawerOrChrome && !onSecondaryItem);
+                if (inEmptySpace && root.activeSpecialName) {
+                    const shortName = root.activeSpecialName.startsWith("special:") ? root.activeSpecialName.slice(8) : root.activeSpecialName;
+                    Hypr.dispatch(`togglespecialworkspace ${shortName}`);
+                }
+                mouse.accepted = false;
+            }
+            onClicked: mouse => {
+                mouse.accepted = false;
+            }
         }
 
         // Dismiss layer: closes open drawers when clicking outside all of them

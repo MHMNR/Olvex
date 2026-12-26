@@ -415,6 +415,20 @@ Item {
     // crushed by a fully-expanded workspace pill.
     readonly property int titleSlotHeight: Math.max(64, (root.isHorizontal ? (root.width - icon.width) : (root.height - icon.height)) - Tokens.spacing.small * 4 - (musicPill ? musicPill.effectiveTrailing : root.notifReserve))
 
+    function hasPillAt(px, py) {
+        if (notifPill && notifPill.visible && notifPill.opacity > 0.01) {
+            const np = notifPill.mapToItem(root, 0, 0);
+            if (px >= np.x && px <= np.x + notifPill.width && py >= np.y && py <= np.y + notifPill.height)
+                return true;
+        }
+        if (musicPill && musicPill.visible && musicPill.opacity > 0.01) {
+            const mp = musicPill.mapToItem(root, 0, 0);
+            if (px >= mp.x && px <= mp.x + musicPill.width && py >= mp.y && py <= mp.y + musicPill.height)
+                return true;
+        }
+        return false;
+    }
+
     readonly property bool isNotificationPushed: isSeparateNotifPanel && Notifs.hasBarNotif && !(root.bar && root.bar.visibilities && root.bar.visibilities.notificationcenter)
 
     clip: false

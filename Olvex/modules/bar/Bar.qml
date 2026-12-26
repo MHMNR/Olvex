@@ -222,6 +222,32 @@ GridLayout {
         root.trayMorph.toggle(pill);
     }
 
+    function hasItemAt(posX, posY) {
+        for (let i = 0; i < repeater.count; i++) {
+            const it = repeater.itemAt(i);
+            if (!it || !it.visible || it.width <= 0 || it.height <= 0)
+                continue;
+            if (it.id === "activeWindow" && !it.item)
+                continue;
+            const pt = it.mapToItem(root, 0, 0);
+            if (posX >= pt.x && posX <= pt.x + it.width && posY >= pt.y && posY <= pt.y + it.height) {
+                if (it.id === "activeWindow") {
+                    if (!it.item || !it.item.hasPillAt)
+                        return false;
+                    const lp = it.item.mapFromItem(root, posX, posY);
+                    return it.item.hasPillAt(lp.x, lp.y);
+                }
+                return true;
+            }
+        }
+        if (osIconWrapper.visible && osIconWrapper.width > 0 && osIconWrapper.height > 0) {
+            const op = osIconWrapper.mapToItem(root, 0, 0);
+            if (posX >= op.x && posX <= op.x + osIconWrapper.width && posY >= op.y && posY <= op.y + osIconWrapper.height)
+                return true;
+        }
+        return false;
+    }
+
     function checkPopout(pos) {
         if (popouts.hasCurrent && popouts.currentName.startsWith("traymenu"))
             return;
@@ -239,8 +265,27 @@ GridLayout {
             // Workspace scroll
             const mon = (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor);
             const specialWs = (mon && mon.lastIpcObject && mon.lastIpcObject.specialWorkspace) ? mon.lastIpcObject.specialWorkspace.name : "";
-            if (specialWs && specialWs.length > 0)
-                Hypr.dispatch(`togglespecialworkspace ${specialWs.slice(8)}`);
+            if (specialWs && specialWs.length > 0) {
+                const defaultSpecials = ["special", "music", "communication", "sysmon", "todo"];
+                const names = defaultSpecials.slice();
+                const liveWs = Hypr.workspaces.values || [];
+                for (let i = 0; i < liveWs.length; i++) {
+                    const w = liveWs[i];
+                    if (!w || !w.name || !w.name.startsWith("special:"))
+                        continue;
+                    if (GlobalConfig.bar.workspaces.perMonitorWorkspaces && w.monitor !== mon)
+                        continue;
+                    const shortName = w.name.slice(8);
+                    if (shortName && names.indexOf(shortName) === -1)
+                        names.push(shortName);
+                }
+                const curShort = specialWs.startsWith("special:") ? specialWs.slice(8) : specialWs;
+                const idx = names.indexOf(curShort);
+                const step = angleDelta.y > 0 ? -1 : 1;
+                const nextIdx = ((idx < 0 ? 0 : idx) + step + names.length) % names.length;
+                if (names[nextIdx] !== curShort)
+                    Hypr.dispatch(`togglespecialworkspace ${names[nextIdx]}`);
+            }
             else if (angleDelta.y < 0 || (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? (mon && mon.activeWorkspace ? mon.activeWorkspace.id : 1) : Hypr.activeWsId) > 1)
                 Hypr.dispatch(`workspace r${angleDelta.y > 0 ? "-" : "+"}1`);
         } else if (pos < span / 2 && Config.bar.scrollActions.brightness) {
