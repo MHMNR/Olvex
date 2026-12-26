@@ -14,7 +14,7 @@ Singleton {
     property string loc
     property var realCc: null
     property bool demoMode: false
-    property bool demoFrozen: true
+    property bool demoFrozen: false
     property int demoIndex: 0
     readonly property var demoPresets: [
         { weatherCode: 0, weatherDesc: "Clear", tempC: 29, tempF: 84, feelsLikeC: 31, feelsLikeF: 88, humidity: 48, windSpeed: 10, isDay: 1, demoCycle: 0.45, sunrise: "2026-11-16 06:15", sunset: "2026-11-16 17:10" },
@@ -76,7 +76,7 @@ Singleton {
         repeat: true
         onTriggered: {
             const start = new Date();
-            start.setHours(6, 0, 0, 0);
+            start.setHours(0, 0, 0, 0);
             const base = start.getTime();
             const stepMs = (2 * 86400000) / ((root.demoPresets.length * 4500) / interval);
             const next = root.demoTimeMs + stepMs;
@@ -90,17 +90,17 @@ Singleton {
             const sr = new Date(cc.sunrise).getTime();
             const ss = new Date(cc.sunset).getTime();
             if (!isNaN(sr) && !isNaN(ss) && ss > sr)
-                return root.activeTimeMs >= sr && root.activeTimeMs <= ss;
+                return root.dayCycle <= 1.0;
         }
         return root.cc?.isDay ?? true;
     }
     function dayCycleForTime(ms: real): real {
         if (!cc || !cc.sunrise || !cc.sunset)
-            return isDay ? 0.38 : 1.50;
+            return (root.cc?.isDay ?? true) ? 0.38 : 1.50;
         const sr = new Date(cc.sunrise).getTime();
         const ss = new Date(cc.sunset).getTime();
         if (isNaN(sr) || isNaN(ss) || ss <= sr)
-            return isDay ? 0.38 : 1.50;
+            return (root.cc?.isDay ?? true) ? 0.38 : 1.50;
         const dayLen = ss - sr;
         const nightLen = Math.max(1, 86400000 - dayLen);
         let t = ms;

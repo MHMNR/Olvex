@@ -86,10 +86,121 @@ Item {
     }
 
     WeatherBg {
+        id: weatherBg
         anchors.fill: parent
         z: 0
         bgOpacity: 1.0
         active: root.dashboardActive
+    }
+
+    // Spatial sky-luminance contrast (mirrors assets/shaders/weather/weather_bg.frag)
+    // Uses M3 tonal role pairs (never pure black/white) so accents keep their semantic hue.
+    readonly property real skyCycle: ((weatherBg.continuousCycle % 2.0) + 2.0) % 2.0
+    readonly property real sunElev: Math.sin(skyCycle * Math.PI)
+
+    readonly property color darkSkyDetailInk: Colours.light ? Colours.palette.m3inverseOnSurface : Colours.palette.m3onSurfaceVariant
+    readonly property color brightSkyDetailInk: Colours.light ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3inverseOnSurface
+
+    readonly property color darkSkyStatInk: Colours.light ? Colours.palette.m3inverseOnSurface : Colours.palette.m3onSurface
+    readonly property color brightSkyStatInk: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3inverseOnSurface
+
+    readonly property color darkSkyPrimaryAccent: Colours.light ? Colours.palette.m3primaryContainer : Colours.palette.m3primary
+    readonly property color brightSkyPrimaryAccent: Colours.light ? Colours.palette.m3primary : Colours.palette.m3primaryContainer
+
+    readonly property color darkSkySecondaryAccent: Colours.light ? Colours.palette.m3secondaryContainer : Colours.palette.m3secondary
+    readonly property color brightSkySecondaryAccent: Colours.light ? Colours.palette.m3secondary : Colours.palette.m3secondaryContainer
+
+    readonly property color darkSkyTertiaryAccent: Colours.light ? Colours.palette.m3tertiaryContainer : Colours.palette.m3tertiary
+    readonly property color brightSkyTertiaryAccent: Colours.light ? Colours.palette.m3tertiary : Colours.palette.m3tertiaryContainer
+
+    function smoothstep(e0: real, e1: real, x: real): real {
+        const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+    }
+
+    function skyLuminanceAtPoint(px: real, py: real): real {
+        const w = Math.max(root.width, 1);
+        const h = Math.max(root.height, 1);
+        const aspect = w / h;
+        const uvx = Math.max(0, Math.min(1, px / w));
+        const uvy = Math.max(0, Math.min(1, py / h));
+        const ax = uvx * aspect;
+        const ay = uvy;
+
+        const cycle = root.skyCycle;
+        const elev = root.sunElev;
+        const dayWeight = root.smoothstep(-0.34, 0.32, elev);
+        const blueHour = Math.exp(-Math.pow((elev + 0.16) / 0.16, 2));
+        const golden = Math.exp(-Math.pow((elev - 0.03) / 0.22, 2));
+
+        const nightLum = 0.05 + 0.08 * uvy;
+        const dayLum = 0.34 + 0.20 * root.smoothstep(0.0, 0.55, uvy) + 0.18 * root.smoothstep(0.42, 1.0, uvy);
+        let lum = nightLum + (dayLum - nightLum) * dayWeight;
+
+        if (blueHour > 0.01) {
+            const bhLum = 0.10 + 0.22 * uvy;
+            lum += (bhLum - lum) * (blueHour * 0.55);
+        }
+
+        const sunVis = root.smoothstep(-0.14, 0.10, elev);
+        const moonVis = root.smoothstep(0.14, -0.14, elev);
+
+        const signedDay = (cycle > 1.5) ? (cycle - 2.0) : cycle;
+        const sunT = Math.max(-0.18, Math.min(1.18, signedDay));
+        const sunTheta = 2.62 + (0.52 - 2.62) * sunT;
+        const sunX = (0.50 + Math.cos(sunTheta) * 0.50) * aspect;
+        const sunY = 1.48 - Math.sin(sunTheta) * 1.30;
+
+        if (golden > 0.01) {
+            const twiLum = 0.16 + 0.34 * root.smoothstep(0.05, 0.58, uvy) + 0.18 * root.smoothstep(0.45, 1.0, uvy);
+            lum += (twiLum - lum) * (golden * 0.72);
+            const horizGlow = Math.exp(-Math.abs(ax - sunX) * 1.25) * root.smoothstep(0.28, 0.98, uvy);
+            lum += 0.30 * horizGlow * golden;
+        }
+
+        const kind = Weather.visualKind;
+        if (kind === 5 || kind === 7 || kind === 12 || kind === 13)
+            return lum * 0.45;
+        if (kind === 2 || kind === 4 || kind === 11)
+            return lum * 0.72;
+
+        const orbScale = (kind === 0 || kind === 8) ? 1.0 : ((kind === 1 || kind === 9) ? 0.78 : 0.55);
+        if (sunVis > 0.005) {
+            const dist = Math.hypot(ax - sunX, ay - sunY);
+            const disc = root.smoothstep(0.095, 0.052, dist) * 0.95;
+            const corona = Math.exp(-dist * 4.8) * 0.65;
+            const wideGlow = Math.exp(-dist * 1.45) * (0.32 + 0.24 * golden);
+            const rays = Math.exp(-dist * 1.35) * (0.12 + 0.12 * golden);
+            lum += (disc + corona + wideGlow + rays) * sunVis * orbScale;
+        }
+        if (moonVis > 0.005) {
+            const signedNight = (cycle < 0.5) ? (cycle + 1.0) : (cycle - 1.0);
+            const moonT = Math.max(-0.18, Math.min(1.18, signedNight));
+            const moonTheta = 2.62 + (0.52 - 2.62) * moonT;
+            const moonX = (0.50 + Math.cos(moonTheta) * 0.50) * aspect;
+            const moonY = 1.48 - Math.sin(moonTheta) * 1.28;
+            const dist = Math.hypot(ax - moonX, ay - moonY);
+            const disc = root.smoothstep(0.075, 0.063, dist) * 0.85;
+            const halo = Math.exp(-dist * 3.8) * 0.35;
+            lum += (disc + halo) * moonVis * orbScale;
+        }
+        return Math.min(1.0, lum);
+    }
+
+    function isOnBrightSky(item): bool {
+        if (!item || root.width <= 1 || root.height <= 1)
+            return false;
+        void item.x;
+        void item.y;
+        const p0 = item.mapToItem(root, item.width * 0.15, item.height * 0.25);
+        const p1 = item.mapToItem(root, item.width * 0.50, item.height * 0.50);
+        const p2 = item.mapToItem(root, item.width * 0.85, item.height * 0.75);
+        const l0 = root.skyLuminanceAtPoint(p0.x, p0.y);
+        const l1 = root.skyLuminanceAtPoint(p1.x, p1.y);
+        const l2 = root.skyLuminanceAtPoint(p2.x, p2.y);
+        const peak = Math.max(l0, l1, l2);
+        const avg = (l0 + l1 + l2) / 3.0;
+        return (peak * 0.65 + avg * 0.35) >= 0.48;
     }
 
     ColumnLayout {
@@ -224,6 +335,7 @@ Item {
                 spacing: 4
 
                 StyledText {
+                    id: heroTempText
                     Layout.fillWidth: true
                     text: Weather.hasData ? Weather.temp : "--°"
                     textPointSize: Tokens.font.size.extraLarge
@@ -270,8 +382,11 @@ Item {
                             text: root.detailLine
                             textPointSize: Tokens.font.size.smaller
                             font.weight: Font.Medium
-                            color: Colours.palette.m3onSurfaceVariant
-                            opacity: 0.8
+                            readonly property bool brightBg: root.isOnBrightSky(detailMarquee)
+                            color: brightBg ? root.brightSkyDetailInk : root.darkSkyDetailInk
+                            opacity: brightBg ? 0.96 : 0.85
+                            Behavior on color { CAnim {} }
+                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             onTextChanged: detailRow.marqueeX = 0
                         }
 
@@ -306,25 +421,34 @@ Item {
             }
 
             ColumnLayout {
+                id: heroStatsCol
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                 spacing: 8
+
+                readonly property bool brightSky: root.isOnBrightSky(heroStatsCol)
 
                 HeroStat {
                     icon: "water_drop"
                     value: Weather.hasData ? `${Weather.humidity}%` : "--"
-                    tint: Colours.palette.m3secondary
+                    darkSkyTint: root.darkSkySecondaryAccent
+                    brightSkyTint: root.brightSkySecondaryAccent
+                    brightSky: heroStatsCol.brightSky
                 }
 
                 HeroStat {
                     icon: "air"
                     value: Weather.hasData ? Weather.windLabel : "--"
-                    tint: Colours.palette.m3tertiary
+                    darkSkyTint: root.darkSkyTertiaryAccent
+                    brightSkyTint: root.brightSkyTertiaryAccent
+                    brightSky: heroStatsCol.brightSky
                 }
 
                 HeroStat {
                     icon: "thermostat"
                     value: Weather.hasData ? Weather.todayHighLow : "--"
-                    tint: Colours.palette.m3primary
+                    darkSkyTint: root.darkSkyPrimaryAccent
+                    brightSkyTint: root.brightSkyPrimaryAccent
+                    brightSky: heroStatsCol.brightSky
                 }
             }
         }
@@ -334,6 +458,110 @@ Item {
             Layout.preferredHeight: 1
             Layout.topMargin: root.gapSection
             color: Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
+        }
+
+        // Demo-only time scrubber (00:00 → 24:00)
+        StyledRect {
+            id: demoTimeBar
+            visible: Weather.demoMode
+            Layout.fillWidth: true
+            Layout.preferredHeight: 28
+            Layout.topMargin: root.gapSection
+            radius: root.insetPanelRadius
+            color: Colours.tileFill
+
+            readonly property real dayBaseMs: {
+                const d = new Date();
+                d.setHours(0, 0, 0, 0);
+                return d.getTime();
+            }
+            readonly property real progress: {
+                const rel = Weather.demoTimeMs - dayBaseMs;
+                const wrapped = ((rel % 86400000) + 86400000) % 86400000;
+                return wrapped / 86400000;
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 6
+                anchors.rightMargin: 8
+                spacing: 6
+
+                StyledRect {
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                    radius: Tokens.rounding.full
+                    color: Colours.tileFillElevated
+
+                    StateLayer {
+                        radius: parent.radius
+                        color: Colours.palette.m3onSurface
+                        onClicked: Weather.demoFrozen = !Weather.demoFrozen
+                    }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: Weather.demoFrozen ? "play_arrow" : "pause"
+                        font.family: Tokens.font.family.material
+                        iconPointSize: 13
+                        color: Colours.palette.m3primary
+                        fill: 1
+                    }
+                }
+
+                Item {
+                    id: scrubTrack
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 20
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 4
+                        radius: 2
+                        color: Colours.palette.m3surfaceContainerHighest
+
+                        Rectangle {
+                            width: Math.max(4, parent.width * demoTimeBar.progress)
+                            height: parent.height
+                            radius: 2
+                            color: Colours.palette.m3primary
+                        }
+                    }
+
+                    Rectangle {
+                        width: 12
+                        height: 12
+                        radius: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Math.max(0, Math.min(parent.width - width, demoTimeBar.progress * (parent.width - width)))
+                        color: Colours.palette.m3primary
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        function scrub(mx: real): void {
+                            const t = Math.max(0, Math.min(1, mx / Math.max(1, width)));
+                            Weather.demoFrozen = true;
+                            Weather.demoTimeMs = demoTimeBar.dayBaseMs + t * 86399000;
+                        }
+                        onPressed: mouse => scrub(mouse.x)
+                        onPositionChanged: mouse => {
+                            if (pressed)
+                                scrub(mouse.x);
+                        }
+                    }
+                }
+
+                StyledText {
+                    text: Qt.formatDateTime(new Date(Weather.demoTimeMs), "HH:mm")
+                    textPointSize: Tokens.font.size.smaller
+                    font.family: Tokens.font.family.mono
+                    font.weight: Font.Medium
+                    color: Colours.palette.m3onSurfaceVariant
+                }
+            }
         }
 
         WeekForecastStrip {
@@ -349,7 +577,9 @@ Item {
 
         required property string icon
         required property string value
-        property color tint: Colours.palette.m3onSurfaceVariant
+        property color darkSkyTint: root.darkSkyDetailInk
+        property color brightSkyTint: root.brightSkyDetailInk
+        property bool brightSky: false
 
         spacing: 4
 
@@ -358,8 +588,9 @@ Item {
             text: stat.icon
             font.family: Tokens.font.family.material
             iconPointSize: 14
-            color: stat.tint
+            color: stat.brightSky ? stat.brightSkyTint : stat.darkSkyTint
             fill: 1
+            Behavior on color { CAnim {} }
         }
 
         StyledText {
@@ -368,9 +599,10 @@ Item {
             textPointSize: Tokens.font.size.small
             font.weight: Font.Medium
             font.family: Tokens.font.family.mono
-            color: Colours.palette.m3onSurface
+            color: stat.brightSky ? root.brightSkyStatInk : root.darkSkyStatInk
             elide: Text.ElideRight
             maximumLineCount: 1
+            Behavior on color { CAnim {} }
         }
     }
 

@@ -54,7 +54,7 @@ Item {
 
         property real iTime: root.elapsed
         property real iKind: root.overrideKind >= 0 ? root.overrideKind : Weather.visualKind
-        property real iIsDay: iSunProgress <= 1.0 ? 1.0 : 0.0
+        property real iIsDay: (((iSunProgress % 2.0) + 2.0) % 2.0) <= 1.0 ? 1.0 : 0.0
         property color iPrimary: Colours.palette.m3primary
         property color iSecondary: Colours.palette.m3secondary
         property color iTertiary: Colours.palette.m3tertiary
