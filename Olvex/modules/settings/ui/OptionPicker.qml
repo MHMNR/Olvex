@@ -27,6 +27,18 @@ Item {
     property bool searchable: count > 10
     property string searchQuery: ""
 
+    // Optional visual customization (defaults preserve standard Settings appearance)
+    property real faceHeight: 36
+    property real faceMinWidth: 100
+    property real facePaddingH: Tokens.padding.normal
+    property real faceTextPointSize: Tokens.font.size.small
+    property real faceIconPointSize: Tokens.font.size.normal
+    property real faceLabelMaxWidth: 240
+    property color faceColor: Colours.palette.m3primary
+    property color faceTextColor: Colours.palette.m3onPrimary
+    property bool faceShowElevation: true
+    property bool marqueeFaceLabel: false
+
     property var filteredModel: {
         if (!root.model) return [];
         if (!root.searchQuery) {
@@ -290,16 +302,16 @@ Item {
     StyledRect {
         id: face
         anchors.fill: parent
-        implicitWidth: Math.max(faceRow.implicitWidth + Tokens.padding.normal * 2 + 4, 100)
-        implicitHeight: 36
+        implicitWidth: Math.max(faceRow.implicitWidth + root.facePaddingH * 2 + 4, root.faceMinWidth)
+        implicitHeight: root.faceHeight
         radius: height / 2
-        color: Colours.palette.m3primary
+        color: root.faceColor
         opacity: (root.expanded || closeGrace.running) ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 0 } } // Instant cut, morph takes over
 
         StateLayer {
             radius: parent.radius
-            color: Colours.palette.m3onPrimary
+            color: root.faceTextColor
             enabled: !root.expanded && !closeGrace.running
             onClicked: root.openPicker()
         }
@@ -307,7 +319,7 @@ Item {
         RowLayout {
             id: faceRow
             anchors.centerIn: parent
-            spacing: Tokens.spacing.small
+            spacing: Math.max(2, Math.min(Tokens.spacing.small, root.faceHeight * 0.16))
 
             readonly property string currentPrev: root.model && root.currentIndex >= 0 && root.currentIndex < root.model.length ? root.previewOf(root.model[root.currentIndex]) : ""
             readonly property bool isMat: root.model && root.currentIndex >= 0 && root.currentIndex < root.model.length ? root.isMaterialPreview(root.model[root.currentIndex]) : false
@@ -322,8 +334,8 @@ Item {
                     anchors.centerIn: parent
                     visible: !faceRow.isMat
                     text: faceRow.currentPrev
-                    color: Colours.palette.m3onPrimary
-                    textPointSize: root.isCircledText(text) ? Tokens.font.size.normal : Tokens.font.size.small
+                    color: root.faceTextColor
+                    textPointSize: root.isCircledText(text) ? Tokens.font.size.normal : root.faceTextPointSize
                     font.weight: Font.Medium
                     font.family: Tokens.font.family.sans
                     verticalAlignment: Text.AlignVCenter
@@ -334,15 +346,16 @@ Item {
                     anchors.centerIn: parent
                     visible: faceRow.isMat
                     text: faceRow.currentPrev
-                    color: Colours.palette.m3onPrimary
-                    iconPointSize: Tokens.font.size.normal
+                    color: root.faceTextColor
+                    iconPointSize: root.faceIconPointSize
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
             }
 
             Item {
-                Layout.preferredWidth: Math.min(faceText.implicitWidth, 240)
+                id: faceTextClip
+                Layout.preferredWidth: Math.min(faceText.implicitWidth, root.faceLabelMaxWidth)
                 Layout.preferredHeight: faceText.implicitHeight
                 Layout.alignment: Qt.AlignVCenter
                 clip: true
@@ -350,22 +363,44 @@ Item {
                 StyledText {
                     id: faceText
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    width: parent.width
+                    width: root.marqueeFaceLabel ? implicitWidth : parent.width
+                    x: 0
                     text: root.labelOf(root.currentIndex)
-                    color: Colours.palette.m3onPrimary
-                    textPointSize: Tokens.font.size.small
+                    color: root.faceTextColor
+                    textPointSize: root.faceTextPointSize
                     font.weight: Font.Medium
                     font.family: Tokens.font.family.sans
                     verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
+                    elide: root.marqueeFaceLabel ? Text.ElideNone : Text.ElideRight
+                    onTextChanged: x = 0
+
+                    readonly property real overflow: Math.max(0, implicitWidth - faceTextClip.width)
+
+                    SequentialAnimation on x {
+                        loops: Animation.Infinite
+                        running: root.marqueeFaceLabel && faceText.overflow > 1 && root.visible && !root.expanded && !closeGrace.running
+                        onRunningChanged: if (!running) faceText.x = 0
+                        PauseAnimation { duration: 1500 }
+                        NumberAnimation {
+                            from: 0
+                            to: -faceText.overflow
+                            duration: Math.max(0, faceText.overflow) * 32
+                            easing.type: Easing.InOutQuad
+                        }
+                        PauseAnimation { duration: 1500 }
+                        NumberAnimation {
+                            to: 0
+                            duration: 450
+                            easing.type: Easing.InOutQuad
+                        }
+                    }
                 }
             }
             MaterialIcon {
                 Layout.alignment: Qt.AlignVCenter
                 text: "expand_more"
-                color: Colours.palette.m3onPrimary
-                iconPointSize: Tokens.font.size.normal
+                color: root.faceTextColor
+                iconPointSize: root.faceIconPointSize
                 opacity: 0.9
                 verticalAlignment: Text.AlignVCenter
                 rotation: (root.expanded || root.morphState === "open") ? 180 : 0
@@ -395,7 +430,7 @@ Item {
     Elevation {
         parent: root.overlayParent
         z: 9998
-        visible: morphContainer.visible
+        visible: root.faceShowElevation && morphContainer.visible
         x: morphContainer.x
         y: morphContainer.y
         width: morphContainer.width
@@ -444,7 +479,7 @@ Item {
         Behavior on radius { Anim { type: Anim.DefaultSpatial } }
 
         // Background Crossfade (StyledClippingRect has built-in Behavior on color with CAnim)
-        color: root.morphState === "open" ? Colours.palette.m3surfaceContainer : Colours.palette.m3primary
+        color: root.morphState === "open" ? Colours.palette.m3surfaceContainer : root.faceColor
         border.width: 0
 
         // ── Shared Element Morphing Button Face ──
@@ -463,7 +498,7 @@ Item {
 
             RowLayout {
                 anchors.centerIn: parent
-                spacing: Tokens.spacing.small
+                spacing: Math.max(2, Math.min(Tokens.spacing.small, root.faceHeight * 0.16))
 
                 Item {
                     visible: morphPrev.length > 0
@@ -478,8 +513,8 @@ Item {
                         anchors.centerIn: parent
                         visible: !parent.isMat
                         text: parent.morphPrev
-                        color: Colours.palette.m3onPrimary
-                        textPointSize: root.isCircledText(text) ? Tokens.font.size.normal : Tokens.font.size.small
+                        color: root.faceTextColor
+                        textPointSize: root.isCircledText(text) ? Tokens.font.size.normal : root.faceTextPointSize
                         font.weight: Font.Medium
                         font.family: Tokens.font.family.sans
                         verticalAlignment: Text.AlignVCenter
@@ -490,15 +525,15 @@ Item {
                         anchors.centerIn: parent
                         visible: parent.isMat
                         text: parent.morphPrev
-                        color: Colours.palette.m3onPrimary
-                        iconPointSize: Tokens.font.size.normal
+                        color: root.faceTextColor
+                        iconPointSize: root.faceIconPointSize
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }
 
                 Item {
-                    Layout.preferredWidth: Math.min(morphText.implicitWidth, 240)
+                    Layout.preferredWidth: Math.min(morphText.implicitWidth, root.faceLabelMaxWidth)
                     Layout.preferredHeight: morphText.implicitHeight
                     Layout.alignment: Qt.AlignVCenter
                     clip: true
@@ -509,12 +544,12 @@ Item {
                         anchors.left: parent.left
                         width: parent.width
                         text: root.labelOf(root.currentIndex)
-                        color: Colours.palette.m3onPrimary
-                        textPointSize: Tokens.font.size.small
+                        color: root.faceTextColor
+                        textPointSize: root.faceTextPointSize
                         font.weight: Font.Medium
                         font.family: Tokens.font.family.sans
                         verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        elide: root.marqueeFaceLabel ? Text.ElideNone : Text.ElideRight
                     }
                 }
 
@@ -522,8 +557,8 @@ Item {
                     id: morphChevron
                     Layout.alignment: Qt.AlignVCenter
                     text: "expand_more"
-                    color: Colours.palette.m3onPrimary
-                    iconPointSize: Tokens.font.size.normal
+                    color: root.faceTextColor
+                    iconPointSize: root.faceIconPointSize
                     opacity: root.morphState === "open" ? 0.0 : 0.9
                     verticalAlignment: Text.AlignVCenter
                     rotation: root.morphState === "open" ? 180 : 0

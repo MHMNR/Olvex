@@ -52,6 +52,26 @@ Singleton {
     readonly property bool activeIsPlaying: root.active !== null && (root.active.playbackStatus === "Playing" || root.active.playbackState === 0 || root.active.isPlaying)
 
     property alias manualActive: props.manualActive
+    readonly property bool autoSource: props.autoMode
+    readonly property string manualActiveId: props.manualActiveId
+
+    function setAutoSource(): void {
+        props.autoMode = true;
+        props.manualActive = null;
+        props.manualActiveId = "";
+        root._recomputeActive();
+    }
+
+    function selectSource(player: MprisPlayer): void {
+        if (!player) {
+            root.setAutoSource();
+            return;
+        }
+        props.autoMode = false;
+        props.manualActiveId = root._playerId(player);
+        props.manualActive = player;
+        root._recomputeActive();
+    }
 
     property bool _recomputeScheduled: false
     property bool _syncNowScheduled: false
@@ -90,18 +110,26 @@ Singleton {
     function _pickActivePlayer(): MprisPlayer {
         const players = root.list;
 
-        // 1. If any player is actively playing, ALWAYS prioritize it
+        // 1. In Manual mode, ALWAYS honor the user's selected player as long as it exists
+        if (!props.autoMode) {
+            const targetId = props.manualActiveId;
+            const manualMatch = players.find(p =>
+                (targetId && root._playerId(p) === targetId) ||
+                (props.manualActive && p === props.manualActive)
+            );
+            if (manualMatch)
+                return manualMatch;
+
+            // Selected player exited — gracefully fall back to Auto mode
+            props.autoMode = true;
+            props.manualActive = null;
+            props.manualActiveId = "";
+        }
+
+        // 2. Auto mode: if any player is actively playing, prioritize it
         const playing = players.find(p => root._isPlaying(p));
         if (playing)
             return playing;
-
-        // 2. If user manually pinned a player
-        if (props.manualActive) {
-            const manualMatch = players.find(p => p === props.manualActive || root._isSameMediaSource(p, props.manualActive));
-            if (manualMatch)
-                return manualMatch;
-            props.manualActive = null;
-        }
 
         // 3. If current active player is alive, not stopped, and has a track
         if (root.active && players.some(p => p === root.active)) {
@@ -456,11 +484,22 @@ Singleton {
     PersistentProperties {
         id: props
         property MprisPlayer manualActive
+        property string manualActiveId: ""
+        property bool autoMode: true
         reloadableId: "players"
 
         onManualActiveChanged: {
+            if (manualActive) {
+                const pid = root._playerId(manualActive);
+                if (manualActiveId !== pid)
+                    manualActiveId = pid;
+                if (autoMode)
+                    autoMode = false;
+            }
             root._recomputeActive();
         }
+
+        onAutoModeChanged: root._recomputeActive()
     }
 
     PersistentProperties {
