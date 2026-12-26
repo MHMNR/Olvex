@@ -44,7 +44,7 @@ ColumnLayout {
             enabled: !root.noAnimations
             title: qsTr("Animation speed")
             description: root.noAnimations
-                ? qsTr("Disabled while No Animation is active")
+                ? qsTr("Disabled while Reduce Motion is active")
                 : qsTr("Multiplier for all durations — lower is faster")
             StyledSlider {
                 width: 220
@@ -64,7 +64,7 @@ ColumnLayout {
         }
 
         SettingRow {
-            title: qsTr("No Animation")
+            title: qsTr("Reduce Motion")
             description: qsTr("Disable all animations globally")
             divider: false
             StyledSwitch {

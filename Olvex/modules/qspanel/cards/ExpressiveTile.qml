@@ -141,7 +141,7 @@ StyledRect {
     transform: Scale {
         origin.x: root.width / 2
         origin.y: root.height / 2
-        yScale: root.isTilePressed ? 0.96 : 1.0
+        yScale: (root.isTilePressed && root.colSpan === 1) ? 0.96 : 1.0
         Behavior on yScale {
             Anim { type: Anim.FastEffects }
         }

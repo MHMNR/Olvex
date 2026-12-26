@@ -69,9 +69,16 @@ Item {
     }
     width: (morphActive && morphAnimating) ? morphW : implicitWidth
     readonly property real outerPad: root.isSeparateMode ? 0 : Tokens.padding.large
-    readonly property real desiredHeight: (content.item ? content.item.naturalContentHeight : 220) + outerPad * 2
+    property real _lastKnownNaturalHeight: 220
+    readonly property real _liveNaturalHeight: content.item ? content.item.naturalContentHeight : 0
+    on_LiveNaturalHeightChanged: {
+        if (_liveNaturalHeight > 100)
+            _lastKnownNaturalHeight = _liveNaturalHeight;
+    }
+    readonly property real desiredHeight: (_liveNaturalHeight > 100 ? _liveNaturalHeight : _lastKnownNaturalHeight) + outerPad * 2
     property real animatedHeight: desiredHeight
     Behavior on animatedHeight {
+        enabled: !root.morphAnimating
         Anim {
             type: Anim.DefaultSpatial
         }

@@ -49,6 +49,7 @@ Item {
         property real expansionBgBlur: 1.0
         property real expansionCardOpacity: 1.0
         property real expansionCardScale: 1.0
+        property real lastKnownCardHeight: 420
 
         reloadableId: "utilities"
     }
@@ -56,7 +57,12 @@ Item {
     readonly property bool qspanelEnabled: Config.qspanel.enabled
     readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
     readonly property real outerPad: root.isSeparateMode ? 0 : Tokens.padding.large
-    readonly property real compactHeight: (content.item ? content.item.cardContentHeight : 420) + outerPad * 2
+    readonly property real _liveCardHeight: content.item ? content.item.cardContentHeight : 0
+    on_LiveCardHeightChanged: {
+        if (_liveCardHeight > 100)
+            props.lastKnownCardHeight = _liveCardHeight;
+    }
+    readonly property real compactHeight: (_liveCardHeight > 100 ? _liveCardHeight : props.lastKnownCardHeight) + outerPad * 2
     readonly property bool shouldBeActive: visibilities.qspanel && qspanelEnabled && !(visibilities.powermenu && Config.powermenu.enabled)
     readonly property bool contentReady: content.status === Loader.Ready
     property bool _warmedUp: false
@@ -85,7 +91,7 @@ Item {
 
     Timer {
         id: warmupTimer
-        interval: 1200
+        interval: 250
         running: root.qspanelEnabled && !root._warmedUp
         onTriggered: root._warmedUp = true
     }

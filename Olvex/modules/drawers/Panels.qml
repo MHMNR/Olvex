@@ -903,11 +903,14 @@ Item {
 
         readonly property real fullH: Math.max(100, parent.height)
         readonly property real morphFullH: Math.max(240, root.targetSafeH - root.morphPad * 2)
+        readonly property real targetSettledH: qspanel.isSeparateMode
+            ? Math.min(qspanel.morphActive ? morphFullH : fullH, Math.round(qspanel.compactHeight))
+            : (qspanel.morphActive ? morphFullH : fullH)
         property real settledMorphY: {
-            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, qspanel.morphY));
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - targetSettledH - root.morphPad, qspanel.morphY));
         }
         Behavior on settledMorphY {
-            enabled: qspanel.morphActive && !qspanel.morphAnimating
+            enabled: qspanel.morphActive && !qspanel.morphAnimating && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             Anim { type: Anim.DefaultSpatial }
         }
         y: {
@@ -922,11 +925,9 @@ Item {
         }
         height: (qspanel.morphActive && qspanel.morphAnimating)
             ? qspanel.morphH
-            : (qspanel.isSeparateMode
-                ? Math.min(qspanel.morphActive ? morphFullH : fullH, qspanel.compactHeight)
-                : (qspanel.morphActive ? morphFullH : fullH))
+            : targetSettledH
         Behavior on height {
-            enabled: qspanel.morphActive && !qspanel.morphAnimating
+            enabled: qspanel.morphActive && !qspanel.morphAnimating && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             Anim { type: Anim.DefaultSpatial }
         }
     }
@@ -946,11 +947,14 @@ Item {
         readonly property real maxH: (qspanel.isSeparateMode && root.visibilities.qspanel)
             ? Math.max(180, fullH - qspanel.height - sideGap)
             : fullH
+        readonly property real targetSettledH: (notificationcenter.morphActive && root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive && notificationcenter.morphTargetH > 0)
+            ? notificationcenter.morphTargetH
+            : Math.min(notificationcenter.morphActive ? morphMaxH : maxH, Math.round(notificationcenter.morphActive ? notificationcenter.desiredHeight : notificationcenter.animatedHeight))
         property real settledMorphY: {
-            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - height - root.morphPad, notificationcenter.morphY));
+            return Math.max(root.targetSafeY + root.morphPad, Math.min(root.targetSafeY + root.targetSafeH - targetSettledH - root.morphPad, notificationcenter.morphY));
         }
         Behavior on settledMorphY {
-            enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
+            enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating && (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) > 0.0
             Anim { type: Anim.DefaultSpatial }
         }
         y: {
@@ -963,9 +967,7 @@ Item {
         }
         height: (notificationcenter.morphActive && notificationcenter.morphAnimating)
             ? notificationcenter.morphH
-            : ((notificationcenter.morphActive && root.drawerPillMorph && root.drawerPillMorph.bentoLayoutActive && notificationcenter.morphTargetH > 0)
-                ? notificationcenter.morphTargetH
-                : Math.min(notificationcenter.morphActive ? morphMaxH : maxH, notificationcenter.animatedHeight))
+            : targetSettledH
         Behavior on height {
             enabled: notificationcenter.morphActive && !notificationcenter.morphAnimating
             Anim { type: Anim.DefaultSpatial }

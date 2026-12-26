@@ -84,8 +84,8 @@ StyledRect {
     property bool morphToNormal: false
     property bool morphSnap: false
 
-    readonly property real editOriginX: editBoxFrame.x + editCanvasHost.x
-    readonly property real editOriginY: editBoxFrame.y + editCanvasHost.y
+    readonly property real editOriginX: trayFlick.x + editScrollCol.x + editBoxFrame.x + editCanvasHost.x
+    readonly property real editOriginY: trayFlick.y + editScrollCol.y + editBoxFrame.y + editCanvasHost.y - trayFlick.contentY
 
     function normalGeom(tileId) {
         const pg = root.pages[Math.min(root.currentPage, Math.max(0, root.pages.length - 1))];
@@ -105,19 +105,18 @@ StyledRect {
 
     Timer {
         id: morphEnterTimer
-        interval: 24
+        interval: 0
         onTriggered: {
             root.morphSnap = false;
-            Qt.callLater(() => {
-                root.morphToNormal = false;
-                morphSettleTimer.restart();
-            });
+            root.morphToNormal = false;
+            morphSettleTimer.restart();
+            enterEditFadeAnim.restart();
         }
     }
 
     Timer {
         id: morphSettleTimer
-        interval: 380
+        interval: 340
         onTriggered: {
             if (root.editMode)
                 root.editSettled = true;
@@ -151,11 +150,8 @@ StyledRect {
 
     ParallelAnimation {
         id: enterEditFadeAnim
-        NumberAnimation { target: normalView; property: "opacity"; to: 0.0; duration: 100; easing.type: Easing.OutCubic }
-        SequentialAnimation {
-            PauseAnimation { duration: 90 }
-            NumberAnimation { target: editView; property: "opacity"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-        }
+        NumberAnimation { target: normalView; property: "opacity"; to: 0.0; duration: 160; easing.type: Easing.OutCubic }
+        NumberAnimation { target: editView; property: "opacity"; to: 1.0; duration: 300; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
@@ -181,7 +177,6 @@ StyledRect {
             root.morphToNormal = true;
             root.tilesInEdit = true;
             morphEnterTimer.restart();
-            enterEditFadeAnim.restart();
         } else {
             enterEditFadeAnim.stop();
             if (dropCommitTimer.running) {
@@ -259,13 +254,14 @@ StyledRect {
         { id: "powerProfile", category: qsTr("System"), defaultSpan: 2, hasDialog: true, splitTarget: false },
         { id: "gameMode", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false },
         { id: "idleInhibit", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false },
-        { id: "osk", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false }
+        { id: "osk", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false },
+        { id: "reduceMotion", category: qsTr("System"), defaultSpan: 1, hasDialog: false, splitTarget: false }
     ]
 
     readonly property var categoryGroups: [
         { name: qsTr("Connectivity"), ids: ["wifi", "bluetooth", "airplane", "warp", "vpn"] },
         { name: qsTr("Display & Audio"), ids: ["dnd", "doNotDisturb", "nightLight", "themeMode", "mic", "displayProjection"] },
-        { name: qsTr("System"), ids: ["recorder", "powerProfile", "gameMode", "idleInhibit", "osk"] }
+        { name: qsTr("System"), ids: ["recorder", "powerProfile", "gameMode", "idleInhibit", "osk", "reduceMotion"] }
     ]
 
     function catalogMeta(tileId) {
@@ -814,6 +810,19 @@ StyledRect {
                 wifiStrength: 1.0,
                 expansionKey: ""
             };
+        case "reduceMotion": {
+            const reduced = (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0;
+            return {
+                title: qsTr("Reduce Motion"),
+                subtitle: reduced ? qsTr("On") : qsTr("Off"),
+                icon: reduced ? "motion_photos_off" : "animation",
+                active: reduced,
+                disabled: false,
+                deviceConnected: false,
+                wifiStrength: 1.0,
+                expansionKey: ""
+            };
+        }
         case "powerProfile": {
             const p = PowerProfiles.profile;
             const pLabel = p === PowerProfile.PowerSaver
@@ -986,6 +995,12 @@ StyledRect {
         case "idleInhibit":
             IdleInhibitor.enabled = !IdleInhibitor.enabled;
             break;
+        case "reduceMotion": {
+            const reduced = (GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0) <= 0.0;
+            GlobalConfig.appearance.anim.durations.scale = reduced ? 1.0 : 0.0;
+            GlobalConfig.save();
+            break;
+        }
         case "powerProfile": {
             const p = PowerProfiles.profile;
             PowerProfiles.profile = p === PowerProfile.Balanced
@@ -1218,7 +1233,22 @@ StyledRect {
 
     // ── Root Card Shell (Clean M3 Tonal Surface, Zero Borders/Gradients) ───
     Layout.fillWidth: true
-    implicitHeight: (root.editMode ? editView.implicitHeight : normalView.implicitHeight) + Tokens.padding.large * 2
+    readonly property real estimatedSlidersHeight: {
+        const b = (root.showBrightnessSlider && root.hasBrightnessSupport) ? 1 : 0;
+        const v = root.showVolumeSlider ? 1 : 0;
+        const n = b + v;
+        return n > 0 ? (n * 54 + Math.max(0, n - 1) * Tokens.spacing.small) : 0;
+    }
+    readonly property real editBudgetH: {
+        if (!root.isSeparateMode)
+            return (root.contentRoot && root.contentRoot.height > 0) ? root.contentRoot.height : 560;
+        const winH = root.Window.window
+            ? (root.Window.window.virtualHeight > 0 ? root.Window.window.virtualHeight : root.Window.window.height)
+            : 900;
+        return Math.max(540, Math.min(winH - 96, 840));
+    }
+    readonly property real estimatedEditHeight: Math.max(editView.implicitHeight, root.editBudgetH - Tokens.padding.large * 2)
+    implicitHeight: (root.editMode ? root.estimatedEditHeight : normalView.implicitHeight) + Tokens.padding.large * 2
     clip: true
     readonly property real outerRadius: (typeof Config !== "undefined" && Config && Config.border) ? Config.border.drawerRounding : Tokens.rounding.normal
     readonly property bool isSeparateMode: Boolean(Config.qspanel && Config.qspanel.panelMode === "separate")
@@ -1257,6 +1287,7 @@ StyledRect {
             Loader {
                 id: topSlidersLoader
                 Layout.fillWidth: true
+                Layout.preferredHeight: active ? (item ? item.implicitHeight : root.estimatedSlidersHeight) : 0
                 active: root.anySliderVisible && root.slidersOnTop
                 visible: active
                 sourceComponent: slidersComp
@@ -1504,10 +1535,13 @@ StyledRect {
                                 isPanelVisible: root.isPanelOpen && !root.editMode && !root.tilesInEdit
 
                                 onPressStateChanged: isPressed => {
-                                    if (isPressed)
+                                    if (isPressed) {
+                                        if (modelData.colSpan === 2)
+                                            return;
                                         pageContainer.setPressedTile(index, modelData);
-                                    else if (pageContainer.pressedIndex === index)
+                                    } else if (pageContainer.pressedIndex === index) {
                                         pageContainer.clearPressedTile();
+                                    }
                                 }
                                 onToggled: {
                                     const res = root.executeTileToggle(modelData.id);
@@ -1577,6 +1611,7 @@ StyledRect {
             Loader {
                 id: bottomSlidersLoader
                 Layout.fillWidth: true
+                Layout.preferredHeight: active ? (item ? item.implicitHeight : root.estimatedSlidersHeight) : 0
                 active: root.anySliderVisible && !root.slidersOnTop
                 visible: active
                 sourceComponent: slidersComp
@@ -1758,7 +1793,7 @@ StyledRect {
             anchors.right: parent.right
             spacing: Tokens.spacing.normal
             opacity: 0
-            visible: opacity > 0.01
+            visible: root.editMode || opacity > 0.01
             enabled: root.editMode
 
             // ── Edit Mode Action Bar ────────────────────────────────────────
@@ -1839,122 +1874,121 @@ StyledRect {
                 }
             }
 
-            // ── Single Unified Active Grid Box (Pinned, Non-Scrolling) ────────
-            StyledRect {
-                id: editBoxFrame
-                Layout.fillWidth: true
-                readonly property real exactGridH: root.editRows * root.cellH + Math.max(0, root.editRows - 1) * root.cellGap
-                Layout.preferredHeight: exactGridH + Tokens.padding.normal * 2
-                radius: Tokens.rounding.large
-                color: Qt.alpha(Colours.palette.m3surfaceContainerLowest, 0.45)
-                border.width: 1.5
-                border.color: (root.selectedTileId !== "" || root.draggingTileId !== "") ? Colours.palette.m3primary : Colours.palette.m3outline
-                clip: true
-
-                Behavior on Layout.preferredHeight {
-                    enabled: root._layoutReady
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                }
-
-                Behavior on border.color {
-                    CAnim {}
-                }
-
-                Item {
-                    id: editCanvasHost
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.normal
-                    clip: false
-                    visible: root.editSettled
-
-                    Repeater {
-                        model: root.editBaseEntries
-                        delegate: ExpressiveTile {
-                            required property var modelData
-                            readonly property var pos: root.editPosFor(modelData.id)
-                            readonly property var resolved: root.resolveTileState(modelData.id)
-
-                            tileId: modelData.id
-                            colSpan: pos ? pos.colSpan : modelData.colSpan
-                            cellW: root.editCellW
-                            cellH: root.cellH
-                            gap: root.cellGap
-                            slotX: pos ? pos.x : 0
-                            slotY: pos ? pos.y : 0
-
-                            title: resolved.title
-                            subtitle: resolved.subtitle
-                            icon: resolved.icon
-                            active: resolved.active
-                            editMode: true
-                            selected: root.selectedTileId === modelData.id
-
-                            onSelectRequested: {
-                                root.selectedTileId = (root.selectedTileId === modelData.id) ? "" : modelData.id;
-                            }
-                            onRemoveRequested: {
-                                root.removeTileById(modelData.id);
-                            }
-                            onColSpanPreview: newSpan => {
-                                root.previewTileSpan(modelData.id, newSpan);
-                            }
-                            onColSpanCommitted: newSpan => {
-                                root.commitTileSpan(modelData.id, newSpan);
-                            }
-                            onDragReorderStarted: {
-                                root.beginTileDrag(modelData.id);
-                            }
-                            onDragReorderMoved: (centerX, centerY) => {
-                                root.reorderDraggedTile(modelData.id, centerX, centerY, root.editCellW, root.cellH, root.cellGap);
-                            }
-                            onDragReorderEnded: {
-                                root.endTileDrag();
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Helper Hint ──────────────────────────────────────────────────
-            StyledText {
-                id: editHintText
-                Layout.fillWidth: true
-                Layout.topMargin: 2
-                Layout.bottomMargin: 2
-                text: qsTr("Drag to move • Tap to resize")
-                textPointSize: 12
-                font.weight: Font.Medium
-                color: Colours.palette.m3onSurfaceVariant
-                elide: Text.ElideRight
-            }
-
-            // ── Scrollable Categorized Available Tiles Tray ──────────────────
+            // ── Scrollable Edit Body (Active Grid + Hint + Available Tiles Tray) ──
             Flickable {
                 id: trayFlick
-                readonly property real screenBudgetH: {
-                    if (!root.isSeparateMode)
-                        return (root.contentRoot && root.contentRoot.height > 0) ? root.contentRoot.height : 560;
-                    const winH = root.Window.window
-                        ? (root.Window.window.virtualHeight > 0 ? root.Window.window.virtualHeight : root.Window.window.height)
-                        : 900;
-                    return Math.max(540, Math.min(winH - 96, 840));
-                }
+                readonly property real screenBudgetH: root.editBudgetH
                 readonly property real maxTrayH: Math.max(
-                    root.isSeparateMode ? 220 : 140,
-                    screenBudgetH - Tokens.padding.large * 2 - editActionBar.implicitHeight - editBoxFrame.Layout.preferredHeight - editHintText.implicitHeight - editHintText.Layout.topMargin - editHintText.Layout.bottomMargin - editView.spacing * 3 - 16
+                    260,
+                    screenBudgetH - Tokens.padding.large * 2 - editActionBar.implicitHeight - editView.spacing - 16
                 )
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(maxTrayH, trayCol.implicitHeight)
+                Layout.preferredHeight: Math.min(maxTrayH, editScrollCol.implicitHeight > 0 ? editScrollCol.implicitHeight : maxTrayH)
                 contentWidth: width
-                contentHeight: trayCol.implicitHeight
+                contentHeight: editScrollCol.implicitHeight
                 flickableDirection: Flickable.VerticalFlick
                 boundsBehavior: Flickable.StopAtBounds
+                interactive: root.draggingTileId === ""
                 clip: true
 
                 ColumnLayout {
-                    id: trayCol
+                    id: editScrollCol
                     width: trayFlick.width
-                    spacing: Tokens.spacing.small
+                    spacing: Tokens.spacing.normal
+
+                    // ── Active Grid Box (scrolls with tray like Android) ────
+                    StyledRect {
+                        id: editBoxFrame
+                        Layout.fillWidth: true
+                        readonly property real exactGridH: root.editRows * root.cellH + Math.max(0, root.editRows - 1) * root.cellGap
+                        Layout.preferredHeight: exactGridH + Tokens.padding.normal * 2
+                        radius: Tokens.rounding.large
+                        color: Qt.alpha(Colours.palette.m3surfaceContainerLowest, 0.45)
+                        border.width: 1.5
+                        border.color: (root.selectedTileId !== "" || root.draggingTileId !== "") ? Colours.palette.m3primary : Colours.palette.m3outline
+                        clip: true
+
+                        Behavior on Layout.preferredHeight {
+                            enabled: root._layoutReady && root.editSettled
+                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                        }
+
+                        Behavior on border.color {
+                            CAnim {}
+                        }
+
+                        Item {
+                            id: editCanvasHost
+                            anchors.fill: parent
+                            anchors.margins: Tokens.padding.normal
+                            clip: false
+                            visible: root.editSettled
+
+                            Repeater {
+                                model: root.editBaseEntries
+                                delegate: ExpressiveTile {
+                                    required property var modelData
+                                    readonly property var pos: root.editPosFor(modelData.id)
+                                    readonly property var resolved: root.resolveTileState(modelData.id)
+
+                                    tileId: modelData.id
+                                    colSpan: pos ? pos.colSpan : modelData.colSpan
+                                    cellW: root.editCellW
+                                    cellH: root.cellH
+                                    gap: root.cellGap
+                                    slotX: pos ? pos.x : 0
+                                    slotY: pos ? pos.y : 0
+
+                                    title: resolved.title
+                                    subtitle: resolved.subtitle
+                                    icon: resolved.icon
+                                    active: resolved.active
+                                    editMode: true
+                                    selected: root.selectedTileId === modelData.id
+
+                                    onSelectRequested: {
+                                        root.selectedTileId = (root.selectedTileId === modelData.id) ? "" : modelData.id;
+                                    }
+                                    onRemoveRequested: {
+                                        root.removeTileById(modelData.id);
+                                    }
+                                    onColSpanPreview: newSpan => {
+                                        root.previewTileSpan(modelData.id, newSpan);
+                                    }
+                                    onColSpanCommitted: newSpan => {
+                                        root.commitTileSpan(modelData.id, newSpan);
+                                    }
+                                    onDragReorderStarted: {
+                                        root.beginTileDrag(modelData.id);
+                                    }
+                                    onDragReorderMoved: (centerX, centerY) => {
+                                        root.reorderDraggedTile(modelData.id, centerX, centerY, root.editCellW, root.cellH, root.cellGap);
+                                    }
+                                    onDragReorderEnded: {
+                                        root.endTileDrag();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Helper Hint ──────────────────────────────────────────
+                    StyledText {
+                        id: editHintText
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        Layout.bottomMargin: 2
+                        text: qsTr("Drag to move • Tap to resize")
+                        textPointSize: 12
+                        font.weight: Font.Medium
+                        color: Colours.palette.m3onSurfaceVariant
+                        elide: Text.ElideRight
+                    }
+
+                    ColumnLayout {
+                        id: trayCol
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing.small
 
                     Repeater {
                         model: root.categoryGroups
@@ -2046,8 +2080,8 @@ StyledRect {
                                             visible: !alreadyAdded
                                             anchors.top: parent.top
                                             anchors.right: parent.right
-                                            anchors.topMargin: -2
-                                            anchors.rightMargin: -2
+                                            anchors.topMargin: 2
+                                            anchors.rightMargin: 2
                                             width: 20
                                             height: 20
                                             radius: 10
@@ -2067,6 +2101,7 @@ StyledRect {
                             }
                         }
                     }
+                }
                 }
             }
         }

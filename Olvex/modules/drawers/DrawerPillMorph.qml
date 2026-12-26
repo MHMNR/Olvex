@@ -312,7 +312,7 @@ Item {
             endH = (d && d.isSeparateMode) ? Math.min(maxAvailH, d.compactHeight > 0 ? d.compactHeight : 460) : maxAvailH;
         } else if (name === "notificationcenter") {
             endW = d ? Math.max(300, d.implicitWidth > 0 ? d.implicitWidth : Tokens.sizes.qspanel.width) : Tokens.sizes.qspanel.width;
-            endH = Math.min(maxAvailH, d ? Math.max(220, d.desiredHeight > 0 ? d.desiredHeight : (d.implicitHeight > 0 ? d.implicitHeight : 320)) : 320);
+            endH = Math.min(maxAvailH, d ? Math.round(d.desiredHeight > 0 ? d.desiredHeight : (d.implicitHeight > 0 ? d.implicitHeight : 200)) : 200);
         } else {
             endW = 630;
             endH = 526 + Tokens.padding.large * 2;
@@ -738,6 +738,8 @@ Item {
             }
         }
 
+        if (d._warmedUp !== undefined)
+            d._warmedUp = true;
         d.morphActive = true;
 
         if (Visibilities.bulkShowAllActive) {

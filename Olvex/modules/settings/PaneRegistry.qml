@@ -616,7 +616,7 @@ QtObject {
             id: "appearance_motion_disable",
             pageId: "appearance",
             sectionId: "motion",
-            rowTitle: "No Animation",
+            rowTitle: "Reduce Motion",
             title: "Reduce Motion (Disable Animations)",
             sub: "Disable all animations globally for instant UI response",
             breadcrumb: "Settings › Appearance › Motion › Disable",
