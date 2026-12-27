@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.2] - 2026-12-27
+
+### Improved & Refactored
+- **Launcher Global Shortcut Dispatcher**:
+  - Switched Super-tap launcher bind in `keybinds.lua` from IPC subprocess (`olvex shell drawers toggle launcher`) to direct `hl.dsp.global("olvex:launcher")`.
+- **Keybind Editor Clean Subtitle & Animated Dispatcher**:
+  - Removed overlapping `exec`/`global` pill badges in `SystemKeybinds.qml` and animated inline `dispatcher · ` reveal on row hover (respecting Reduce Motion).
+- **Installer Post-Install Reboot Recommendation**:
+  - Replaced the automatic `start-hyprland` launch prompt in `setup.sh` with a clear reboot recommendation in the deployment and final summaries.
+- **Media Overlay & OptionPicker Rendering Polish**:
+  - Removed offscreen FBO layers (`MultiEffect` mask on `MarqueeText`, `ClippingRectangle` on `OptionPicker`), restored scissor clipping during morph, switched `faceText` marquee to GPU `Translate` transform for smooth subpixel motion, and removed glyph-snapping `NativeRendering` on moving labels (`MediaMorphOverlay.qml`, `OptionPicker.qml`).
+
+### Fixed
+- **Stale Plugin Shadowing & `panelMode` Reset**:
+  - Updated `scripts/olvex` to only prepend `build/qml` when `/usr/lib/qt6/qml/Olvex` is absent so stale local builds no longer shadow the installed `Olvex.Config` plugin (fixing `panelMode` resetting to `combined` on reboot and the `onPanelModeChanged` warning in `Panels.qml`).
+- **Drawer Tilt on Hugging → Pill Morph Switch**:
+  - Gated all `deformMatrix` transforms in `ContentWindow.qml` on `!drawerPillMorph.morphEnabled` so frozen `BlobRect` matrices never tilt Dashboard, Launcher, or other drawers in Pill Morph mode.
+- **QS Panel ↔ QuickOrb Overlap**:
+  - Added mutual exclusion between `quickOrb` (`audioBrightnessMorph`) and `qspanel` (`Bar.qml`, `Panels.qml`).
+- **System Pill Icon Layout & Empty-Space Dismiss**:
+  - Switched `StatusIcons.qml` `WrappedLoader` icons to synchronous loading and centered `pillLayout` vertically when collapsed; fixed empty-space special-workspace dismiss in `ContentWindow.qml` so clicking the taskbar launcher button never dismisses the special workspace pill.
+- **Search Backdrop Click Intercepts & VMware Package Failure**:
+  - Lowered full-window search backdrop `z` to `-1` in `SystemKeybinds.qml` and `CheatsheetWindow.qml` so search results, clear (`×`), and window close buttons remain clickable.
+  - Removed `xf86-video-vmware` (X11-only driver requiring `X-ABI-VIDEODRV_VERSION=25.2`) from `setup.sh` VMware guest packages.
+  - Switched `prewarmTimer.running` in `launcher/Wrapper.qml` from `Config.launcher.enabled` to `GlobalConfig.launcher.enabled` to silence screen-less `QQmlTimer` warning.
+
+---
+
 ## [1.6.1] - 2026-12-27
 
 ### Added
