@@ -112,35 +112,24 @@ Scope {
         }
     }
 
+    function toggleLauncher() {
+        if (!root.shouldTrigger("launcher")) return;
+        if (root.hasFullscreen)
+            return;
+        const visibilities = Visibilities.getForActive();
+        if (visibilities)
+            visibilities.launcher = !visibilities.launcher;
+        Visibilities.launcherInterrupted = false;
+        root.launcherKeyPressed = false;
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
         name: "launcher"
         description: "Toggle launcher"
-        onPressed: {
-            if (!root.shouldTrigger("launcher")) return;
-            if (!root.launcherKeyPressed) {
-                Visibilities.launcherInterrupted = false;
-                root.launcherKeyPressed = true;
-            }
-        }
-        onReleased: {
-            if (SetupFactory.active) {
-                root.launcherKeyPressed = false;
-                Visibilities.launcherInterrupted = false;
-                return;
-            }
-            if (root.launcherKeyPressed) {
-                Qt.callLater(() => {
-                    if (!Visibilities.launcherInterrupted && !root.hasFullscreen && !SetupFactory.active) {
-                        const visibilities = Visibilities.getForActive();
-                        visibilities.launcher = !visibilities.launcher;
-                    }
-                    Visibilities.launcherInterrupted = false;
-                    root.launcherKeyPressed = false;
-                });
-            }
-        }
+        onPressed: root.toggleLauncher()
+        onReleased: root.toggleLauncher()
     }
 
     // qmllint disable unresolved-type
