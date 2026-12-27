@@ -663,8 +663,10 @@ Item {
     readonly property real animatedCardW: Math.max(740, Math.min(960, root.width - 80))
     readonly property real cellWidth: (animatedCardW - cardMargin * 2 - 32) / 5
     readonly property real displayAspectH: Math.round(Math.max(50, (cellWidth - 10) * 9 / 16))
-    readonly property real contentDesiredH: headerRow.implicitHeight + contentCol.spacing + (displayAspectH + 28) * 2 + 8 + cardMargin * 2
-    readonly property real animatedCardH: Math.max(240, wsGrid.implicitHeight > 0 ? (headerRow.implicitHeight + contentCol.spacing + wsGrid.implicitHeight + cardMargin * 2) : contentDesiredH)
+    readonly property int expectedRows: root.specialMode ? Math.max(1, Math.ceil(root.specialWorkspaces.length / gridCols)) : 2
+    readonly property real expectedGridH: expectedRows * (displayAspectH + 28) + Math.max(0, expectedRows - 1) * 8
+    readonly property real contentDesiredH: headerRow.implicitHeight + contentCol.spacing + expectedGridH + cardMargin * 2
+    readonly property real animatedCardH: Math.max(240, contentDesiredH)
 
     readonly property bool launcherOpen: Boolean(root.visibilities && root.visibilities.launcher)
     readonly property bool launcherFocusedForWs: launcherOpen || Visibilities.targetWorkspaceForLaunch > 0 || Visibilities.targetSpecialWorkspaceForLaunch !== ""
@@ -751,7 +753,7 @@ Item {
         return true;
     }
 
-    function open(pillItem) {
+    function open(pillItem, openSpecial) {
         if (!Visibilities.wsOrganizerEnabled)
             return;
         if (root.active && root.phase !== "closing")
@@ -767,7 +769,7 @@ Item {
         root.dragTargetWsId = -1;
         root.dragTargetSpecial = "";
         root.dragHoverSpecialBtn = false;
-        root.specialMode = false;
+        root.specialMode = Boolean(openSpecial);
         root.dragTargetWinAddr = "";
         root.dragTargetWinTitle = "";
         root.hoveredWinTitle = "";
@@ -834,15 +836,15 @@ Item {
         openAnim.restart();
     }
 
-    function expand(pillItem) {
-        open(pillItem);
+    function expand(pillItem, openSpecial) {
+        open(pillItem, openSpecial);
     }
 
-    function toggle(pillItem) {
+    function toggle(pillItem, openSpecial) {
         if (root.active && root.phase !== "closing")
             collapse();
         else
-            open(pillItem);
+            open(pillItem, openSpecial);
     }
 
     function collapse() {

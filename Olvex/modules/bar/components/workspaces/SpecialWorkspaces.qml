@@ -14,6 +14,8 @@ Item {
 
     required property ShellScreen screen
     property bool isHorizontal: false
+    property var workspaceMorph: null
+    property Item pillItem: null
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property string activeSpecial: (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? monitor : Hypr.focusedMonitor)?.lastIpcObject.specialWorkspace?.name ?? ""
     readonly property real totalContentWidth: Math.max(0, view.contentWidth)
@@ -229,12 +231,13 @@ Item {
     }
 
     Loader {
-        asynchronous: true
+        z: -1
+        asynchronous: false
         active: Config.bar.workspaces.activeIndicator
         anchors.fill: parent
 
         sourceComponent: Item {
-            StyledClippingRect {
+            StyledRect {
                 id: indicator
 
                 readonly property real pos: root.isHorizontal
@@ -251,17 +254,6 @@ Item {
 
                 color: Colours.light ? Colours.palette.m3tertiaryContainer : Colours.palette.m3tertiary
                 radius: Tokens.rounding.full
-
-                Colouriser {
-                    source: view
-                    sourceColor: Colours.palette.m3onSurface
-                    colorizationColor: Colours.light ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onTertiary
-
-                    x: root.isHorizontal ? -indicator.x : 0
-                    y: root.isHorizontal ? 0 : -indicator.y
-                    implicitWidth: view.width
-                    implicitHeight: view.height
-                }
 
                 Behavior on x {
                     Anim {
@@ -292,18 +284,41 @@ Item {
 
     MouseArea {
         property real startPos
+        property bool _longPressed: false
 
         anchors.fill: view
         cursorShape: Qt.PointingHandCursor
+        pressAndHoldInterval: 320
 
-        drag.target: view.contentItem
+        drag.target: root.needsFadeMask ? view.contentItem : null
         drag.axis: root.isHorizontal ? Drag.XAxis : Drag.YAxis
         drag.maximumX: 0
         drag.minimumX: Math.min(0, view.width - view.contentWidth - Tokens.padding.small)
         drag.maximumY: 0
         drag.minimumY: Math.min(0, view.height - view.contentHeight - Tokens.padding.small)
 
-        onPressed: event => startPos = root.isHorizontal ? event.x : event.y
+        onPressed: event => {
+            _longPressed = false;
+            startPos = root.isHorizontal ? event.x : event.y;
+            if (root.pillItem && "_wsPressed" in root.pillItem)
+                root.pillItem._wsPressed = true;
+        }
+        onReleased: {
+            if (root.pillItem && "_wsPressed" in root.pillItem)
+                root.pillItem._wsPressed = false;
+        }
+        onCanceled: {
+            if (root.pillItem && "_wsPressed" in root.pillItem)
+                root.pillItem._wsPressed = false;
+        }
+
+        onPressAndHold: {
+            _longPressed = true;
+            if (root.pillItem && "_wsPressed" in root.pillItem)
+                root.pillItem._wsPressed = false;
+            if (root.workspaceMorph && typeof root.workspaceMorph.toggle === "function")
+                root.workspaceMorph.toggle(root.pillItem || root, true);
+        }
 
         onWheel: wheel => {
             wheel.accepted = true;
@@ -319,6 +334,8 @@ Item {
         }
 
         onClicked: event => {
+            if (_longPressed)
+                return;
             const cur = root.isHorizontal ? event.x : event.y;
             if (Math.abs(cur - startPos) > drag.threshold)
                 return;
@@ -338,6 +355,7 @@ Item {
 
         required property string name
         readonly property string wsName: name
+        readonly property bool isActive: wsName === root.activeSpecial
         readonly property HyprlandWorkspace liveWs: {
             const _ = Hypr.workspaces.values;
             return wsName ? root.liveWorkspaceFor(wsName) : null;
@@ -415,6 +433,9 @@ Item {
                 MaterialIcon {
                     fill: 1
                     text: ws.icon
+                    color: ws.isActive
+                        ? (Colours.light ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onTertiary)
+                        : Colours.palette.m3onSurface
                     verticalAlignment: Qt.AlignVCenter
                 }
             }
@@ -424,6 +445,9 @@ Item {
 
                 StyledText {
                     text: ws.icon
+                    color: ws.isActive
+                        ? (Colours.light ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onTertiary)
+                        : Colours.palette.m3onSurface
                     verticalAlignment: Qt.AlignVCenter
                 }
             }
@@ -468,7 +492,9 @@ Item {
 
                         grade: 0
                         text: Icons.getAppCategoryIcon(modelData.lastIpcObject.class, "terminal")
-                        color: Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
+                        color: ws.isActive
+                            ? (Colours.light ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onTertiary)
+                            : (Colours.light ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant)
 
                         NumberAnimation on scale {
                             from: 0.5

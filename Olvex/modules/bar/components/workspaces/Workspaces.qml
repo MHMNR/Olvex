@@ -19,11 +19,50 @@ StyledRect {
     readonly property bool morphActive: Boolean(root.workspaceMorph && !root.workspaceMorph.isClassicMode && (root.workspaceMorph.active || root.workspaceMorph.morphAnimating))
 
     opacity: morphActive ? 0.0 : 1.0
-    scale: _wsPressed ? 0.96 : 1.0
-    Behavior on scale {
-        Anim {
-            type: Anim.FastSpatial
+    property real pressScale: 1.0
+    scale: pressScale
+    transformOrigin: Item.Center
+
+    on_WsPressedChanged: {
+        if (_wsPressed) {
+            wsPressReleaseAnim.stop();
+            wsPressDownAnim.restart();
+        } else {
+            wsPressDownAnim.stop();
+            wsPressReleaseAnim.restart();
         }
+    }
+
+    readonly property real _pressSpan: Math.max(40, Math.max(width, height))
+    readonly property real _pressFirstTarget: Math.max(0.95, 1.0 - 4.0 / _pressSpan)
+    readonly property real _pressHoldTarget: Math.max(0.91, 1.0 - 7.0 / _pressSpan)
+
+    SequentialAnimation {
+        id: wsPressDownAnim
+        NumberAnimation {
+            target: root
+            property: "pressScale"
+            to: root._pressFirstTarget
+            duration: 85
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "pressScale"
+            to: root._pressHoldTarget
+            duration: 580
+            easing.type: Easing.OutExpo
+        }
+    }
+
+    NumberAnimation {
+        id: wsPressReleaseAnim
+        target: root
+        property: "pressScale"
+        to: 1.0
+        duration: 240
+        easing.type: Easing.OutBack
+        easing.overshoot: 1.25
     }
 
     readonly property bool onSpecial: {
@@ -355,6 +394,8 @@ StyledRect {
         sourceComponent: SpecialWorkspaces {
             screen: root.screen
             isHorizontal: root.isHorizontal
+            workspaceMorph: root.workspaceMorph
+            pillItem: root
         }
 
         Behavior on scale {
