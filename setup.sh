@@ -765,9 +765,7 @@ prompt_user_configuration() {
             CONF_SESSION_ACTION="reload"
         fi
     else
-        if confirm "  Launch Hyprland automatically once deployment completes?" "Y"; then
-            CONF_SESSION_ACTION="launch"
-        fi
+        log_info "Reboot will be recommended after installation completes."
     fi
     echo ""
 }
@@ -948,8 +946,7 @@ run_preflight_and_verification() {
 
     case "$CONF_SESSION_ACTION" in
         reload) echo -e "   ${GLYPH_BULLET} Post-Install       : ${CLR_GREEN}Reload Hyprland & Restart Olvex Shell${CLR_RESET}" ;;
-        launch) echo -e "   ${GLYPH_BULLET} Post-Install       : ${CLR_GREEN}Launch Hyprland session (start-hyprland)${CLR_RESET}" ;;
-        *) echo -e "   ${GLYPH_BULLET} Post-Install       : ${CLR_YELLOW}None (print summary & CLI commands)${CLR_RESET}" ;;
+        *) echo -e "   ${GLYPH_BULLET} Post-Install       : ${CLR_YELLOW}Recommend reboot after completion${CLR_RESET}" ;;
     esac
 
     echo -e "   ${GLYPH_BULLET} AUR Helper         : ${CLR_CYAN}${AUR_HELPER}${CLR_RESET}"
@@ -1475,21 +1472,6 @@ apply_post_install_actions() {
 
         log_info "Restarting Olvex Shell daemon..."
         "${TARGET_LOCAL}/scripts/olvex" shell restart 2>/dev/null || "${TARGET_LOCAL}/scripts/olvex" shell -d 2>/dev/null || true
-    elif [[ "$CONF_SESSION_ACTION" == "launch" ]]; then
-        remind_manual_ignored_pkgs
-        log_info "Initializing Hyprland environment..."
-        if command -v start-hyprland &>/dev/null; then
-            log_info "Executing start-hyprland..."
-            exec start-hyprland
-        elif command -v uwsm &>/dev/null; then
-            log_info "Executing uwsm start hyprland-session.desktop..."
-            exec uwsm start hyprland-session.desktop 2>/dev/null || exec Hyprland
-        elif command -v Hyprland &>/dev/null; then
-            log_info "Executing Hyprland..."
-            exec Hyprland
-        else
-            log_warn "Hyprland executable not found in PATH."
-        fi
     fi
 }
 
@@ -1519,18 +1501,17 @@ display_final_summary() {
     echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Reload Hyprland   : ${CLR_YELLOW}hyprctl reload${CLR_RESET}"
     echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Rebuild Plugins   : ${CLR_YELLOW}./setup.sh --build${CLR_RESET}"
     echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Check Updates     : ${CLR_YELLOW}olvex update${CLR_RESET}"
-    if [ "${CONF_SET_FISH:-false}" = true ] || [ "${HAS_NVIDIA:-false}" = true ] || [ "${CONF_LOGIN_METHOD:-1}" = "1" ]; then
-        echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}"
-        echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET} ${CLR_BOLD}Session Notes${CLR_RESET}"
-        if [ "${CONF_SET_FISH:-false}" = true ]; then
-            echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Open a new login session to activate Fish as default shell."
-        fi
-        if [ "${CONF_LOGIN_METHOD:-1}" = "1" ]; then
-            echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Display manager enabled — reboot or restart display-manager to apply."
-        fi
-        if [ "${HAS_NVIDIA:-false}" = true ]; then
-            echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} NVIDIA modeset & DKMS updated — reboot recommended before launch."
-        fi
+    echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}"
+    echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET} ${CLR_BOLD}Session Notes${CLR_RESET}"
+    echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} ${CLR_GREEN}Reboot recommended${CLR_RESET} to apply environment, cursor, and session changes (${CLR_YELLOW}sudo reboot${CLR_RESET})."
+    if [ "${CONF_SET_FISH:-false}" = true ]; then
+        echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Open a new login session to activate Fish as default shell."
+    fi
+    if [ "${CONF_LOGIN_METHOD:-1}" = "1" ]; then
+        echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} Display manager enabled — reboot or restart display-manager to apply."
+    fi
+    if [ "${HAS_NVIDIA:-false}" = true ]; then
+        echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_V}${CLR_RESET}   ${GLYPH_BULLET} NVIDIA modeset & DKMS updated — reboot required before launch."
     fi
     echo -e "${CLR_CYAN}${CLR_BOLD}${BOX_BL}${bot_line}${CLR_RESET}\n"
     remind_manual_ignored_pkgs
