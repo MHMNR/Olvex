@@ -132,5 +132,68 @@ Item {
                 }
             }
         }
+
+        Section {
+            Layout.fillWidth: true
+            title: qsTr("Display Assignment")
+            description: qsTr("Choose which connected monitors display the secondary panel")
+            icon: "monitor"
+            accentColor: Colours.palette.m3secondary
+            enabled: (Config.bar.secondaryPanel.enabled !== undefined) ? Config.bar.secondaryPanel.enabled : true
+            opacity: enabled ? 1.0 : 0.38
+            Behavior on opacity { Anim { type: Anim.FastEffects } }
+
+            SettingRow {
+                Layout.fillWidth: true
+                title: qsTr("Monitors")
+                description: qsTr("Toggle displays on which the secondary panel should appear")
+                divider: false
+
+                Flow {
+                    spacing: Tokens.spacing.small
+                    Repeater {
+                        model: Hypr.monitorNames()
+                        delegate: StyledRect {
+                            required property string modelData
+                            implicitWidth: lbl.implicitWidth + Tokens.padding.large * 2
+                            implicitHeight: 32
+                            radius: Tokens.rounding.full
+                            border.width: 0
+                            border.color: "transparent"
+
+                            readonly property bool isIncluded: !(Config.bar.secondaryPanel.excludedScreens || []).includes(modelData)
+
+                            color: isIncluded ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest
+
+                            Behavior on color { CAnim {} }
+
+                            StyledText {
+                                id: lbl
+                                anchors.centerIn: parent
+                                text: modelData
+                                color: isIncluded ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                                font.weight: Font.Medium
+                                textPointSize: Tokens.font.size.small
+                            }
+
+                            StateLayer {
+                                radius: parent.radius
+                                onClicked: {
+                                    let excl = [...(Config.bar.secondaryPanel.excludedScreens || [])];
+                                    const idx = excl.indexOf(modelData);
+                                    if (idx !== -1) {
+                                        excl.splice(idx, 1);
+                                    } else {
+                                        excl.push(modelData);
+                                    }
+                                    GlobalConfig.bar.secondaryPanel.excludedScreens = excl;
+                                    GlobalConfig.save();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

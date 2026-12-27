@@ -692,7 +692,7 @@ CustomMouseArea {
         }
 
         // Show/hide qspanel hover peek from the QS edge when secondary panel is off
-        const _secondaryPanelOff = !(Config.bar.secondaryPanel && Config.bar.secondaryPanel.enabled !== undefined ? Config.bar.secondaryPanel.enabled : true);
+        const _secondaryPanelOff = !panels.secondaryPanelEnabled;
         if (_secondaryPanelOff && panels.edgeLayout.qsPeekEnabled && !visibilities.qspanel && !qspanelShortcutActive) {
             panels.qspanel.hovered = inRightPanel(panels.qspanel, x, y);
         } else if (!_secondaryPanelOff || !panels.edgeLayout.qsPeekEnabled) {

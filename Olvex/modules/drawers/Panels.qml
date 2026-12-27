@@ -152,7 +152,8 @@ Item {
     property real rightMargin: targetRightMargin
 
     // Secondary panel config
-    readonly property bool secondaryPanelEnabled: Config.bar.secondaryPanel && Config.bar.secondaryPanel.enabled !== undefined ? Config.bar.secondaryPanel.enabled : true
+    readonly property bool secondaryPanelEnabled: (Config.bar.secondaryPanel && Config.bar.secondaryPanel.enabled !== undefined ? Config.bar.secondaryPanel.enabled : true)
+        && !(Config.bar.secondaryPanel && Config.bar.secondaryPanel.excludedScreens && Strings.testRegexList(Config.bar.secondaryPanel.excludedScreens, root.screen.name))
     readonly property string secondaryPanelMode: Config.bar.secondaryPanel && Config.bar.secondaryPanel.visibilityMode ? Config.bar.secondaryPanel.visibilityMode : "always"
     readonly property bool secondaryPanelDockBg: Visibilities.secondaryPanelDockBackground && (Config.bar && Config.bar.secondaryPanel ? (Config.bar.secondaryPanel.dockBackground !== false) : true)
 

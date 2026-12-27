@@ -7,6 +7,7 @@ import "../../../components"
 import "../../../components/controls"
 import "../../../components/containers"
 import QtQuick
+import Quickshell
 import Olvex.Config
 import qs.services
 
@@ -15,6 +16,28 @@ Item {
 
     property Session session
     signal back
+
+    function isScreenExcluded(list, name: string): bool {
+        return Array.isArray(list) && list.includes(name);
+    }
+
+    function setBarScreenEnabled(name: string, on: bool): void {
+        if (!GlobalConfig.bar)
+            return;
+        const cur = Array.isArray(GlobalConfig.bar.excludedScreens) ? GlobalConfig.bar.excludedScreens.slice() : [];
+        const next = on ? cur.filter(s => s !== name) : (cur.includes(name) ? cur : cur.concat([name]));
+        GlobalConfig.bar.excludedScreens = next;
+        GlobalConfig.save();
+    }
+
+    function setSecondaryScreenEnabled(name: string, on: bool): void {
+        if (!GlobalConfig.bar?.secondaryPanel)
+            return;
+        const cur = Array.isArray(GlobalConfig.bar.secondaryPanel.excludedScreens) ? GlobalConfig.bar.secondaryPanel.excludedScreens.slice() : [];
+        const next = on ? cur.filter(s => s !== name) : (cur.includes(name) ? cur : cur.concat([name]));
+        GlobalConfig.bar.secondaryPanel.excludedScreens = next;
+        GlobalConfig.save();
+    }
 
     function setNetSpeedEnabled(on: bool): void {
         console.log("Setting netSpeed enabled to", on);
@@ -77,12 +100,26 @@ Item {
             SettingRow {
                 title: qsTr("Scroll to change brightness")
                 description: qsTr("Adjust display brightness by scrolling the bar")
-                divider: false
+                divider: Quickshell.screens.length > 0
                 StyledSwitch {
                     checked: Config.bar.scrollActions.brightness
                     onToggled: {
                         GlobalConfig.bar.scrollActions.brightness = checked;
                         GlobalConfig.save();
+                    }
+                }
+            }
+            Repeater {
+                model: Quickshell.screens
+                delegate: SettingRow {
+                    required property int index
+                    required property var modelData
+                    title: qsTr("Show taskbar on %1").arg(modelData.name)
+                    description: `${modelData.width}×${modelData.height}`
+                    divider: index < Quickshell.screens.length - 1
+                    StyledSwitch {
+                        checked: !root.isScreenExcluded(Config.bar.excludedScreens, modelData.name)
+                        onToggled: root.setBarScreenEnabled(modelData.name, checked)
                     }
                 }
             }
@@ -155,7 +192,7 @@ Item {
             SettingRow {
                 title: qsTr("Visibility")
                 description: qsTr("Always show, hide until hover, or hide when windows overlap")
-                divider: false
+                divider: Quickshell.screens.length > 0
                 enabled: Config.bar.secondaryPanel?.enabled ?? true
                 opacity: enabled ? 1.0 : 0.38
                 Behavior on opacity { Anim { type: Anim.FastEffects } }
@@ -179,6 +216,24 @@ Item {
                     onSelected: i => {
                         GlobalConfig.bar.secondaryPanel.visibilityMode = ["always", "autohide", "smarthide"][i];
                         GlobalConfig.save();
+                    }
+                }
+            }
+            Repeater {
+                model: Quickshell.screens
+                delegate: SettingRow {
+                    required property int index
+                    required property var modelData
+                    title: qsTr("Show secondary panel on %1").arg(modelData.name)
+                    description: `${modelData.width}×${modelData.height}`
+                    enabled: Config.bar.secondaryPanel?.enabled ?? true
+                    opacity: enabled ? 1.0 : 0.38
+                    Behavior on opacity { Anim { type: Anim.FastEffects } }
+                    divider: index < Quickshell.screens.length - 1
+                    StyledSwitch {
+                        enabled: Config.bar.secondaryPanel?.enabled ?? true
+                        checked: !root.isScreenExcluded(Config.bar.secondaryPanel?.excludedScreens, modelData.name)
+                        onToggled: root.setSecondaryScreenEnabled(modelData.name, checked)
                     }
                 }
             }

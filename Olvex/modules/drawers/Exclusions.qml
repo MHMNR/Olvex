@@ -25,7 +25,8 @@ Scope {
     }
     readonly property int secondaryPanelExclusion: {
         const sec = GlobalConfig.bar ? GlobalConfig.bar.secondaryPanel : null;
-        const enabled = sec ? sec.enabled : true;
+        const enabled = (sec ? sec.enabled : true)
+            && !(sec && sec.excludedScreens && Strings.testRegexList(sec.excludedScreens, root.screen.name));
         const mode = sec ? sec.visibilityMode : "always";
         return (enabled && mode === "always") ? 80 : borderThicknessSetting;
     }
