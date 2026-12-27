@@ -511,6 +511,9 @@ GridLayout {
                         bar: root
                         transformOrigin: Item.Center
                         property real pressScale: 1.0
+                        readonly property real _pressSpan: Math.max(40, Math.max(width, height))
+                        readonly property real _pressFirstTarget: Math.max(0.95, 1.0 - 4.0 / _pressSpan)
+                        readonly property real _pressHoldTarget: Math.max(0.91, 1.0 - 7.0 / _pressSpan)
                         scale: pressScale
                         opacity: (root.drawerPillMorph && root.drawerPillMorph.isPillHidden("qspanel")) ? 0 : 1
                         Component.onCompleted: root.statusPillItem = statusIcons
@@ -520,14 +523,14 @@ GridLayout {
                             NumberAnimation {
                                 target: statusIcons
                                 property: "pressScale"
-                                to: 0.945
+                                to: statusIcons._pressFirstTarget
                                 duration: 85
                                 easing.type: Easing.OutCubic
                             }
                             NumberAnimation {
                                 target: statusIcons
                                 property: "pressScale"
-                                to: 0.895
+                                to: statusIcons._pressHoldTarget
                                 duration: 580
                                 easing.type: Easing.OutExpo
                             }
@@ -538,9 +541,9 @@ GridLayout {
                             target: statusIcons
                             property: "pressScale"
                             to: 1.0
-                            duration: 280
+                            duration: 240
                             easing.type: Easing.OutBack
-                            easing.overshoot: 1.45
+                            easing.overshoot: 1.25
                         }
 
                         HoverHandler {

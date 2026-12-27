@@ -468,6 +468,9 @@ Item {
         color: "transparent"
         transformOrigin: Item.Center
         property real pressScale: 1.0
+        readonly property real _pressSpan: Math.max(40, Math.max(width, height))
+        readonly property real _pressFirstTarget: Math.max(0.95, 1.0 - 4.0 / _pressSpan)
+        readonly property real _pressHoldTarget: Math.max(0.91, 1.0 - 7.0 / _pressSpan)
         scale: pressScale
 
         SequentialAnimation {
@@ -475,14 +478,14 @@ Item {
             NumberAnimation {
                 target: musicPill
                 property: "pressScale"
-                to: 0.95
+                to: musicPill._pressFirstTarget
                 duration: 85
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: musicPill
                 property: "pressScale"
-                to: 0.90
+                to: musicPill._pressHoldTarget
                 duration: 580
                 easing.type: Easing.OutExpo
             }
@@ -493,9 +496,9 @@ Item {
             target: musicPill
             property: "pressScale"
             to: 1.0
-            duration: 280
+            duration: 240
             easing.type: Easing.OutBack
-            easing.overshoot: 1.45
+            easing.overshoot: 1.25
         }
 
         // Crossfades compact visual layer → card visual layer during morph (1=compact, 0=expanded)

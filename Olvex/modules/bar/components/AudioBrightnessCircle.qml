@@ -199,6 +199,9 @@ Item {
         visible: !root.isOverlayRendering && root.animatedRevealProgress > 0.005
         enabled: !root.isOverlayRendering && root.shouldBeVisible
         property real pressScale: 1.0
+        readonly property real _pressSpan: Math.max(40, Math.max(width, height))
+        readonly property real _pressFirstTarget: Math.max(0.95, 1.0 - 4.0 / _pressSpan)
+        readonly property real _pressHoldTarget: Math.max(0.91, 1.0 - 7.0 / _pressSpan)
         scale: (0.88 + 0.12 * root.animatedRevealProgress) * pressScale
 
         SequentialAnimation {
@@ -206,14 +209,14 @@ Item {
             NumberAnimation {
                 target: circleBox
                 property: "pressScale"
-                to: 0.90
+                to: circleBox._pressFirstTarget
                 duration: 85
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: circleBox
                 property: "pressScale"
-                to: 0.80
+                to: circleBox._pressHoldTarget
                 duration: 580
                 easing.type: Easing.OutExpo
             }
@@ -224,9 +227,9 @@ Item {
             target: circleBox
             property: "pressScale"
             to: 1.0
-            duration: 280
+            duration: 240
             easing.type: Easing.OutBack
-            easing.overshoot: 1.45
+            easing.overshoot: 1.25
         }
 
         readonly property real slideOffset: root.animatedKineticShift + (1.0 - root.animatedRevealProgress) * 4

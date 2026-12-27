@@ -361,6 +361,21 @@ Item {
             smooth: true
         }
 
+        // In-flight click absorber: clicking collapsing notification card interrupts and re-expands
+        MouseArea {
+            z: 99
+            anchors.fill: parent
+            enabled: root.closingDown && !root.isDismissing
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => {
+                mouse.accepted = true;
+                hideTimer.stop();
+                root.closingDown = false;
+                Notifs.notifMorphAnimating = true;
+                notifCard.state = "expanded";
+            }
+        }
+
         states: [
             State {
                 name: "docked"

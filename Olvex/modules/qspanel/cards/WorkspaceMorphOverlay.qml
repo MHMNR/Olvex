@@ -1067,6 +1067,21 @@ Item {
         }
     }
 
+    // Source WS pill hit-target: allows clicking pill anytime (mid-open, open, mid-close) to toggle/interrupt
+    MouseArea {
+        x: root.startX
+        y: root.startY
+        width: root.startW
+        height: root.startH
+        z: 100
+        enabled: (root.active || root.morphAnimating) && !root.launcherOpen
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mouse => {
+            mouse.accepted = true;
+            root.toggle(root.sourcePillItem, root.specialMode);
+        }
+    }
+
     // Clip slide origin in classic mode
     Item {
         id: classicClip
@@ -1113,6 +1128,18 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 z: 0
+            }
+
+            // In-flight click absorber: clicking shrinking card during collapse interrupts and re-opens
+            MouseArea {
+                z: 99
+                anchors.fill: parent
+                enabled: root.closingDown
+                cursorShape: Qt.PointingHandCursor
+                onClicked: mouse => {
+                    mouse.accepted = true;
+                    root.open(root.sourcePillItem, root.specialMode);
+                }
             }
 
             // Pill Echo during start/end of morph matching actual WS pill

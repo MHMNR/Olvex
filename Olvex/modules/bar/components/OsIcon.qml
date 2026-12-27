@@ -50,19 +50,23 @@ Item {
         }
     }
 
+    readonly property real _pressSpan: Math.max(40, Math.max(bgContainer.width, bgContainer.height))
+    readonly property real _pressFirstTarget: Math.max(0.95, 1.0 - 4.0 / _pressSpan)
+    readonly property real _pressHoldTarget: Math.max(0.91, 1.0 - 7.0 / _pressSpan)
+
     SequentialAnimation {
         id: pressScaleAnim
         NumberAnimation {
             target: bgContainer
             property: "scale"
-            to: 0.90
+            to: root._pressFirstTarget
             duration: 85
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: bgContainer
             property: "scale"
-            to: 0.80
+            to: root._pressHoldTarget
             duration: 580
             easing.type: Easing.OutExpo
         }
@@ -73,9 +77,9 @@ Item {
         target: bgContainer
         property: "scale"
         to: 1.0
-        duration: 280
+        duration: 240
         easing.type: Easing.OutBack
-        easing.overshoot: 1.45
+        easing.overshoot: 1.25
     }
 
     Controls.Tooltip {

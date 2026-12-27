@@ -407,6 +407,24 @@ Item {
         onClicked: root.collapse()
     }
 
+    // Source QuickOrb hit-target: allows clicking orb anytime (mid-open, open, mid-close) to toggle/interrupt
+    MouseArea {
+        x: root.startX
+        y: root.startY
+        width: root.startW
+        height: root.startH
+        z: 100
+        enabled: root.active || root.morphAnimating
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mouse => {
+            mouse.accepted = true;
+            if (root.active && !root.closingDown)
+                root.collapse();
+            else
+                root.start(root.startX, root.startY, root.startW, root.startH, root.realIconX, root.realIconY, root.realIconW, root.realIconH, root.activeMetric);
+        }
+    }
+
     // Material 3 Physical Morphing Card Container
     Rectangle {
         id: morphCard
