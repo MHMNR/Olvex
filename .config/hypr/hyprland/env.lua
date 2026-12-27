@@ -21,5 +21,22 @@ hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
+-- VM / software-rendering safety (threaded QSG render loop hangs/crashes on llvmpipe/no-3D VMs)
+local is_vm = false
+local virt_p = io.popen("systemd-detect-virt 2>/dev/null")
+if virt_p then
+    local virt_out = (virt_p:read("*l") or ""):gsub("%s+", "")
+    virt_p:close()
+    is_vm = (virt_out ~= "" and virt_out ~= "none")
+end
+
+if is_vm then
+    hl.env("QSG_RENDER_LOOP", "basic")
+    hl.env("WLR_RENDERER_ALLOW_SOFTWARE", "1")
+    hl.env("WLR_NO_HARDWARE_CURSORS", "1")
+else
+    hl.env("QSG_RENDER_LOOP", "threaded")
+end
+
 -- Others
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")

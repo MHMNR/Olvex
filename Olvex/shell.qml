@@ -1,13 +1,12 @@
 //@ pragma Env QS_NO_RELOAD_POPUP=1
-//@ pragma Env QSG_RENDER_LOOP=threaded
 //@ pragma Env QT_AUTO_SCREEN_SCALE_FACTOR=1
 //@ pragma Env QT_ENABLE_HIGHDPI_SCALING=1
 //@ pragma Env QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
 //@ pragma Env QT_ENABLE_HTTP2=0
 //@ pragma Env QT_LOGGING_RULES=qt.qml.propertyCache.append.warning=false;quickshell.dbus.properties.warning=false;quickshell.dbus.warning=false;qt.qpa.wayland.textinput*=false;qt.qpa.wayland*=false;qt.network*=false;qt.svg*=false;qt.quick.image*=false
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
-//@ pragma Env QML2_IMPORT_PATH=/home/abm/Projects/QS-Config/Github/Olvex/build/qml
-//@ pragma Env QML_IMPORT_PATH=/home/abm/Projects/QS-Config/Github/Olvex/build/qml
+// QSG_RENDER_LOOP is set dynamically in Hyprland env.lua / scripts/olvex (threaded on bare metal, basic in VMs).
+// CMake installs Olvex QML plugins into /usr/lib/qt6/qml; dev builds prepend build/qml via scripts/olvex.
 // Let Qt Multimedia / FFmpeg auto-select compatible decoding (forcing cuda breaks iGPU Wayland VideoOutput)
 // Dev-only debug (enable with OLVEX_DEV=1 when launching qs):
 // QML_IMPORT_TRACE=1, QT_DEBUG_PLUGINS=1, QML_DEBUG=1,

@@ -91,8 +91,8 @@ Item {
     // ── Store Backend Paths ──
     function getMarketScriptPath() {
         const candidates = [
-            "/home/abm/Projects/QS-Config/Github/Olvex/scripts/src/olvex/utils/wallpaper_market.py",
             Paths.home + "/.local/Olvex/scripts/src/olvex/utils/wallpaper_market.py",
+            Paths.home + "/Projects/QS-Config/Github/Olvex/scripts/src/olvex/utils/wallpaper_market.py",
             Paths.home + "/Projects/QS-Config/Olvex/scripts/src/olvex/utils/wallpaper_market.py"
         ];
         if (typeof CUtils !== "undefined" && typeof CUtils.fileExists === "function") {

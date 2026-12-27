@@ -11,6 +11,7 @@ PanelWindow {
     
     required property ShellScreen oskScreen
     required property var visibilities
+    Config.screen: oskScreen ? oskScreen.name : ""
     readonly property real uiScale: UiScale.forScreen(screen)
     readonly property Item scaledContentRoot: osk
     

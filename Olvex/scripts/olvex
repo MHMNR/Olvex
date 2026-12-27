@@ -14,7 +14,18 @@ fi
 OLVEX_BACKEND="${SCRIPT_DIR}/olvex-backend.sh"
 OLVEX_SHELL_DEFAULT="${OLVEX_ROOT}/shell.qml"
 
-export QML_IMPORT_PATH="${OLVEX_ROOT}/build/qml${QML_IMPORT_PATH:+:${QML_IMPORT_PATH}}"
+if [ -d "${OLVEX_ROOT}/build/qml" ]; then
+    export QML_IMPORT_PATH="${OLVEX_ROOT}/build/qml${QML_IMPORT_PATH:+:${QML_IMPORT_PATH}}"
+fi
+if [ -z "${QSG_RENDER_LOOP:-}" ]; then
+    _olvex_virt="$(systemd-detect-virt 2>/dev/null || echo none)"
+    if [ -n "$_olvex_virt" ] && [ "$_olvex_virt" != "none" ]; then
+        export QSG_RENDER_LOOP="basic"
+    else
+        export QSG_RENDER_LOOP="threaded"
+    fi
+    unset _olvex_virt
+fi
 export QT_LOGGING_RULES="quickshell.dbus*=false;quickshell.dbus.properties*=false;qt.qml.propertyCache.append.warning=false;qt.qpa.wayland.textinput*=false;qt.qpa.wayland.*.warning=false;qt.qpa.wayland*=false${QT_LOGGING_RULES:+;${QT_LOGGING_RULES}}"
 
 # Resolve qs instance: prefer running Olvex shell (project path > installed -c).

@@ -20,6 +20,15 @@ Item {
     property real availableMaxWidth: -1
     readonly property bool shouldBeActive: visibilities.launcher && Config.launcher.enabled
     readonly property bool contentActive: root.shouldBeActive || teardownGrace.running
+    property bool _warmed: false
+
+    Timer {
+        id: prewarmTimer
+        interval: 1200
+        running: Config.launcher.enabled
+        repeat: false
+        onTriggered: root._warmed = true
+    }
 
     readonly property real maxHeight: {
         let max = ((parent && parent.height > 0) ? parent.height : screen.height) - ((Config && ((typeof Config !== "undefined" && Config && Config.border) ? Config.border : {
@@ -175,7 +184,7 @@ Item {
             y: root.morphActive ? (morphClip.height - height) / 2 : 0
 
             asynchronous: !root.morphActive && !root.shouldBeActive
-            active: root.contentActive || root.morphActive
+            active: root._warmed || root.contentActive || root.morphActive
             sourceComponent: contentComponent
             opacity: root.morphActive ? root.morphContentOpacity : 1.0
             scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
