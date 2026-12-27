@@ -25,7 +25,7 @@ Item {
     Timer {
         id: prewarmTimer
         interval: 1200
-        running: Config.launcher.enabled
+        running: GlobalConfig.launcher.enabled
         repeat: false
         onTriggered: root._warmed = true
     }
