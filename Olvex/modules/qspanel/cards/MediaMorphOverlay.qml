@@ -685,6 +685,7 @@ Item {
                 font.letterSpacing: 0.08
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignLeft
+                renderType: Text.NativeRendering
             }
         }
 
@@ -1391,36 +1392,6 @@ Item {
 
         readonly property real speed: 28
         readonly property bool needsMarquee: width > 0 && primaryLabel.implicitWidth > width + 1
-
-        layer.enabled: needsMarquee
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskSource: ShaderEffectSource {
-                sourceItem: Rectangle {
-                    width: marqueeRoot.width
-                    height: marqueeRoot.height
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop {
-                            position: 0.0
-                            color: "transparent"
-                        }
-                        GradientStop {
-                            position: 0.08
-                            color: "black"
-                        }
-                        GradientStop {
-                            position: 0.9
-                            color: "black"
-                        }
-                        GradientStop {
-                            position: 1.0
-                            color: "transparent"
-                        }
-                    }
-                }
-            }
-        }
 
         Row {
             id: marqueeRow

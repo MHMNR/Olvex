@@ -372,16 +372,23 @@ Item {
                     font.family: Tokens.font.family.sans
                     verticalAlignment: Text.AlignVCenter
                     elide: root.marqueeFaceLabel ? Text.ElideNone : Text.ElideRight
-                    onTextChanged: x = 0
+                    onTextChanged: faceMarqueeTx.x = 0
 
                     readonly property real overflow: Math.max(0, implicitWidth - faceTextClip.width)
 
-                    SequentialAnimation on x {
+                    transform: Translate {
+                        id: faceMarqueeTx
+                        x: 0
+                    }
+
+                    SequentialAnimation {
                         loops: Animation.Infinite
                         running: root.marqueeFaceLabel && faceText.overflow > 1 && root.visible && !root.expanded && !closeGrace.running
-                        onRunningChanged: if (!running) faceText.x = 0
+                        onRunningChanged: if (!running) faceMarqueeTx.x = 0
                         PauseAnimation { duration: 1500 }
                         NumberAnimation {
+                            target: faceMarqueeTx
+                            property: "x"
                             from: 0
                             to: -faceText.overflow
                             duration: Math.max(0, faceText.overflow) * 32
@@ -389,6 +396,8 @@ Item {
                         }
                         PauseAnimation { duration: 1500 }
                         NumberAnimation {
+                            target: faceMarqueeTx
+                            property: "x"
                             to: 0
                             duration: 450
                             easing.type: Easing.InOutQuad
@@ -445,11 +454,12 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
 
-    // True M3 Expressive Shared Element Container Morph (StyledClippingRect clips children to rounded corners)
-    StyledClippingRect {
+    // True M3 Expressive Shared Element Container Morph (plain StyledRect with scissor clip avoids ClippingRectangle FBO blur)
+    StyledRect {
         id: morphContainer
         parent: root.overlayParent
         visible: root.expanded || closeGrace.running
+        clip: true
         z: 9999
 
         Timer {

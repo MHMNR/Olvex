@@ -789,16 +789,17 @@ StyledWindow {
                 const inBar = bar.visible && mouse.x >= bp.x && mouse.x <= bp.x + bar.width && mouse.y >= bp.y && mouse.y <= bp.y + bar.height;
                 const onBarItem = inBar && bar.hasItemAt(revealContainer, mouse.x, mouse.y);
                 const onDrawerOrChrome = revealContainer.isInOpenDrawersOrChrome(mouse.x, mouse.y);
+                let inSecondary = false;
                 let onSecondaryItem = false;
                 if (panels.secondaryPanel && panels.secondaryPanel.visible) {
                     const sp = panels.secondaryPanel.mapToItem(revealContainer, 0, 0);
-                    const inSecondary = mouse.x >= sp.x && mouse.x <= sp.x + panels.secondaryPanel.width && mouse.y >= sp.y && mouse.y <= sp.y + panels.secondaryPanel.height;
+                    inSecondary = mouse.x >= sp.x && mouse.x <= sp.x + panels.secondaryPanel.width && mouse.y >= sp.y && mouse.y <= sp.y + panels.secondaryPanel.height;
                     if (inSecondary) {
                         const hitChild = panels.secondaryPanel.childAt(mouse.x - sp.x, mouse.y - sp.y);
                         onSecondaryItem = hitChild !== null && hitChild.objectName !== "dockBg";
                     }
                 }
-                const inEmptySpace = (!onBarItem && !onDrawerOrChrome) || (inBar && !onBarItem) || (panels.secondaryPanel && panels.secondaryPanel.visible && onDrawerOrChrome && !onSecondaryItem);
+                const inEmptySpace = (!onBarItem && !onDrawerOrChrome) || (inBar && !onBarItem) || (inSecondary && !onSecondaryItem);
                 if (inEmptySpace && root.activeSpecialName) {
                     const shortName = root.activeSpecialName.startsWith("special:") ? root.activeSpecialName.slice(8) : root.activeSpecialName;
                     Hypr.dispatch(`togglespecialworkspace ${shortName}`);
