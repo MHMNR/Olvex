@@ -621,7 +621,7 @@ probe_hardware_drivers() {
         elif [[ "$virt_out" =~ (oracle|vbox) ]]; then
             DRIVER_PKGS+=(virtualbox-guest-utils)
         elif [[ "$virt_out" =~ vmware ]]; then
-            DRIVER_PKGS+=(open-vm-tools xf86-video-vmware)
+            DRIVER_PKGS+=(open-vm-tools)
         fi
     fi
 
