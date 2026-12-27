@@ -52,8 +52,8 @@ Item {
 
     function getThemesScriptPath() {
         const candidates = [
-            "/home/abm/Projects/QS-Config/Github/Olvex/scripts/src/olvex/utils/cursor_themes.py",
             Paths.home + "/.local/Olvex/scripts/src/olvex/utils/cursor_themes.py",
+            Paths.home + "/Projects/QS-Config/Github/Olvex/scripts/src/olvex/utils/cursor_themes.py",
             Paths.home + "/Projects/QS-Config/Olvex/scripts/src/olvex/utils/cursor_themes.py"
         ];
         if (typeof CUtils !== "undefined" && typeof CUtils.fileExists === "function") {
@@ -66,8 +66,8 @@ Item {
 
     function getMarketScriptPath() {
         const candidates = [
-            "/home/abm/Projects/QS-Config/Github/Olvex/scripts/src/olvex/utils/cursor_market.py",
             Paths.home + "/.local/Olvex/scripts/src/olvex/utils/cursor_market.py",
+            Paths.home + "/Projects/QS-Config/Github/Olvex/scripts/src/olvex/utils/cursor_market.py",
             Paths.home + "/Projects/QS-Config/Olvex/scripts/src/olvex/utils/cursor_market.py"
         ];
         if (typeof CUtils !== "undefined" && typeof CUtils.fileExists === "function") {

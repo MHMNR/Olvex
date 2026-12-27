@@ -974,6 +974,59 @@ deploy_system_configurations() {
     fi
 }
 
+apply_default_cursor() {
+    local cursor_theme="Bibata-Modern-Classic"
+    local cursor_size="24"
+
+    if [ ! -d "/usr/share/icons/${cursor_theme}" ] && \
+       [ ! -d "/usr/local/share/icons/${cursor_theme}" ] && \
+       [ ! -d "${HOME}/.local/share/icons/${cursor_theme}" ] && \
+       [ ! -d "${HOME}/.icons/${cursor_theme}" ] && \
+       [ ! -d "${HOME}/.cursors/${cursor_theme}" ]; then
+        log_warn "Cursor theme '${cursor_theme}' not found; skipping default cursor apply."
+        return 0
+    fi
+
+    local helper=""
+    if [ -f "${TARGET_LOCAL}/scripts/src/olvex/utils/cursor_themes.py" ]; then
+        helper="${TARGET_LOCAL}/scripts/src/olvex/utils/cursor_themes.py"
+    elif [ -f "${SCRIPT_DIR}/Olvex/scripts/src/olvex/utils/cursor_themes.py" ]; then
+        helper="${SCRIPT_DIR}/Olvex/scripts/src/olvex/utils/cursor_themes.py"
+    fi
+
+    if [ -n "$helper" ] && command -v python3 &>/dev/null; then
+        python3 "$helper" set "$cursor_theme" "$cursor_size" >/dev/null 2>&1 || true
+        log_success "Default cursor '${cursor_theme}' (${cursor_size}px) applied."
+    else
+        for d_path in "${HOME}/.icons/default" "${HOME}/.cursors/default"; do
+            mkdir -p "$d_path"
+            printf '[Icon Theme]\nInherits=%s\n' "$cursor_theme" > "${d_path}/index.theme"
+        done
+        command -v gsettings &>/dev/null && gsettings set org.gnome.desktop.interface cursor-theme "$cursor_theme" 2>/dev/null || true
+        command -v gsettings &>/dev/null && gsettings set org.gnome.desktop.interface cursor-size "$cursor_size" 2>/dev/null || true
+        command -v dconf &>/dev/null && dconf write /org/gnome/desktop/interface/cursor-theme "'${cursor_theme}'" 2>/dev/null || true
+        command -v dconf &>/dev/null && dconf write /org/gnome/desktop/interface/cursor-size "$cursor_size" 2>/dev/null || true
+        command -v hyprctl &>/dev/null && hyprctl setcursor "$cursor_theme" "$cursor_size" 2>/dev/null || true
+        for gtk_dir in "${HOME}/.config/gtk-3.0" "${HOME}/.config/gtk-4.0"; do
+            mkdir -p "$gtk_dir"
+            local ini_path="${gtk_dir}/settings.ini"
+            touch "$ini_path"
+            grep -q '^\[Settings\]' "$ini_path" || printf '[Settings]\n' >> "$ini_path"
+            if grep -q '^gtk-cursor-theme-name=' "$ini_path"; then
+                sed -i "s|^gtk-cursor-theme-name=.*|gtk-cursor-theme-name=${cursor_theme}|" "$ini_path"
+            else
+                echo "gtk-cursor-theme-name=${cursor_theme}" >> "$ini_path"
+            fi
+            if grep -q '^gtk-cursor-theme-size=' "$ini_path"; then
+                sed -i "s|^gtk-cursor-theme-size=.*|gtk-cursor-theme-size=${cursor_size}|" "$ini_path"
+            else
+                echo "gtk-cursor-theme-size=${cursor_size}" >> "$ini_path"
+            fi
+        done
+        log_success "Default cursor '${cursor_theme}' (${cursor_size}px) applied."
+    fi
+}
+
 save_install_configuration() {
     log_info "Writing system installation configuration to /etc/olvex/install.conf..."
     sudo mkdir -p /etc/olvex
@@ -1444,6 +1497,7 @@ execute_all_changes() {
     # 2. Deploy system configurations
     section_header "Configuration Deployment" "[${current_step}/${total_exec_steps}]"
     deploy_system_configurations
+    apply_default_cursor
     ((current_step++))
 
     # 3. Build & Setup Olvex
