@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.1] - 2026-12-27
+
+### Added
+- **Reduce Motion Mode & QS Tile**:
+  - Added strict zero-animation (`Reduce Motion`) support across animations, morph overlays, hover highlights, clock plasma fill, avatar cookie mask, settings tiles, and launcher app grid, plus a dedicated `Reduce Motion` Quick Settings tile (`ExpressiveQsCard.qml`).
+- **Spatial Sky-Luminance Weather Contrast & Demo Time Scrubber**:
+  - Added shader-matched 3-point sky-luminance contrast sampling (`SmallWeather.qml`) using M3 tonal role pairs (zero pure black/white) for weather detail text and grouped right-side hero stats (temperature stays `m3primary`), plus a demo-only `00:00–24:00` time scrubber.
+- **Media Source Auto Mode & `OptionPicker`**:
+  - Added persisted `Auto` mode and manual source selection (`Players.qml`), replaced the custom pill in `MediaMorphOverlay.qml` with a compact `OptionPicker` featuring marquee labels for long titles.
+- **Slider Reset Button & OSK Enhancements**:
+  - Added optional `showResetButton` / `defaultValue` with a dedicated metadata row above the track in `StyledSlider.qml` (excluding brightness/volume), matching docked OSK edge/exclusive-zone gaps and enabling Hyprland blur for `quickshell:osk`.
+- **Installer Default Cursor & VM Auto-Detection**:
+  - Added `apply_default_cursor()` in `setup.sh` to actively apply `Bibata-Modern-Classic` (`hyprctl setcursor`, `gsettings`, `dconf`, `~/.icons/default`, `~/.cursors/default`, GTK 3/4 `settings.ini`) even when `CONF_OVERWRITE=false`.
+  - Added automatic VM detection in `env.lua` and `scripts/olvex` (`QSG_RENDER_LOOP=basic`, `WLR_RENDERER_ALLOW_SOFTWARE=1`, `WLR_NO_HARDWARE_CURSORS=1` in VMs; `threaded` on bare metal).
+
+### Improved & Refactored
+- **Smart NVIDIA & Custom Kernel Header Detection (`setup.sh`)**:
+  - Replaced hardcoded kernel regex with dynamic `/usr/lib/modules/*/pkgbase` scanning, header version-match verification against `pacman -Si`, preservation of existing `nvidia`/`nvidia-open*`/`linux-*-nvidia*` drivers, and conflict guards in `check_package_conflicts()`.
+- **Launcher Prewarm, Sort Persistence & Tooltips**:
+  - Prewarmed launcher `Content` asynchronously after startup (`Wrapper.qml`) to remove first-open delay, persisted `sortMode` via `QtCore` `Settings` (default `"az"`), optically centered the Recents icon, and fixed `sortSlidingTooltip` (`isHovered` + imperative visibility) in `AppList.qml`.
+- **Taskbar Special Workspaces & Empty-Space Dismiss**:
+  - Kept special workspace pills persistent with `ListModel`, fixed scroll cycling between special workspaces, sized pills dynamically (`>= normalMainSize`, `<= 480`), and added pill-excluding empty-space click-to-dismiss (`Bar.qml`, `BarWrapper.qml`, `ActiveWindow.qml`, `ContentWindow.qml`).
+- **Unified Panel Surfaces & Seamless Morphing**:
+  - Unified separate QS Panel, Notification Center, and System Tray backgrounds to `Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha)`, synchronized QS edit-mode enter/expand/reposition animations, and eliminated post-open panel height jumps (`DrawerPillMorph.qml`, `Panels.qml`, `qspanel/`, `notificationcenter/`, `TrayMorphOverlay.qml`).
+- **Cross-Machine Path Cleanup**:
+  - Removed hardcoded `/home/abm/...` `QML2_IMPORT_PATH`/`QML_IMPORT_PATH` pragmas from `shell.qml` and prioritized `Paths.home + "/.local/Olvex/..."` in `AppearanceCursor.qml` and `AppearanceWallpapers.qml`.
+
+### Fixed
+- **Weather Day-Cycle Flow**:
+  - Fixed `Weather.isDay` staying `false` on hardcoded demo sunrise/sunset dates (`Weather.qml`) and `WeatherBg.iIsDay` locking to night after the first cycle (`WeatherBg.qml`).
+- **OSK Split Motion, Hover Targets & `Config.screen` Warnings**:
+  - Fixed docked OSK button hover/click hitboxes, synced physical/visual scaling during dock/floating transitions, enabled split animations for center keys (`N`, `Y`, `6`), and attached `Config.screen` on `OnScreenKeyboardWindow.qml` to silence 11 screen-less config warnings.
+- **QS Panel Edit Mode Clipping & Tile Press**:
+  - Fixed clipped `+` badge on unadded tiles and disabled 1×2 tile press squeeze (`ExpressiveQsCard.qml`, `ExpressiveTile.qml`).
+
+---
+
 ## [1.6.0] - 2026-12-18
 
 ### Added
