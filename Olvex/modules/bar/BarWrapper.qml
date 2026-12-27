@@ -125,6 +125,15 @@ Item {
         }
     }
 
+    onIsHorizontalChanged: {
+        if (content.active) {
+            content.active = false;
+            Qt.callLater(() => {
+                content.active = Qt.binding(() => root.shouldBeVisible || root.visible);
+            });
+        }
+    }
+
     Loader {
         id: content
 
