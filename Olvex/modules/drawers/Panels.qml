@@ -1367,9 +1367,9 @@ Item {
     }
 
     Connections {
-        target: root.Config.qspanel
+        target: GlobalConfig.qspanel
         function onPanelModeChanged() {
-            if (root.Config.qspanel.panelMode !== "separate" && root.visibilities.notificationcenter) {
+            if (GlobalConfig.qspanel.panelMode !== "separate" && root.visibilities.notificationcenter) {
                 root.visibilities.notificationcenter = false;
             }
         }

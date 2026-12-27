@@ -14,7 +14,7 @@ fi
 OLVEX_BACKEND="${SCRIPT_DIR}/olvex-backend.sh"
 OLVEX_SHELL_DEFAULT="${OLVEX_ROOT}/shell.qml"
 
-if [ -d "${OLVEX_ROOT}/build/qml" ]; then
+if [ ! -d "/usr/lib/qt6/qml/Olvex" ] && [ -d "${OLVEX_ROOT}/build/qml" ]; then
     export QML_IMPORT_PATH="${OLVEX_ROOT}/build/qml${QML_IMPORT_PATH:+:${QML_IMPORT_PATH}}"
 fi
 if [ -z "${QSG_RENDER_LOOP:-}" ]; then
