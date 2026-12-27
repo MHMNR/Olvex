@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.2] - 2026-12-27
 
+### Added
+- **Per-Monitor Secondary Panel Assignment**:
+  - Added `bar.secondaryPanel.excludedScreens` in C++ `Olvex.Config` (`barconfig.hpp`, `rootconfig.cpp`), per-screen gating in `Panels.qml`, `Exclusions.qml`, and `Interactions.qml`, and matching **Display Assignment** monitor toggle chips in `TaskbarSecondaryPanel.qml` (and `BarPage.qml`).
+- **Special Workspace Pill Long-Press Morph**:
+  - Long-pressing the special workspace pill (`SpecialWorkspaces.qml`) now morphs into `WorkspaceMorphOverlay.qml` directly in Special Workspace mode with deterministic grid height sizing.
+
 ### Improved & Refactored
 - **Launcher Global Shortcut Dispatcher**:
   - Switched Super-tap launcher bind in `keybinds.lua` from IPC subprocess (`olvex shell drawers toggle launcher`) to direct `hl.dsp.global("olvex:launcher")`.
@@ -18,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Replaced the automatic `start-hyprland` launch prompt in `setup.sh` with a clear reboot recommendation in the deployment and final summaries.
 - **Media Overlay & OptionPicker Rendering Polish**:
   - Removed offscreen FBO layers (`MultiEffect` mask on `MarqueeText`, `ClippingRectangle` on `OptionPicker`), restored scissor clipping during morph, switched `faceText` marquee to GPU `Translate` transform for smooth subpixel motion, and removed glyph-snapping `NativeRendering` on moving labels (`MediaMorphOverlay.qml`, `OptionPicker.qml`).
+- **Unified Bar Pill Press-Hold Physics & Kinetic Push**:
+  - Standardized pixel-consistent press-and-hold scale (`_pressSpan` / `240ms OutBack 1.25`) across all taskbar pills and circles (`Workspaces.qml`, `NotificationPill.qml`, `Bar.qml`, `ActiveWindow.qml`, `MediaMorphOverlay.qml`, `Tray.qml`, `AudioBrightnessCircle.qml`, `OsIcon.qml`), unified `normal ↔ special` workspace morph (`specialMorphProgress`), and restored kinetic cascade push across bar pills and QuickOrb (`AudioBrightnessCircle.qml`, `ActiveWindow.qml`).
+- **Interruptible Morph Overlays**:
+  - Added mid-open source-pill hit-targets (`z: 100`) and mid-close in-flight click absorbers (`z: 99`) across `TrayMorphOverlay.qml`, `WorkspaceMorphOverlay.qml`, `AudioBrightnessMorphOverlay.qml`, and `NotificationMorphOverlay.qml`, plus smooth `morphProgress` color interpolation on interrupt.
+- **QS Panel & Separate Notification Center Polish**:
+  - Reset QS panel pagination back to page 1 on close (`ExpressiveQsCard.qml`), suppressed circular hover/press/ripple mask over the spinning 1x2 power-mode `Cookie12Sided` slider (`ExpressiveTile.qml`), and switched empty separate-mode Notification Center close to a clean in-place fade/scale (`DrawerPillMorph.qml`, `notificationcenter/Wrapper.qml`).
 
 ### Fixed
 - **Stale Plugin Shadowing & `panelMode` Reset**:
@@ -32,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Lowered full-window search backdrop `z` to `-1` in `SystemKeybinds.qml` and `CheatsheetWindow.qml` so search results, clear (`×`), and window close buttons remain clickable.
   - Removed `xf86-video-vmware` (X11-only driver requiring `X-ABI-VIDEODRV_VERSION=25.2`) from `setup.sh` VMware guest packages.
   - Switched `prewarmTimer.running` in `launcher/Wrapper.qml` from `Config.launcher.enabled` to `GlobalConfig.launcher.enabled` to silence screen-less `QQmlTimer` warning.
+- **Super-Key Launcher Global Shortcut (`Shortcuts.qml`)**:
+  - Wired `toggleLauncher()` to both `onPressed` and `onReleased` on `CustomShortcut { name: "launcher" }` so Hyprland's `{ release = true }` `hl.dsp.global("olvex:launcher")` dispatch (`sendReleased`) toggles the launcher reliably.
+- **Notification Pill `+N` Queue Badge & Bar Orientation Crash**:
+  - Animated `+N` badge width/opacity (`chipProgress`) smoothly without layout jumps (`NotificationPill.qml`), fixed duplicate `transform` property error, and deferred `BarWrapper.qml` loader reload on live horizontal↔vertical switch to prevent Qt6 `SIGSEGV`.
 
 ---
 
