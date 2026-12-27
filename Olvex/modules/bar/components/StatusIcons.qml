@@ -163,9 +163,9 @@ StyledRect {
         z: 2
 
         anchors.horizontalCenter: root.isHorizontal ? undefined : parent.horizontalCenter
-        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
-        anchors.bottom: root.isHorizontal ? undefined : parent.bottom
-        anchors.bottomMargin: root.isHorizontal ? 0 : Tokens.spacing.small
+        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : (!notifWing.visible ? parent.verticalCenter : undefined)
+        anchors.bottom: (root.isHorizontal || !notifWing.visible) ? undefined : parent.bottom
+        anchors.bottomMargin: (root.isHorizontal || !notifWing.visible) ? 0 : Tokens.spacing.small
         anchors.right: root.isHorizontal ? parent.right : undefined
         anchors.rightMargin: root.isHorizontal ? Tokens.padding.normal : 0
         width: root.isHorizontal ? implicitWidth : parent.width
@@ -852,7 +852,7 @@ StyledRect {
     component WrappedLoader: Loader {
         required property string name
 
-        asynchronous: true
+        asynchronous: false
         Layout.alignment: Qt.AlignCenter
         visible: active
     }

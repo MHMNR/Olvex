@@ -1345,10 +1345,13 @@ Item {
         }
         function onQspanelChanged() {
             root.drawerStateEpoch += 1;
-            if (root.visibilities.qspanel)
+            if (root.visibilities.qspanel) {
+                if (root.audioBrightnessMorph && (root.audioBrightnessMorph.active || root.audioBrightnessMorph.morphAnimating))
+                    root.audioBrightnessMorph.collapse();
                 root.handleDrawerOpened("qspanel");
-            else
+            } else {
                 root.handleDrawerClosed("qspanel");
+            }
         }
         function onNotificationcenterChanged() {
             root.drawerStateEpoch += 1;

@@ -133,6 +133,9 @@ GridLayout {
         if (!morph || !pill || pill.width <= 0 || pill.height <= 0)
             return;
 
+        if ((!morph.active || morph.phase === "closing") && root.visibilities && root.visibilities.qspanel)
+            root.visibilities.qspanel = false;
+
         const anchor = morph.parent ?? morph;
         const pos = pill.mapToItem(anchor, 0, 0);
         const pos2 = pill.mapToItem(anchor, pill.width, pill.height);

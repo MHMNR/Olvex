@@ -681,31 +681,31 @@ StyledWindow {
                 appLaunchMorph: appLaunchMorphId
                 drawerPillMorph: drawerPillMorph
 
-                qspanel.deformMatrix: utilsBg.rawDeformMatrix
+                qspanel.deformMatrix: !drawerPillMorph.morphEnabled ? utilsBg.rawDeformMatrix : Qt.matrix4x4()
 
                 dashboard.transform: Matrix4x4 {
-                    matrix: dashBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? dashBg.deformMatrix : Qt.matrix4x4()
                 }
                 launcher.transform: Matrix4x4 {
-                    matrix: launcherBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? launcherBg.deformMatrix : Qt.matrix4x4()
                 }
                 wallpaperSelector.transform: Matrix4x4 {
-                    matrix: wallpaperSelectorBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? wallpaperSelectorBg.deformMatrix : Qt.matrix4x4()
                 }
                 powermenu.transform: Matrix4x4 {
-                    matrix: powermenuBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? powermenuBg.deformMatrix : Qt.matrix4x4()
                 }
                 notifications.transform: Matrix4x4 {
-                    matrix: notifsBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? notifsBg.deformMatrix : Qt.matrix4x4()
                 }
                 qspanel.transform: Matrix4x4 {
-                    matrix: utilsBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? utilsBg.deformMatrix : Qt.matrix4x4()
                 }
                 notificationcenter.transform: Matrix4x4 {
-                    matrix: notifCenterBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? notifCenterBg.deformMatrix : Qt.matrix4x4()
                 }
                 popouts.transform: Matrix4x4 {
-                    matrix: popoutBg.deformMatrix
+                    matrix: !drawerPillMorph.morphEnabled ? popoutBg.deformMatrix : Qt.matrix4x4()
                 }
             }
 

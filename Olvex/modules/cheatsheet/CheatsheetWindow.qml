@@ -313,14 +313,15 @@ Item {
         }
     }
 
-    // ── Click outside searchbar anywhere in the window to collapse it ──
+    // ── Click empty space outside searchbar to unfocus (collapse only when empty; never block header buttons) ──
     MouseArea {
         anchors.fill: parent
-        z: 80
+        z: -1
         visible: searchPill.searchActive
         onClicked: {
-            searchPill.searchExpanded = false;
             searchInput.focus = false;
+            if (searchInput.text.length === 0)
+                searchPill.searchExpanded = false;
         }
     }
 
