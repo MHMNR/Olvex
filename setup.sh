@@ -537,15 +537,61 @@ probe_hardware_drivers() {
     if echo "$gpu_lines" | grep -qi "nvidia"; then
         HAS_NVIDIA=true
         DETECTED_HARDWARE+=("NVIDIA GPU")
-        
-        # Detect installed kernels for matching headers
-        local installed_kernels
-        installed_kernels="$(pacman -Qq 2>/dev/null | grep -E '^linux(-lts|-zen|-hardened|-cachyos|-cachyos-lts)?$' || true)"
-        for k in $installed_kernels; do
-            DRIVER_PKGS+=("${k}-headers")
-        done
-        DRIVER_PKGS+=(nvidia-dkms dkms nvidia-utils egl-wayland libva-nvidia-driver)
-        if [ "$is_multilib" = true ]; then
+
+        local installed_pkgs_nv
+        installed_pkgs_nv="$(pacman -Qq 2>/dev/null || true)"
+
+        # Check if a working NVIDIA kernel driver is already installed (Arch, CachyOS, open, legacy DKMS)
+        local existing_nv_drv
+        existing_nv_drv="$(echo "$installed_pkgs_nv" | grep -E '^(nvidia|nvidia-lts|nvidia-zen|nvidia-dkms|nvidia-open|nvidia-open-lts|nvidia-open-dkms|linux-.*-nvidia(-open)?|nvidia-[0-9]+xx-dkms)$' | head -n1 || true)"
+
+        if [ -n "$existing_nv_drv" ]; then
+            log_info "Detected existing NVIDIA driver '$existing_nv_drv' — preserving it (skipping nvidia-dkms & headers)."
+        else
+            # Dynamically inspect installed kernels via /usr/lib/modules/*/pkgbase (supports any custom kernel)
+            local valid_dkms_kernels=0
+            local pkgbase_file mod_dir kpkg kver repo_ver
+            for pkgbase_file in /usr/lib/modules/*/pkgbase; do
+                [ -f "$pkgbase_file" ] || continue
+                mod_dir="$(dirname "$pkgbase_file")"
+                kpkg="$(tr -d '[:space:]' < "$pkgbase_file")"
+                [ -n "$kpkg" ] || continue
+
+                if [ -d "${mod_dir}/build" ]; then
+                    valid_dkms_kernels=$((valid_dkms_kernels + 1))
+                    continue
+                fi
+
+                local hpkg="${kpkg}-headers"
+                if ! pacman -Si "$hpkg" &>/dev/null; then
+                    log_warn "Headers package '${hpkg}' not found in enabled repos for kernel '${kpkg}'; skipping it."
+                    continue
+                fi
+
+                kver="$(pacman -Q "$kpkg" 2>/dev/null | awk '{print $2}' || true)"
+                repo_ver="$(pacman -Si "$hpkg" 2>/dev/null | awk -F': *' '/^Version/{print $2; exit}' || true)"
+                if [ -n "$kver" ] && [ -n "$repo_ver" ] && [ "$kver" != "$repo_ver" ]; then
+                    log_warn "Version mismatch for '${kpkg}' (installed: ${kver}) vs '${hpkg}' (repo: ${repo_ver}). Upgrade system first (-Syu); skipping '${hpkg}' to prevent broken DKMS."
+                    continue
+                fi
+
+                DRIVER_PKGS+=("$hpkg")
+                valid_dkms_kernels=$((valid_dkms_kernels + 1))
+            done
+
+            if [ "$valid_dkms_kernels" -gt 0 ]; then
+                DRIVER_PKGS+=(nvidia-dkms dkms)
+            else
+                log_warn "No matching kernel headers available — skipping nvidia-dkms to avoid build failure. Install matching headers/driver manually after setup."
+            fi
+        fi
+
+        # Userspace Wayland libs (preserve legacy/variant nvidia-*-utils if already installed)
+        if ! echo "$installed_pkgs_nv" | grep -Eq '^nvidia(-[0-9]+xx)?-utils$'; then
+            DRIVER_PKGS+=(nvidia-utils)
+        fi
+        DRIVER_PKGS+=(egl-wayland libva-nvidia-driver)
+        if [ "$is_multilib" = true ] && ! echo "$installed_pkgs_nv" | grep -Eq '^lib32-nvidia(-[0-9]+xx)?-utils$'; then
             DRIVER_PKGS+=(lib32-nvidia-utils)
         fi
     fi
@@ -739,6 +785,17 @@ check_package_conflicts() {
         log_warn "Notice: Installed 'ttf-material-symbols-variable-git' provides and conflicts with 'ttf-material-symbols-variable'."
         log_info "Preserving existing 'ttf-material-symbols-variable-git'."
         ALL_MISSING_PKGS=("${ALL_MISSING_PKGS[@]/ttf-material-symbols-variable/}")
+    fi
+
+    # Never prompt to replace an existing working NVIDIA kernel driver with nvidia-dkms
+    local existing_nv_pkg
+    existing_nv_pkg="$(echo "$installed_pkgs" | grep -E '^(nvidia|nvidia-lts|nvidia-zen|nvidia-open|nvidia-open-lts|nvidia-open-dkms|linux-.*-nvidia(-open)?|nvidia-[0-9]+xx-dkms)$' | head -n1 || true)"
+    if [ -n "$existing_nv_pkg" ]; then
+        if [[ " ${ALL_MISSING_PKGS[*]:-} " =~ " nvidia-dkms " ]]; then
+            log_info "Preserving existing NVIDIA driver '$existing_nv_pkg' (skipping 'nvidia-dkms')."
+            ALL_MISSING_PKGS=("${ALL_MISSING_PKGS[@]/nvidia-dkms/}")
+            ALL_MISSING_PKGS=("${ALL_MISSING_PKGS[@]/dkms/}")
+        fi
     fi
 
     # Check repository conflict metadata for each package in ALL_MISSING_PKGS
