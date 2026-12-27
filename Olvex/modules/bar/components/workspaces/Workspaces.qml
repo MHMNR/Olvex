@@ -209,9 +209,10 @@ StyledRect {
     }
 
     onActiveWsIdChanged: wsPulseAnim.restart()
+    onOnSpecialChanged: wsPulseAnim.restart()
 
     readonly property real wsKineticImpulse: {
-        const delta = (typeof root.expansionDelta === "number" && !isNaN(root.expansionDelta)) ? root.expansionDelta : 0;
+        const delta = (!root.onSpecial && typeof root.expansionDelta === "number" && !isNaN(root.expansionDelta)) ? root.expansionDelta : 0;
         return Math.min(24, Math.max(root.wsPulseForce, delta * 0.28));
     }
 
@@ -222,6 +223,11 @@ StyledRect {
         when: root.bar !== null
     }
 
+    property real specialMorphProgress: root.onSpecial ? 1.0 : 0.0
+    Behavior on specialMorphProgress {
+        Anim { type: Anim.DefaultSpatial }
+    }
+
     readonly property real normalMainSize: (root.isHorizontal ? layout.implicitWidth : layout.implicitHeight) + Tokens.padding.small * 2
     readonly property real targetSpecialMainSize: {
         if (!specialWs.item)
@@ -229,17 +235,16 @@ StyledRect {
         const raw = (root.isHorizontal ? specialWs.item.totalContentWidth : specialWs.item.totalContentHeight) + Tokens.padding.small * 2;
         return Math.max(normalMainSize, Math.min(raw, 480));
     }
-    property real specialMainSize: targetSpecialMainSize
-    Behavior on specialMainSize {
-        Anim { type: Anim.DefaultSpatial }
+    property real liveSpecialMainSize: targetSpecialMainSize
+    Behavior on liveSpecialMainSize {
+        enabled: root.onSpecial && root.specialMorphProgress > 0.99
+        Anim { type: Anim.FastSpatial }
     }
 
-    implicitWidth: isHorizontal
-        ? (root.onSpecial ? specialMainSize : normalMainSize)
-        : Tokens.sizes.bar.innerWidth
-    implicitHeight: isHorizontal
-        ? Tokens.sizes.bar.innerWidth
-        : (root.onSpecial ? specialMainSize : normalMainSize)
+    readonly property real effectiveMainSize: normalMainSize + (liveSpecialMainSize - normalMainSize) * specialMorphProgress
+
+    implicitWidth: isHorizontal ? effectiveMainSize : Tokens.sizes.bar.innerWidth
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : effectiveMainSize
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
     width: implicitWidth
@@ -275,8 +280,8 @@ StyledRect {
 
     Item {
         anchors.fill: parent
-        scale: root.onSpecial ? 0.8 : 1
-        opacity: root.onSpecial ? 0.5 : 1
+        scale: 1.0 - 0.2 * root.specialMorphProgress
+        opacity: 1.0 - 0.5 * root.specialMorphProgress
         visible: !root.fullscreen
 
         layer.enabled: root.blur > 0
@@ -366,44 +371,29 @@ StyledRect {
                     Hypr.dispatch("workspace r+1");
             }
         }
-
-        Behavior on scale {
-            Anim {}
-        }
-
-        Behavior on opacity {
-            Anim {}
-        }
     }
 
     Loader {
         id: specialWs
 
-        asynchronous: true
+        asynchronous: false
 
         anchors.fill: parent
         anchors.margins: Tokens.padding.small
 
-        active: root.onSpecial || opacity > 0
+        active: root.onSpecial || root.specialMorphProgress > 0.001
         enabled: root.onSpecial
-        visible: opacity > 0.001
+        visible: root.specialMorphProgress > 0.001
 
-        scale: root.onSpecial ? 1 : 0.5
-        opacity: root.onSpecial ? 1 : 0
+        transformOrigin: root.isHorizontal ? Item.Left : Item.Top
+        scale: 0.5 + 0.5 * root.specialMorphProgress
+        opacity: root.specialMorphProgress
 
         sourceComponent: SpecialWorkspaces {
             screen: root.screen
             isHorizontal: root.isHorizontal
             workspaceMorph: root.workspaceMorph
             pillItem: root
-        }
-
-        Behavior on scale {
-            Anim {}
-        }
-
-        Behavior on opacity {
-            Anim {}
         }
     }
 

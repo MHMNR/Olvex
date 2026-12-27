@@ -538,7 +538,7 @@ Item {
     Binding {
         target: root.bar
         property: "audioPushForce"
-        value: 0
+        value: audioCircle.audioDownwardForce
         when: root.bar !== undefined && root.bar !== null
     }
 
@@ -609,7 +609,7 @@ Item {
         readonly property real p: root.animatedMorphProgress
         readonly property real n: root.animatedNotifProgress
         readonly property real mainSpan: root.isHorizontal ? root.width : root.height
-        readonly property real activeNotifMinNeeded: Math.max(root.notifReserve, Math.min(256, notifPill.targetMainSpan) + Tokens.spacing.normal)
+        readonly property real activeNotifMinNeeded: Math.max(root.notifReserve, Math.min(256, notifPill.animatedMainSpan) + Tokens.spacing.normal)
         property real latchedNotifMinNeeded: root.isNotificationPushed ? activeNotifMinNeeded : root.notifReserve
         onActiveNotifMinNeededChanged: {
             if (root.isNotificationPushed)

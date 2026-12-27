@@ -524,6 +524,21 @@ Item {
         }
     }
 
+    // Source tray circle hit-target: allows clicking bar circle anytime (mid-open, open, mid-close) to toggle/interrupt
+    MouseArea {
+        x: root.startX
+        y: root.startY
+        width: root.startW
+        height: root.startH
+        z: 100
+        enabled: root.active || root.morphAnimating
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mouse => {
+            mouse.accepted = true;
+            root.toggle(root.sourcePillItem);
+        }
+    }
+
     // Clip slide origin to exclusive-zone + gap boundary in classic mode
     Item {
         id: classicClip
@@ -556,7 +571,7 @@ Item {
             const endCol = Qt.alpha(Colours.shellTint, Colours.darkBaseAlpha);
             const t = root.isClassicMode
                 ? 1.0
-                : Math.max(0.0, Math.min(1.0, root.closingDown ? (1.0 - root.closeT) : (root.morphAnimating ? root.morphProgress : 1.0)));
+                : Math.max(0.0, Math.min(1.0, root.morphAnimating ? root.morphProgress : 1.0));
             return root.lerpColor(startCol, endCol, t);
         }
         border.width: 0
@@ -568,6 +583,18 @@ Item {
         MouseArea {
             anchors.fill: parent
             z: 0
+        }
+
+        // In-flight click absorber: clicking shrinking card during collapse interrupts and re-opens
+        MouseArea {
+            z: 99
+            anchors.fill: parent
+            enabled: root.closingDown
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => {
+                mouse.accepted = true;
+                root.open(root.sourcePillItem);
+            }
         }
 
         // Source tray circle glyph (used when closing from menu view)

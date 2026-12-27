@@ -935,7 +935,7 @@ Item {
             }
 
             readonly property real barCascadeForce: (root.bar && typeof root.bar.cascadeForce === "number" && !isNaN(root.bar.cascadeForce)) ? root.bar.cascadeForce : 0
-            readonly property real targetBadgeShift: overflowBadge.islandExpanded ? 0 : (barCascadeForce * 0.58 + root.olderCascadeOffset * 0.5)
+            readonly property real targetBadgeShift: overflowBadge.islandExpanded ? (barCascadeForce * 0.42) : (barCascadeForce * 0.58 + root.olderCascadeOffset * 0.5)
             property real animatedBadgeShift: targetBadgeShift
             Behavior on animatedBadgeShift {
                 NumberAnimation {
@@ -951,19 +951,23 @@ Item {
                 }
             ]
 
+            readonly property real _pressSpan: Math.max(40, Math.max(width, height))
+            readonly property real _pressFirstTarget: Math.max(0.95, 1.0 - 4.0 / _pressSpan)
+            readonly property real _pressHoldTarget: Math.max(0.91, 1.0 - 7.0 / _pressSpan)
+
             SequentialAnimation {
                 id: badgePressDownAnim
                 NumberAnimation {
                     target: overflowBadge
                     property: "badgePressScale"
-                    to: 0.90
+                    to: overflowBadge._pressFirstTarget
                     duration: 85
                     easing.type: Easing.OutCubic
                 }
                 NumberAnimation {
                     target: overflowBadge
                     property: "badgePressScale"
-                    to: 0.80
+                    to: overflowBadge._pressHoldTarget
                     duration: 580
                     easing.type: Easing.OutExpo
                 }
@@ -974,9 +978,9 @@ Item {
                 target: overflowBadge
                 property: "badgePressScale"
                 to: 1.0
-                duration: 280
+                duration: 240
                 easing.type: Easing.OutBack
-                easing.overshoot: 1.45
+                easing.overshoot: 1.25
             }
 
             SequentialAnimation {
@@ -1073,9 +1077,27 @@ Item {
 
                 Rectangle {
                     id: islandQueueChip
-                    visible: root.olderNotifs.length > 0 && overflowBadge.expandedSpan > 110
+                    readonly property int queueLen: root.olderNotifs.length
+                    property int displayCount: 0
+                    onQueueLenChanged: {
+                        if (queueLen > 0)
+                            displayCount = queueLen;
+                    }
+                    Component.onCompleted: {
+                        if (queueLen > 0)
+                            displayCount = queueLen;
+                    }
+                    readonly property bool showChip: queueLen > 0 && overflowBadge.expandedSpan > 110
+                    property real chipProgress: showChip ? 1.0 : 0.0
+                    Behavior on chipProgress {
+                        Anim { type: Anim.FastSpatial }
+                    }
+                    visible: chipProgress > 0.01
+                    opacity: chipProgress
+                    transformOrigin: Item.Center
+                    scale: 0.65 + 0.35 * chipProgress
                     height: 18
-                    width: visible ? Math.max(22, islandQueueText.implicitWidth + 10) : 0
+                    width: Math.max(22, islandQueueText.implicitWidth + 10)
                     radius: height / 2
                     color: Colours.palette.m3primaryContainer
                     border.width: 0
@@ -1086,7 +1108,7 @@ Item {
                     StyledText {
                         id: islandQueueText
                         anchors.centerIn: parent
-                        text: "+" + root.olderNotifs.length
+                        text: "+" + islandQueueChip.displayCount
                         textPointSize: Tokens.font.size.smaller - 1
                         font.family: Tokens.font.family.mono
                         font.weight: Font.Bold
@@ -1096,7 +1118,7 @@ Item {
 
                 Item {
                     id: islandTextFrame
-                    readonly property real trailingReserved: islandQueueChip.visible ? ((root.isHorizontal ? islandQueueChip.width : islandQueueChip.height) + 14) : 10
+                    readonly property real trailingReserved: 10 + ((root.isHorizontal ? islandQueueChip.width : islandQueueChip.height) + 4) * islandQueueChip.chipProgress
                     x: root.isHorizontal ? (islandIconFrame.x + islandIconFrame.width + 8) : 2
                     y: root.isHorizontal ? 2 : (islandIconFrame.y + islandIconFrame.height + 8)
                     width: Math.max(0, root.isHorizontal ? (parent.width - trailingReserved - x) : (parent.width - 4))

@@ -138,6 +138,31 @@ Item {
         }
     }
 
+    property real audioDownwardForce: 0
+    SequentialAnimation {
+        id: audioPulseAnim
+        NumberAnimation {
+            target: root
+            property: "audioDownwardForce"
+            from: 0
+            to: 16
+            duration: 110
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "audioDownwardForce"
+            from: 16
+            to: 0
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
+    }
+    onShouldBeVisibleChanged: {
+        if (shouldBeVisible)
+            audioPulseAnim.restart();
+    }
+
     readonly property real kineticShift: {
         if (!root.bar) return 0;
         const force = (typeof root.bar.cascadeForce === "number" && !isNaN(root.bar.cascadeForce)) ? root.bar.cascadeForce : 0;
