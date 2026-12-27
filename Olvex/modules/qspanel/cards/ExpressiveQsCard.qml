@@ -63,6 +63,12 @@ StyledRect {
     readonly property bool isPanelOpen: Boolean(root.visibilities && root.visibilities.qspanel)
     onIsPanelOpenChanged: {
         if (isPanelOpen) {
+            if (pageResetTimer.running) {
+                pageResetTimer.stop();
+                root.currentPage = 0;
+                gridSnapAnim.stop();
+                gridPager.trackX = 0;
+            }
             if (root.warpTilePresent)
                 warpOpenDeferTimer.restart();
         } else {
@@ -76,6 +82,21 @@ StyledRect {
             toastResetTimer.stop();
             root.props.expansionActive = "";
             root.props.expansionSourceItem = null;
+            if (root.currentPage !== 0)
+                pageResetTimer.restart();
+        }
+    }
+
+    Timer {
+        id: pageResetTimer
+        interval: 340
+        repeat: false
+        onTriggered: {
+            if (!root.isPanelOpen) {
+                root.currentPage = 0;
+                gridSnapAnim.stop();
+                gridPager.trackX = 0;
+            }
         }
     }
     // ── Edit Mode Shared-Element Morph State ────────────────────────────────

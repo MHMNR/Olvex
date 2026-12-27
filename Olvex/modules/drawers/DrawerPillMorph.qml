@@ -45,6 +45,7 @@ Item {
         property int animGeneration: 0
         property int _runningGen: 0
         property bool isInterrupt: false
+        property bool inPlaceClose: false
         property Item activeTarget: null
         readonly property bool animating: phase !== "idle"
 
@@ -193,7 +194,7 @@ Item {
                 target: slot.activeTarget
                 property: "morphContentOpacity"
                 to: 0.0
-                duration: Math.max(1, Math.round(root.closeDur * 0.36))
+                duration: slot.inPlaceClose ? Math.max(1, Math.round(root.closeDur * 0.68)) : Math.max(1, Math.round(root.closeDur * 0.36))
                 easing.type: Easing.OutCubic
             }
             SequentialAnimation {
@@ -201,7 +202,7 @@ Item {
                 NumberAnimation {
                     target: slot.activeTarget
                     property: "morphPillOpacity"
-                    to: 1.0
+                    to: slot.inPlaceClose ? 0.0 : 1.0
                     duration: Math.max(1, Math.round(root.closeDur * 0.62))
                     easing.type: Easing.OutCubic
                 }
@@ -214,6 +215,7 @@ Item {
                 root.resetDrawerVisualState(d);
                 slot.activeTarget = null;
                 slot.isInterrupt = false;
+                slot.inPlaceClose = false;
                 slot.phase = "idle";
             }
         }
@@ -274,6 +276,8 @@ Item {
             return;
         drawer.morphActive = false;
         drawer.morphAnimating = false;
+        if (drawer.morphFadeOut !== undefined)
+            drawer.morphFadeOut = false;
         drawer.morphPillOpacity = 0.0;
         drawer.morphContentOpacity = 1.0;
         drawer.morphSourceItem = null;
@@ -624,6 +628,7 @@ Item {
                 s.closeAnim.stop();
                 s.activeTarget = null;
                 s.isInterrupt = false;
+                s.inPlaceClose = false;
                 s.phase = "idle";
                 resetDrawerVisualState(drawerFor(s.drawerName));
             }
@@ -636,6 +641,8 @@ Item {
         if (!s || !s.animating)
             return false;
         if (s.phase === "closing") {
+            if (s.inPlaceClose)
+                return false;
             startOpen(name, null, null, null, true);
             return true;
         }
@@ -740,6 +747,9 @@ Item {
 
         if (d._warmedUp !== undefined)
             d._warmedUp = true;
+        s.inPlaceClose = false;
+        if (d.morphFadeOut !== undefined)
+            d.morphFadeOut = false;
         d.morphActive = true;
 
         if (Visibilities.bulkShowAllActive) {
@@ -831,13 +841,16 @@ Item {
         if (!anyRemainingOpen)
             root.bentoLayoutActive = false;
 
+        const notifEmpty = (name === "notificationcenter")
+            && (!Notifs || !Notifs.list || Notifs.list.every(n => !n || n.closed));
         const pr = (bar && bar.shouldBeVisible && bar.getPillRect) ? bar.getPillRect(name, root) : null;
-        if (!pr || root.noAnimations) {
+        if ((!pr && !notifEmpty) || root.noAnimations) {
             if (visibilities[name])
                 visibilities[name] = false;
             resetDrawerVisualState(d);
             s.activeTarget = null;
             s.isInterrupt = false;
+            s.inPlaceClose = false;
             s.phase = "idle";
             return;
         }
@@ -845,6 +858,9 @@ Item {
         s._runningGen = s.animGeneration;
         s.activeTarget = d;
         s.isInterrupt = Boolean(fromMidOpen);
+        s.inPlaceClose = notifEmpty;
+        if (d.morphFadeOut !== undefined)
+            d.morphFadeOut = notifEmpty;
 
         if (!fromMidOpen) {
             const dw = d.width > 0 ? d.width : (d.implicitWidth > 0 ? d.implicitWidth : d.morphW);
@@ -858,24 +874,35 @@ Item {
             d.morphPillOpacity = 0.0;
         }
 
-        d.morphSourceItem = pr.item ?? null;
-        d.morphStartW = pr.w;
-        d.morphStartH = pr.h;
-        d.morphPillColor = pr.color ?? Colours.tileSurface;
-        if (d.morphOriginCorner !== undefined) {
-            const barPos = (bar && bar.position) ? bar.position : "left";
-            const rightSide = (pr.x + pr.w * 0.5) > ((root.width > 0 ? root.width : 1920) * 0.5);
-            d.morphOriginCorner = (barPos === "right")
-                ? "bottomRight"
-                : (barPos === "top" ? (rightSide ? "topRight" : "topLeft") : (barPos === "bottom" && rightSide ? "bottomRight" : "bottomLeft"));
-        }
-        d.morphAnimating = true;
+        if (notifEmpty) {
+            d.morphSourceItem = null;
+            d.morphAnimating = true;
 
-        s.targetX = pr.x;
-        s.targetY = pr.y;
-        s.targetW = pr.w;
-        s.targetH = pr.h;
-        s.targetR = Math.min(pr.radius ?? Tokens.rounding.full, Math.min(pr.w, pr.h) / 2);
+            s.targetX = d.morphX;
+            s.targetY = d.morphY;
+            s.targetW = d.morphW;
+            s.targetH = d.morphH;
+            s.targetR = root.drawerRounding;
+        } else {
+            d.morphSourceItem = pr.item ?? null;
+            d.morphStartW = pr.w;
+            d.morphStartH = pr.h;
+            d.morphPillColor = pr.color ?? Colours.tileSurface;
+            if (d.morphOriginCorner !== undefined) {
+                const barPos = (bar && bar.position) ? bar.position : "left";
+                const rightSide = (pr.x + pr.w * 0.5) > ((root.width > 0 ? root.width : 1920) * 0.5);
+                d.morphOriginCorner = (barPos === "right")
+                    ? "bottomRight"
+                    : (barPos === "top" ? (rightSide ? "topRight" : "topLeft") : (barPos === "bottom" && rightSide ? "bottomRight" : "bottomLeft"));
+            }
+            d.morphAnimating = true;
+
+            s.targetX = pr.x;
+            s.targetY = pr.y;
+            s.targetW = pr.w;
+            s.targetH = pr.h;
+            s.targetR = Math.min(pr.radius ?? Tokens.rounding.full, Math.min(pr.w, pr.h) / 2);
+        }
 
         s.phase = "closing";
 

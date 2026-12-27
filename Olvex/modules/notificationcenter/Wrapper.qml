@@ -20,6 +20,7 @@ Item {
     property real offsetScale: (shouldBeActive && contentReady) ? 0 : 1
     property bool morphActive: false
     property bool morphAnimating: false
+    property bool morphFadeOut: false
     property real morphX: 0
     property real morphY: 0
     property real morphW: 380
@@ -106,7 +107,7 @@ Item {
         Component.onCompleted: isReady = false
         radius: root.morphActive ? root.morphRadius : 0
         color: {
-            if (!root.morphActive)
+            if (!root.morphActive || root.morphFadeOut)
                 return "transparent";
             if (root.isSeparateMode) {
                 if (!root.morphAnimating)
@@ -131,7 +132,9 @@ Item {
             asynchronous: !root.morphActive && !root.shouldBeActive
             active: root.enabled && (root._warmedUp || root.shouldBeActive || root.morphActive || root.visible)
             opacity: root.morphActive ? root.morphContentOpacity : 1.0
-            scale: root.morphActive ? (0.82 + 0.18 * root.morphContentOpacity) : 1.0
+            scale: root.morphActive
+                ? (root.morphFadeOut ? (0.92 + 0.08 * root.morphContentOpacity) : (0.82 + 0.18 * root.morphContentOpacity))
+                : 1.0
             transformOrigin: Item.Center
 
             sourceComponent: Content {
@@ -150,7 +153,7 @@ Item {
             color: (pillEchoSource.sourceItem !== null) ? "transparent" : root.morphPillColor
             border.width: 0
             border.color: "transparent"
-            opacity: root.morphActive ? root.morphPillOpacity : 0
+            opacity: (root.morphActive && !root.morphFadeOut) ? root.morphPillOpacity : 0
             visible: opacity > 0.001
 
             Item {
@@ -162,7 +165,7 @@ Item {
                 ShaderEffectSource {
                     id: pillEchoSource
                     anchors.fill: parent
-                    sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating) ? root.morphSourceItem : null
+                    sourceItem: (root.Window.window !== null && root.morphActive && root.morphAnimating && !root.morphFadeOut) ? root.morphSourceItem : null
                     hideSource: sourceItem !== null
                     live: true
                     smooth: true

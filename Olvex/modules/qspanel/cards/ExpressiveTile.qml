@@ -481,10 +481,16 @@ StyledRect {
         required property string iconName
         required property bool isActive
 
+        readonly property real btnFrac: btnIndex === 0 ? 0.0 : (btnIndex === 2 ? 1.0 : 0.5)
+        readonly property bool suppressHighlight: isActive || Math.abs(powerSliderRow.indicatorFrac - btnFrac) < 0.25
+
         StateLayer {
             anchors.fill: parent
             radius: parent.height / 2
             preventStealing: false
+            showHoverBackground: !profBtn.suppressHighlight
+            showPressBackground: !profBtn.suppressHighlight
+            showRipple: !profBtn.suppressHighlight
             color: profBtn.isActive ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
             onPressedChanged: root._powerBtnPressed = pressed
             onClicked: PowerProfiles.profile = profBtn.profileValue
