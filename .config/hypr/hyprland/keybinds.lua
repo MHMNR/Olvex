@@ -57,7 +57,7 @@ create_bind(vars.kbLauncher, function()
         super_combo_used = false
         return
     end
-    hl.dispatch(hl.dsp.exec_cmd("olvex shell drawers toggle launcher"))
+    hl.dispatch(hl.dsp.global("olvex:launcher"))
 end, { release = true })
 create_bind(vars.kbSession, hl.dsp.global("olvex:session"))
 create_bind(vars.kbShowSidebar, hl.dsp.global("olvex:sidebar"))

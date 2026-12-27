@@ -62,17 +62,16 @@ Item {
         NumberAnimation { target: root; property: "y"; to: 0; duration: Tokens.anim.durations.normal || 300; easing.type: Easing.OutCubic }
     }
 
-    // Click outside to collapse searchbar
+    // Click empty space to unfocus searchbar (collapse only when empty; never steal result clicks)
     MouseArea {
         id: searchBackdrop
         anchors.fill: parent
-        z: 5
+        z: -1
         visible: searchPill.searchActive
         onClicked: {
-            searchPill.searchExpanded = false;
-            searchInput.text = "";
-            Keybinds.query = "";
             searchInput.focus = false;
+            if (searchInput.text.length === 0)
+                searchPill.searchExpanded = false;
         }
     }
 
@@ -733,21 +732,34 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                spacing: Tokens.spacing.extraSmall
+                                spacing: 0
 
-                                StyledRect {
-                                    implicitWidth: dispTag.implicitWidth + 8
-                                    implicitHeight: 18
-                                    radius: Tokens.rounding.full
-                                    color: Qt.alpha(Colours.palette.m3primary, 0.14)
+                                StyledText {
+                                    id: dispTag
+                                    readonly property bool showDisp: itemHover.containsMouse && (bindCard.modelData.dispatcher || "").length > 0
+                                    readonly property real animScale: GlobalConfig.appearance?.anim?.durations?.scale ?? 1.0
+                                    visible: (bindCard.modelData.dispatcher || "").length > 0 && (showDisp || opacity > 0.01)
+                                    clip: true
+                                    Layout.preferredWidth: showDisp ? implicitWidth : 0
+                                    opacity: showDisp ? 1.0 : 0.0
+                                    text: (bindCard.modelData.dispatcher || "") + ((bindCard.modelData.arg || "").length > 0 ? " · " : "")
+                                    color: Colours.palette.m3primary
+                                    textPointSize: Tokens.font.size.small
+                                    font.weight: Font.DemiBold
 
-                                    StyledText {
-                                        id: dispTag
-                                        anchors.centerIn: parent
-                                        text: bindCard.modelData.dispatcher
-                                        color: Colours.palette.m3primary
-                                        textPointSize: 10
-                                        font.weight: Font.DemiBold
+                                    Behavior on Layout.preferredWidth {
+                                        enabled: dispTag.animScale > 0.0
+                                        NumberAnimation {
+                                            duration: Math.round(200 * dispTag.animScale)
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+                                    Behavior on opacity {
+                                        enabled: dispTag.animScale > 0.0
+                                        NumberAnimation {
+                                            duration: Math.round(160 * dispTag.animScale)
+                                            easing.type: Easing.OutCubic
+                                        }
                                     }
                                 }
 
