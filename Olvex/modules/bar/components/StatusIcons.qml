@@ -124,14 +124,14 @@ StyledRect {
 
     clip: true
     implicitWidth: isHorizontal ? (pillLayout.implicitWidth + Tokens.padding.normal + (notifWing.visible ? 0 : Tokens.padding.normal)) : Tokens.sizes.bar.innerWidth
-    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (pillLayout.implicitHeight + Tokens.spacing.small + (notifWing.visible ? 0 : Tokens.spacing.small))
+    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (pillLayout.implicitHeight + Tokens.padding.normal + (notifWing.visible ? 0 : Tokens.padding.normal))
 
     // Pill background: covers full pill normally, smoothly retracts to system icons while notif wing is detached into card
     StyledRect {
         id: pillBg
         z: 0
         readonly property real wingInset: (root.hiddenByNotifMorph && notifWing.visible)
-            ? Math.max(0, (root.isHorizontal ? notifWing.width : notifWing.height) - (root.isHorizontal ? Tokens.padding.normal : Tokens.spacing.small))
+            ? Math.max(0, (root.isHorizontal ? notifWing.width : notifWing.height) - Tokens.padding.normal)
             : 0
         property real animatedWingInset: wingInset
         Behavior on animatedWingInset {
@@ -165,7 +165,7 @@ StyledRect {
         anchors.horizontalCenter: root.isHorizontal ? undefined : parent.horizontalCenter
         anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : (!notifWing.visible ? parent.verticalCenter : undefined)
         anchors.bottom: (root.isHorizontal || !notifWing.visible) ? undefined : parent.bottom
-        anchors.bottomMargin: (root.isHorizontal || !notifWing.visible) ? 0 : Tokens.spacing.small
+        anchors.bottomMargin: (root.isHorizontal || !notifWing.visible) ? 0 : Tokens.padding.normal
         anchors.right: root.isHorizontal ? parent.right : undefined
         anchors.rightMargin: root.isHorizontal ? Tokens.padding.normal : 0
         width: root.isHorizontal ? implicitWidth : parent.width
@@ -351,12 +351,12 @@ StyledRect {
             Layout.alignment: Qt.AlignCenter
             Layout.fillWidth: !root.isHorizontal
             Layout.fillHeight: root.isHorizontal
-            readonly property real spacing: Tokens.spacing.extraSmall
+            readonly property real spacing: Tokens.spacing.small
             columns: root.isHorizontal ? -1 : 1
             rows: root.isHorizontal ? 1 : -1
             flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-            rowSpacing: Tokens.spacing.extraSmall
-            columnSpacing: Tokens.spacing.extraSmall
+            rowSpacing: Tokens.spacing.small
+            columnSpacing: Tokens.spacing.small
 
         // Notification indicator w/ unread badge (clicks bubble to StatusIcons -> opens combined qspanel)
         WrappedLoader {
@@ -749,10 +749,10 @@ StyledRect {
             }
         }
 
-        // Battery icon
+        // Battery icon (falls back to current power mode icon when no battery is present)
         WrappedLoader {
             name: "battery"
-            active: Config.bar.status.showBattery && UPower.displayDevice.isLaptopBattery
+            active: Config.bar.status.showBattery
 
             sourceComponent: Item {
                 id: batWrap
@@ -804,8 +804,13 @@ StyledRect {
                 readonly property string tooltipStr: {
                     const dev = UPower.displayDevice;
                     const pct = Math.round((dev.percentage ?? 0) * 100);
-                    if (!dev.isLaptopBattery)
-                        return qsTr("Battery: %1%").arg(pct);
+                    if (!dev.isLaptopBattery) {
+                        if (PowerProfiles.profile === PowerProfile.PowerSaver)
+                            return qsTr("Power Mode: Power Saver");
+                        if (PowerProfiles.profile === PowerProfile.Performance)
+                            return qsTr("Power Mode: Performance");
+                        return qsTr("Power Mode: Balanced");
+                    }
 
                     function formatSeconds(s) {
                         if (!s || s <= 0) return "";
