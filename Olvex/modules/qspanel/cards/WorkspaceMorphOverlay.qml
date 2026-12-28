@@ -658,13 +658,21 @@ Item {
         }
     }
 
+    FontMetrics {
+        id: wsCardLabelMetrics
+        font.family: Tokens.font.family.sans
+        font.pointSize: Tokens.font.size.smaller
+        font.weight: Font.DemiBold
+    }
+
     readonly property real cardMargin: Tokens.padding.large
     readonly property int gridCols: 5
     readonly property real animatedCardW: Math.max(740, Math.min(960, root.width - 80))
     readonly property real cellWidth: (animatedCardW - cardMargin * 2 - 32) / 5
-    readonly property real displayAspectH: Math.round(Math.max(50, (cellWidth - 10) * 9 / 16))
+    readonly property real displayAspectH: Math.round(Math.max(54, (cellWidth - 10) * 9 / 16))
+    readonly property real cardLabelH: Math.ceil(wsCardLabelMetrics.height)
     readonly property int expectedRows: root.specialMode ? Math.max(1, Math.ceil(root.specialWorkspaces.length / gridCols)) : 2
-    readonly property real expectedGridH: expectedRows * (displayAspectH + 28) + Math.max(0, expectedRows - 1) * 8
+    readonly property real expectedGridH: expectedRows * (displayAspectH + 3 + cardLabelH + 10) + Math.max(0, expectedRows - 1) * 8
     readonly property real contentDesiredH: headerRow.implicitHeight + contentCol.spacing + expectedGridH + cardMargin * 2
     readonly property real animatedCardH: Math.max(240, contentDesiredH)
 
